@@ -42,14 +42,16 @@ StockAnalysisSystem/src/data/user/
 .claude/skills/
 .idea/
 
-# Internal process files (kept on disk, never tracked)
+# Internal process files (agent workflow, planning, reviews) - kept locally, not published
 CLAUDE.md
 AGENTS.md
 .claude/
+.agents/
 docs/STATE.md
 docs/plan.md
 docs/SPEC.md
-docs/QA.md
+docs/QA*.md
 docs/REVIEW.md
-docs/HANDOFF.md
+docs/HANDOFF*.md
 docs/review/
+docs/checks/

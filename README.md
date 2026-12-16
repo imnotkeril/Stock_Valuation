@@ -142,7 +142,7 @@ Use **Data & settings > Clear cached data** in the sidebar to force a refresh. O
 | Lint | `python -m ruff check StockAnalysisSystem` |
 | Docs check | `python StockAnalysisSystem/tools/docs_check.py` |
 
-The suite never touches the network: it uses statements and prices recorded from Yahoo Finance for Apple and Microsoft, synthetic companies for every sector, golden hand-computed values for DCF, WACC, APV, residual income and DDM, and drives every Streamlit page with `streamlit.testing.v1.AppTest`. CI runs ruff and pytest on Python 3.11-3.13 for every push and pull request. Live checks against real data are run with `StockAnalysisSystem/tools/live_valuation_check.py`.
+The suite never touches the network: it uses statements and prices recorded from Yahoo Finance for Apple and Microsoft, synthetic companies for every sector, golden hand-computed values for DCF, WACC, APV, residual income and DDM, and drives every Streamlit page with `streamlit.testing.v1.AppTest`. CI runs ruff and pytest on Python 3.11-3.13 for every push and pull request. Live checks against real data run with `python StockAnalysisSystem/tools/live_valuation_check.py`.
 
 ## Using the models from Python
 ```python
