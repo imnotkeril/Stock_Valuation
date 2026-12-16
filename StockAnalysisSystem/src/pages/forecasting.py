@@ -456,7 +456,7 @@ def _render_price_result(current_params: Optional[Mapping[str, Any]] = None) -> 
         if change > 0.05:
             st.success(message)
         elif change < -0.05:
-            st.error(message)
+            st.warning(message)
         else:
             st.info(message)
     if result.get("errors"):
