@@ -33,7 +33,7 @@ The test suite is offline and must stay that way: it uses recorded fixtures and 
 
 - Branch from `master`; one topic per pull request.
 - Add or update a test for every behaviour change.
-- Valuation changes need a golden or hand-computed test, and a matching update to [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+- Valuation changes need a golden or hand-computed test, and a matching update to [docs/METHODOLOGY.md](../docs/METHODOLOGY.md).
 - Keep the "not investment advice" disclaimer in the README, the UI and any report or export text.
 - Lint, tests and the docs check must pass.
 

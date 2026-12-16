@@ -41,7 +41,7 @@ StockAnalysisSystem/
   src/industry/          benchmarks (static sector medians), sector_mapping, sector_ratios, universe (~132 tickers)
   src/data/              cache/, sector_data/, user/ (git-ignored runtime data)
   tests/                 offline pytest suite, fixtures/ (recorded AAPL, MSFT), synthetic.py, offline.py
-docs/                    SPEC, ARCHITECTURE, plan, STATE, QA, USER_GUIDE, HANDOFF, adr/, review/, sources/
+docs/                    ARCHITECTURE, METHODOLOGY, USER_GUIDE, adr/, research/, screenshots/, sources/
 ```
 
 ## 4. Data model
