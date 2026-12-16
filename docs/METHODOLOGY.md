@@ -9,7 +9,7 @@ Research and education only. Every output is a model estimate built on public, s
 or incomplete data and on assumptions you can change. It is not investment advice, and it is not
 a forecast of any share price.
 
-Sources for the choices below: [`review/METHODOLOGY_RESEARCH.md`](review/METHODOLOGY_RESEARCH.md)
+Sources for the choices below: an internal methodology research note
 (three source-checked audits and their dispositions), [`adr/007-cost-of-capital.md`](adr/007-cost-of-capital.md),
 and the code paths named in each section. Primary references: Damodaran, NYU Stern
 (<https://pages.stern.nyu.edu/~adamodar/>); McKinsey, *Valuation*; CFA Institute curricula; Blume (1975),
@@ -356,7 +356,7 @@ and prospective liquidity A3 - P3.
 
 ## 10. Known biases and open items
 
-From `review/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed
+From the internal methodology research (dispositions table) and the QA/backlog notes. Fixed items are listed
 for traceability.
 
 Open:
@@ -389,7 +389,7 @@ Open:
   historical US samples.
 - **K15 Peer and screening universe** is about 130 large US companies; results describe that set.
 
-Fixed in the review-fix round (2026-11-26; see `CHANGELOG.md` and `review/METHODOLOGY_RESEARCH.md`):
+Fixed in the review-fix round (2026-11-26; see `CHANGELOG.md`):
 DCF tab on unlevered FCF (D1); SBC window (W-D9); leases out of debt and one debt period (S-D1);
 common equity and net income to common for banks (W-D8 / S-D3); generic FCFF deducts SBC once (W-D3); APV
 terminal shield at fixed debt (W-D2); telecom cash margin (S-D4); REIT FFO per Nareit (S-D2); one tax rule

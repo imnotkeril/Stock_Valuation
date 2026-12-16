@@ -142,7 +142,7 @@ Use **Data & settings > Clear cached data** in the sidebar to force a refresh. O
 | Lint | `python -m ruff check StockAnalysisSystem` |
 | Docs check | `python StockAnalysisSystem/tools/docs_check.py` |
 
-The suite never touches the network: it uses statements and prices recorded from Yahoo Finance for Apple and Microsoft, synthetic companies for every sector, golden hand-computed values for DCF, WACC, APV, residual income and DDM, and drives every Streamlit page with `streamlit.testing.v1.AppTest`. CI runs ruff and pytest on Python 3.11-3.13 for every push and pull request. Live checks against real data are recorded in [docs/QA.md](docs/QA.md).
+The suite never touches the network: it uses statements and prices recorded from Yahoo Finance for Apple and Microsoft, synthetic companies for every sector, golden hand-computed values for DCF, WACC, APV, residual income and DDM, and drives every Streamlit page with `streamlit.testing.v1.AppTest`. CI runs ruff and pytest on Python 3.11-3.13 for every push and pull request. Live checks against real data are run with `StockAnalysisSystem/tools/live_valuation_check.py`.
 
 ## Using the models from Python
 ```python
@@ -201,13 +201,13 @@ StockAnalysisSystem/
 - Valuation outputs depend heavily on assumptions and on known simplifications; the open items are listed in [docs/METHODOLOGY.md §10](docs/METHODOLOGY.md#10-known-biases-and-open-items).
 
 ## Security
-The app is local and single-user: it binds to `localhost` (Docker binds `0.0.0.0` inside the container), has no accounts and never places orders. API keys are read from `.env` only and never committed. See [SECURITY.md](SECURITY.md) for reporting.
+The app is local and single-user: it binds to `localhost` (Docker binds `0.0.0.0` inside the container), has no accounts and never places orders. API keys are read from `.env` only and never committed. See [SECURITY.md](.github/SECURITY.md) for reporting.
 
 ## Documentation
-[User guide](docs/USER_GUIDE.md) · [Methodology](docs/METHODOLOGY.md) · [Specification](docs/SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/adr/) · [QA report](docs/QA.md) · [Changelog](CHANGELOG.md)
+[User guide](docs/USER_GUIDE.md) · [Methodology](docs/METHODOLOGY.md) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/adr/) · [Changelog](CHANGELOG.md)
 
 ## Contributing
-Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and pull requests are welcome; see [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## License
 MIT. See [LICENSE](LICENSE).

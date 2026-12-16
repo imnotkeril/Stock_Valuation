@@ -41,3 +41,15 @@ StockAnalysisSystem/src/data/user/
 # Framework skill links (machine-specific junctions)
 .claude/skills/
 .idea/
+
+# Internal process files (kept on disk, never tracked)
+CLAUDE.md
+AGENTS.md
+.claude/
+docs/STATE.md
+docs/plan.md
+docs/SPEC.md
+docs/QA.md
+docs/REVIEW.md
+docs/HANDOFF.md
+docs/review/
