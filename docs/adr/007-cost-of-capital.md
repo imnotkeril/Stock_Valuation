@@ -5,7 +5,7 @@
 - Deciders: build session (finance/screener router), owner to confirm in review
 
 ## Context and problem
-The product review (`docs/review/PRODUCT_REVIEW.md` §5, R1-R2) found two CAPM/WACC implementations with
+The internal product review (R1-R2) found two CAPM/WACC implementations with
 different rules, both on a fixed 3 % risk-free rate while the 10-year Treasury yield is ~4.9 %:
 
 | Rule | Generic DCF (`base_valuation`) | Sector models (`sector_specific/common`) |
@@ -67,4 +67,4 @@ Chosen: option 3, `StockAnalysisSystem/src/valuation/capital.py`.
 ## Confirmation
 - `tests/test_capital.py`: hand-computed WACC, the bands, rf metadata, and generic WACC equal to sector WACC
   for AAPL, MSFT and every synthetic profile.
-- `tools/live_valuation_check.py AAPL JPM XOM MSFT PGR CHTR`: before and after values are in `docs/STATE.md`.
+- `tools/live_valuation_check.py AAPL JPM XOM MSFT PGR CHTR`: run before and after the change to compare values.
