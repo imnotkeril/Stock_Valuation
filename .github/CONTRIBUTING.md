@@ -7,11 +7,11 @@ Thanks for taking a look. The most useful changes are small, tested fixes and cl
 Requires Python 3.11+.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -r StockAnalysisSystem/requirements.txt -r StockAnalysisSystem/requirements-dev.txt
-python StockAnalysisSystem/run.py    # http://localhost:8501
+uv sync                                  # locked versions from uv.lock, dev tools included
+uv run python StockAnalysisSystem/run.py # http://localhost:8501
 ```
+
+Dependencies live in `pyproject.toml` and are locked in `uv.lock`. After changing them run `uv lock` and mirror the change in `StockAnalysisSystem/requirements*.txt` (pip fallback); `test_dependency_sync.py` fails if the lists drift.
 
 Copy `.env.example` to `.env` only if you need API keys. Never commit `.env*` files or keys. Every key is optional.
 

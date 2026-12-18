@@ -11,11 +11,11 @@ For how each number is computed (inputs, defaults, bounds, known biases) read
 ## 1. Start
 
 ```
-python -m venv .venv
-.venv\Scripts\activate            (macOS / Linux: source .venv/bin/activate)
-pip install -r StockAnalysisSystem/requirements.txt
-python StockAnalysisSystem/run.py
+uv sync
+uv run python StockAnalysisSystem/run.py
 ```
+
+Without uv: `python -m venv .venv`, activate it, `pip install -r StockAnalysisSystem/requirements.txt`, `python StockAnalysisSystem/run.py`.
 
 Open http://localhost:8501. The app only listens on this computer. Docker:
 `docker build -f StockAnalysisSystem/Dockerfile -t stock-analysis .` then

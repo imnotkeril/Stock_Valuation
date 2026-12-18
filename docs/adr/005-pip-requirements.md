@@ -1,6 +1,6 @@
 # ADR-005: pip + requirements.txt instead of uv
 
-- Status: accepted
+- Status: superseded by ADR-008 (2026-12-17)
 - Date: 2026-11-26 (recorded during adopt-project; decision predates it)
 - Deciders: owner / earlier sessions
 

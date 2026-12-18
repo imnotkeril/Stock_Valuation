@@ -14,18 +14,15 @@ jobs:
         python-version: ["3.11", "3.12", "3.13"]
     env:
       STOCK_ANALYSIS_OFFLINE: "1"
+      UV_PYTHON: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: |
-            StockAnalysisSystem/requirements.txt
-            StockAnalysisSystem/requirements-dev.txt
-      - name: Install dependencies
-        run: pip install -r StockAnalysisSystem/requirements.txt -r StockAnalysisSystem/requirements-dev.txt
+          enable-cache: true
+      - name: Install dependencies (locked)
+        run: uv sync --locked
       - name: Lint
-        run: ruff check StockAnalysisSystem
+        run: uv run --no-sync ruff check StockAnalysisSystem
       - name: Test
-        run: pytest
+        run: uv run --no-sync pytest

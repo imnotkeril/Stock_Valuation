@@ -1,3 +1,38 @@
+[project]
+name = "stock-analysis-system"
+version = "1.0.0"
+description = "Sector-aware valuation, screening and risk analysis of US large caps (local Streamlit app)."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+# Keep in sync with StockAnalysisSystem/requirements.txt (pip fallback);
+# tests/test_dependency_sync.py fails when they drift.
+dependencies = [
+    "streamlit>=1.67.0",
+    "plotly>=5.20",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "scikit-learn>=1.4",
+    "statsmodels>=0.14.1",
+    "yfinance>=0.2.54",
+    "requests>=2.31",
+    "python-dotenv>=1.0",
+    "openpyxl>=3.1.5",
+    "xlsxwriter>=3.3.4",
+    "fpdf2>=2.7.8",
+    "matplotlib>=3.7",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+package = false
+
 [tool.pytest.ini_options]
 testpaths = ["StockAnalysisSystem/tests"]
 pythonpath = ["."]

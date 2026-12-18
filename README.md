@@ -107,10 +107,11 @@ Requirements: Python 3.11+ (CI runs 3.11, 3.12 and 3.13).
 ```bash
 git clone https://github.com/imnotkeril/Stock_Valuation.git
 cd Stock_Valuation
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r StockAnalysisSystem/requirements.txt
-python StockAnalysisSystem/run.py
+uv sync                                  # exact versions from uv.lock, dev tools included
+uv run python StockAnalysisSystem/run.py
 ```
+
+Without [uv](https://docs.astral.sh/uv/): `python -m venv .venv`, activate it, `pip install -r StockAnalysisSystem/requirements.txt` (minimum versions), then `python StockAnalysisSystem/run.py`.
 
 Open http://localhost:8501 (health check: `/_stcore/health`). Pick a quick-start ticker on Home, or choose **Company Analysis** in the sidebar, type a name or ticker and press Enter.
 
@@ -137,12 +138,12 @@ Use **Data & settings > Clear cached data** in the sidebar to force a refresh. O
 ## Testing
 | Task | Command |
 |---|---|
-| Install dev tools | `pip install -r StockAnalysisSystem/requirements-dev.txt` |
+| Install dev tools | `uv sync` (or `pip install -r StockAnalysisSystem/requirements-dev.txt`) |
 | Tests (offline, 543) | `python -m pytest -o addopts="" -p no:warnings` |
 | Lint | `python -m ruff check StockAnalysisSystem` |
 | Docs check | `python StockAnalysisSystem/tools/docs_check.py` |
 
-The suite never touches the network: it uses statements and prices recorded from Yahoo Finance for Apple and Microsoft, synthetic companies for every sector, golden hand-computed values for DCF, WACC, APV, residual income and DDM, and drives every Streamlit page with `streamlit.testing.v1.AppTest`. CI runs ruff and pytest on Python 3.11-3.13 for every push and pull request. Live checks against real data run with `python StockAnalysisSystem/tools/live_valuation_check.py`.
+The suite never touches the network: it uses statements and prices recorded from Yahoo Finance for Apple and Microsoft, synthetic companies for every sector, golden hand-computed values for DCF, WACC, APV, residual income and DDM, and drives every Streamlit page with `streamlit.testing.v1.AppTest`. CI installs the locked versions (`uv sync --locked`) and runs ruff and pytest on Python 3.11-3.13 for every push and pull request. Live checks against real data run with `python StockAnalysisSystem/tools/live_valuation_check.py`.
 
 ## Using the models from Python
 ```python
@@ -161,7 +162,7 @@ for key, method in result["valuation_methods"].items():
 StockAnalysisSystem/
 ├── run.py                         # Launcher (python StockAnalysisSystem/run.py)
 ├── Dockerfile
-├── requirements.txt / requirements-dev.txt
+├── requirements.txt / requirements-dev.txt   # pip fallback; uv uses pyproject.toml + uv.lock at the root
 ├── tools/
 │   ├── docs_check.py              # Checks README / USER_GUIDE / METHODOLOGY links, screenshots and disclaimer
 │   └── live_valuation_check.py    # Live fair values for given tickers (network)
