@@ -266,7 +266,7 @@ class FinancialRatioAnalyzer:
         try:
             self._fill_ratios(ratios, financial_data)
         except Exception as e:  # defensive: never break the UI on malformed data
-            logger.error(f"Error calculating financial ratios: {e}")
+            logger.exception(f"Error calculating financial ratios: {e}")
         return {category: {k: v for k, v in values.items() if fd.to_float(v) is not None}
                 for category, values in ratios.items()}
 

@@ -11,7 +11,10 @@ import pytest
 
 from StockAnalysisSystem.src.utils import data_loader as dl_module
 from StockAnalysisSystem.src.utils.data_loader import (
-    DataLoader, display_symbol, normalize_price_frame, provider_symbol,
+    DataLoader,
+    display_symbol,
+    normalize_price_frame,
+    provider_symbol,
 )
 from StockAnalysisSystem.tests.offline import ORIGINAL_METHODS, load_real_statement
 

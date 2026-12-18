@@ -5,9 +5,13 @@ import math
 import pandas as pd
 import pytest
 
-from StockAnalysisSystem.src.config import normalize_sector, SECTORS
+from StockAnalysisSystem.src.config import SECTORS, normalize_sector
 from StockAnalysisSystem.src.industry.universe import (
-    SECTOR_ETFS, UNIVERSE, get_sector_peers, get_universe, search_universe,
+    SECTOR_ETFS,
+    UNIVERSE,
+    get_sector_peers,
+    get_universe,
+    search_universe,
 )
 from StockAnalysisSystem.src.utils import financial_data as fd
 from StockAnalysisSystem.src.valuation.base_valuation import BaseValuation, get_recommendation

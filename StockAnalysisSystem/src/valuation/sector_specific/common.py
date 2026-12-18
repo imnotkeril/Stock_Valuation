@@ -28,14 +28,6 @@ from StockAnalysisSystem.src.config import (
     SECTOR_DCF_PARAMETERS,
     normalize_sector,
 )
-from StockAnalysisSystem.src.valuation.capital import (  # noqa: F401 - effective_tax_rate re-exported
-    DEFAULT_TAX_RATE,
-    cap_terminal_growth,
-    cost_of_capital_for,
-    effective_tax_rate,
-    rate_summary,
-    total_debt,
-)
 from StockAnalysisSystem.src.utils.financial_data import (
     build_financial_data,
     cagr,
@@ -46,6 +38,14 @@ from StockAnalysisSystem.src.utils.financial_data import (
     normalize_dividend_yield,
     safe_divide,
     to_float,
+)
+from StockAnalysisSystem.src.valuation.capital import (  # noqa: F401 - effective_tax_rate re-exported
+    DEFAULT_TAX_RATE,
+    cap_terminal_growth,
+    cost_of_capital_for,
+    effective_tax_rate,
+    rate_summary,
+    total_debt,
 )
 
 logger = logging.getLogger(__name__)
@@ -170,7 +170,7 @@ def load_financial_data(data_loader: Any, ticker: str) -> Dict[str, Any]:
     try:
         start = (datetime.now() - timedelta(days=14)).strftime("%Y-%m-%d")
         prices = data_loader.get_historical_prices(ticker, start_date=start)
-    except Exception as exc:  # price history is optional
+    except Exception as exc:  # noqa: BLE001 - price history is optional
         logger.info(f"No recent prices for {ticker}: {exc}")
     return build_financial_data(company_info=company_info, price_data=prices, **statements)
 
@@ -659,7 +659,7 @@ class SectorValuationMixin:
             return self.build_valuation_result(
                 ticker, ctx.financial_data, methods, weights=weights, sector=ctx.sector,
                 subsector=ctx.subsector, assumptions=self._assumptions(ctx), notes=list(ctx.notes))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one failing model or method must not break the others
             logger.warning(f"{self.__class__.__name__} valuation failed for {ticker}: {exc}")
             return self.build_error_result(ticker, exc, sector=normalize_sector(sector) if sector else self.SECTOR,
                                            subsector=self.normalize_subsector(subsector))
@@ -670,7 +670,7 @@ class SectorValuationMixin:
         try:
             kwargs = self._translate_legacy_kwargs(dict(kwargs))
             ctx = self._make_context(ticker, financial_data, subsector, kwargs.get("sector"), kwargs)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one failing model or method must not break the others
             return {"company": ticker, "method": self.METHODS.get(method_key, method_key),
                     "method_key": method_key, "value_per_share": None, "error": str(exc)}
         return {"company": ticker, "subsector": ctx.subsector, **self._execute(method_key, ctx)}
@@ -735,7 +735,7 @@ class SectorValuationMixin:
                 derive = derivations.get(name)
                 try:
                     value = to_float(derive()) if derive else None
-                except Exception as exc:  # derivation is best effort
+                except Exception as exc:  # noqa: BLE001 - derivation is best effort
                     logger.info(f"Could not derive {name} for {ctx.ticker}: {exc}")
                     value = None
                 if value is None and not spec.get("optional"):
@@ -774,7 +774,7 @@ class SectorValuationMixin:
             return {"method": label, "method_key": key, "value_per_share": None, "error": f"Unknown method '{key}'"}
         try:
             result = runner(ctx) or {}
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one failing model or method must not break the others
             logger.info(f"{label} failed for {ctx.ticker}: {exc}")
             result = {"value_per_share": None, "error": str(exc)}
         result.update(method=label, method_key=key)

@@ -1,14 +1,14 @@
 import logging
-import pandas as pd
-import numpy as np
-from typing import Dict, Optional, Any, Tuple
 from datetime import datetime
+from typing import Any, Dict, Optional, Tuple
+
+import numpy as np
+import pandas as pd
 import statsmodels.api as sm
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from statsmodels.tsa.statespace.sarimax import SARIMAX
-from statsmodels.tsa.stattools import adfuller, acf, pacf
-
+from statsmodels.tsa.stattools import acf, adfuller, pacf
 
 from StockAnalysisSystem.src.models.forecasting.forecast_engine import ForecastEngineMixin
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
@@ -84,7 +84,7 @@ class TimeSeriesForecaster(ForecastEngineMixin):
 
             return forecast_result
         except Exception as e:
-            logger.error(f"Error forecasting stock price for {ticker}: {e}")
+            logger.exception(f"Error forecasting stock price for {ticker}: {e}")
             return {'error': str(e)}
 
     def forecast_financials(self, ticker: str, periods_ahead: int = 4,
@@ -144,7 +144,7 @@ class TimeSeriesForecaster(ForecastEngineMixin):
                 if not isinstance(metric_series.index, pd.DatetimeIndex):
                     try:
                         metric_series.index = pd.to_datetime(metric_series.index)
-                    except Exception as e:
+                    except (TypeError, ValueError) as e:
                         logger.warning(f"Could not convert index to datetime for {metric}: {e}")
                         continue
 
@@ -174,13 +174,13 @@ class TimeSeriesForecaster(ForecastEngineMixin):
                         'confidence_intervals': metric_forecast.get('confidence_intervals', {}),
                         'forecast_dates': metric_forecast.get('forecast_dates', [])
                     }
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - best effort: logged, falls back to a default
                     logger.warning(f"Could not forecast {metric} for {ticker}: {e}")
                     continue
 
             return forecast_results
         except Exception as e:
-            logger.error(f"Error forecasting financials for {ticker}: {e}")
+            logger.exception(f"Error forecasting financials for {ticker}: {e}")
             return {'error': str(e)}
 
     def analyze_seasonality(self, ticker: str, metric: str = 'price',
@@ -228,7 +228,7 @@ class TimeSeriesForecaster(ForecastEngineMixin):
                 if not isinstance(time_series.index, pd.DatetimeIndex):
                     try:
                         time_series.index = pd.to_datetime(time_series.index)
-                    except Exception as e:
+                    except (TypeError, ValueError) as e:
                         logger.warning(f"Could not convert index to datetime: {e}")
                         return {'error': 'Invalid date format in data'}
             else:
@@ -246,7 +246,7 @@ class TimeSeriesForecaster(ForecastEngineMixin):
                 'seasonality': seasonality_result
             }
         except Exception as e:
-            logger.error(f"Error analyzing seasonality for {ticker}: {e}")
+            logger.exception(f"Error analyzing seasonality for {ticker}: {e}")
             return {'error': str(e)}
 
     def _forecast_arima(self, time_series: pd.Series, periods_ahead: int,
@@ -472,7 +472,7 @@ class TimeSeriesForecaster(ForecastEngineMixin):
         try:
             adf_result = adfuller(time_series.dropna())
             is_stationary = adf_result[1] < 0.05  # p-value less than 0.05
-        except Exception:
+        except (ValueError, TypeError, IndexError, np.linalg.LinAlgError):
             is_stationary = False
 
         # Try to determine if there's seasonality
@@ -486,7 +486,7 @@ class TimeSeriesForecaster(ForecastEngineMixin):
                 if acf_values[i] > 0.3:  # Arbitrary threshold
                     has_seasonality = True
                     break
-        except Exception:
+        except (ValueError, TypeError, IndexError, np.linalg.LinAlgError):
             has_seasonality = False
 
         # Based on characteristics, select model
@@ -523,7 +523,7 @@ class TimeSeriesForecaster(ForecastEngineMixin):
                 else:
                     # Try differencing twice
                     d = 2
-        except Exception:
+        except (ValueError, TypeError, IndexError, np.linalg.LinAlgError):
             # Default value if test fails
             d = 1
 
@@ -553,7 +553,7 @@ class TimeSeriesForecaster(ForecastEngineMixin):
                     q = i
                 else:
                     break
-        except Exception:
+        except (ValueError, TypeError, IndexError, np.linalg.LinAlgError):
             # Default values if test fails
             p = 1
             q = 1
@@ -578,7 +578,7 @@ class TimeSeriesForecaster(ForecastEngineMixin):
         if not isinstance(time_series.index, pd.DatetimeIndex):
             try:
                 time_series.index = pd.to_datetime(time_series.index)
-            except Exception:
+            except (TypeError, ValueError):
                 return {'error': 'Series does not have a valid datetime index'}
 
         # Extract common seasonal components
@@ -615,7 +615,7 @@ class TimeSeriesForecaster(ForecastEngineMixin):
                         seasonal_strength = seasonal_variance / (seasonal_variance + residual_variance)
                     else:
                         seasonal_strength = 0
-                except Exception:
+                except (ValueError, TypeError, IndexError, np.linalg.LinAlgError):
                     seasonal_strength = None
             else:
                 seasonal_strength = None
@@ -642,5 +642,5 @@ class TimeSeriesForecaster(ForecastEngineMixin):
 
             return result
         except Exception as e:
-            logger.error(f"Error analyzing seasonality: {e}")
+            logger.exception(f"Error analyzing seasonality: {e}")
             return {'error': str(e)}

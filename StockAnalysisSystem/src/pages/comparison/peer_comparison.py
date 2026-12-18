@@ -1,18 +1,19 @@
 import logging
-import pandas as pd
-import numpy as np
-import streamlit as st
 from datetime import datetime, timedelta
 
+import numpy as np
+import pandas as pd
+import streamlit as st
+
+from StockAnalysisSystem.src import navigation as nav
 
 # Import project modules
 from StockAnalysisSystem.src.config import SECTOR_SPECIFIC_RATIOS
-from StockAnalysisSystem.src.utils.data_loader import DataLoader
-from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
-from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
 from StockAnalysisSystem.src.industry.sector_mapping import get_sector_peers
+from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
+from StockAnalysisSystem.src.utils.data_loader import DataLoader
+from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
 from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
-from StockAnalysisSystem.src import navigation as nav
 
 # Setup logging
 logging.basicConfig(
@@ -545,7 +546,7 @@ def run_peer_comparison_page():
                                 # Get valuation using sector-specific model
                                 valuation = valuation_factory.get_company_valuation(ticker, sector)
                                 valuations[ticker] = valuation
-                            except Exception as e:
+                            except Exception as e:  # noqa: BLE001 - UI boundary: report the failure instead of crashing the page
                                 st.warning(f"Could not calculate valuation for {ticker}: {str(e)}")
 
                     # Display valuation results
@@ -591,7 +592,7 @@ def run_peer_comparison_page():
                                     return 'color: #faa1a4'  # Red for negative
                                 else:
                                     return 'color: #fff59d'  # Yellow for neutral
-                            except:
+                            except (TypeError, ValueError):
                                 return ''
 
                         # Apply styling
@@ -666,7 +667,7 @@ def run_peer_comparison_page():
                                     else:
                                         st.write(f"**{key.replace('_', ' ').title()}:** {value}")
 
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - UI boundary: report the failure instead of crashing the page
                 st.error(f"An error occurred during peer comparison analysis: {str(e)}")
                 logger.error(f"Error in peer comparison: {str(e)}")
 

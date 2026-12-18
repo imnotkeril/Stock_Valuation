@@ -44,7 +44,7 @@ try:  # pragma: no cover - optional dependency
     from prophet import Prophet  # type: ignore
 
     PROPHET_AVAILABLE = True
-except Exception:  # pragma: no cover
+except Exception:  # noqa: BLE001 - best effort: logged, falls back to a default  # pragma: no cover
     Prophet = None
     PROPHET_AVAILABLE = False
 
@@ -290,7 +290,7 @@ class ForecastEngineMixin:
             mean, low, high = self._run_price_model(close, horizon, model, confidence)
             metrics = self._backtest(close, model, min(horizon, max(len(close) // 5, 5)))
             return _result(model, close, mean, low, high, confidence, metrics)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one failing model or method must not break the others
             logger.info(f"{model} price forecast failed: {exc}")
             return _failure(model, exc, close)
 
@@ -301,7 +301,7 @@ class ForecastEngineMixin:
             train, test = close.iloc[:-test_size], close.iloc[-test_size:]
             mean, _, _ = self._run_price_model(train, test_size, model, 0.95)
             return _metrics(test.values, mean)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - best effort: logged, falls back to a default
             logger.info(f"Backtest of {model} failed: {exc}")
             return {}
 
@@ -405,10 +405,10 @@ class ForecastEngineMixin:
                 try:
                     fit, _, _ = METRIC_FITTERS[model](history.values[:-1].astype(float), 1, confidence)
                     metrics = _metrics(history.values[-1:], fit)
-                except Exception:
+                except Exception:  # noqa: BLE001 - best effort: logged, falls back to a default
                     metrics = {}
             return _result(model, history, mean, low, high, confidence, metrics)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one failing model or method must not break the others
             return _failure(model, exc, history)
 
     def create_ensemble_financial_forecast(self, series: Any, periods: int = 3,
@@ -426,7 +426,7 @@ class ForecastEngineMixin:
             fitter = _fit_arima if model == "arima" else _fit_ml
             mean, low, high = fitter(history.values.astype(float), int(horizon), confidence)
             return _result(model, history, mean, low, high, confidence)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one failing model or method must not break the others
             return _failure(model, exc, history)
 
     def forecast_economic_indicator_arima(self, series: Any, horizon: int = 12,
@@ -465,7 +465,7 @@ class ForecastEngineMixin:
             return {"model": "var", "forecasts": {c: levels[c] for c in frame.columns},
                     "lower": {c: lower[c] for c in frame.columns}, "upper": {c: upper[c] for c in frame.columns},
                     "lag_order": int(fit.k_ar)}
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one failing model or method must not break the others
             return {"model": "var", "forecasts": {}, "lower": {}, "upper": {}, "error": str(exc)}
 
 

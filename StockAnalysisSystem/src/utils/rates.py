@@ -89,6 +89,6 @@ def risk_free_rate(loader=None) -> RiskFreeRate:
         live = _from_fred(loader)
         if live:
             return live
-    except Exception as e:  # provider/caching problems must never break a valuation
+    except Exception as e:  # noqa: BLE001 - provider/caching problems must never break a valuation
         logger.warning(f"Risk-free rate lookup failed: {e}")
     return RiskFreeRate(config.RISK_FREE_RATE_FALLBACK, "fallback constant")

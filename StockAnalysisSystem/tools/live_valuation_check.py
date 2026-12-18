@@ -64,7 +64,7 @@ def main(argv: list[str]) -> int:
     for ticker in tickers:
         try:
             ok &= check(ticker, loader, factory)
-        except Exception as exc:  # report and continue with the next ticker
+        except Exception as exc:  # noqa: BLE001 - report and continue with the next ticker
             print(f"{ticker:5} ERROR {exc}")
             ok = False
     return 0 if ok else 1

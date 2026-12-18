@@ -1,23 +1,33 @@
 import logging
-import pandas as pd
-import numpy as np
-import streamlit as st
 from datetime import datetime, timedelta
 
+import numpy as np
+import pandas as pd
+import streamlit as st
 
 # Import project modules
-from StockAnalysisSystem.src.config import COLORS, DCF_PARAMETERS, SECTOR_DCF_PARAMETERS, SECTOR_MAPPING, normalize_sector
-from StockAnalysisSystem.src.utils.financial_data import build_financial_data, cagr, get_series
-from StockAnalysisSystem.src.utils.data_loader import DataLoader
-from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
+from StockAnalysisSystem.src.config import (
+    COLORS,
+    DCF_PARAMETERS,
+    SECTOR_DCF_PARAMETERS,
+    SECTOR_MAPPING,
+    normalize_sector,
+)
 from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
+from StockAnalysisSystem.src.pages.screening.stock_screener import (
+    DEFAULT_WORKERS,
+    get_stock_universe,
+    get_stocks_by_sector,
+    get_stocks_by_sector_and_subsector,
+    parallel_map,
+    progress_reporter,
+)
+from StockAnalysisSystem.src.utils.data_loader import DataLoader
+from StockAnalysisSystem.src.utils.financial_data import build_financial_data, cagr, get_series
+from StockAnalysisSystem.src.utils.rates import risk_free_rate
+from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
 from StockAnalysisSystem.src.valuation import capital
 from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
-from StockAnalysisSystem.src.pages.screening.stock_screener import (
-    DEFAULT_WORKERS, get_stock_universe, get_stocks_by_sector, get_stocks_by_sector_and_subsector,
-    parallel_map, progress_reporter,
-)
-from StockAnalysisSystem.src.utils.rates import risk_free_rate
 
 # Setup logging
 logging.basicConfig(
@@ -349,7 +359,7 @@ def run_valuation_filter_page():
                                 return f'background-color: {COLORS["warning"]}; color: #121212'  # Yellow background with dark text
                             else:
                                 return f'background-color: {COLORS["accent"]}; color: #121212'  # Red background with dark text
-                        except:
+                        except (TypeError, ValueError):
                             return ''
 
                     # Apply styling
@@ -538,7 +548,7 @@ def run_valuation_filter_page():
                                 st.plotly_chart(fig, width="stretch")
                             else:
                                 st.warning(f"No price data available for {selected_symbol}.")
-                        except Exception as e:
+                        except Exception as e:  # noqa: BLE001 - UI boundary: report the failure instead of crashing the page
                             st.error(f"Error loading price data: {str(e)}")
                     else:
                         st.error(f"Could not find data for {selected_symbol}.")
@@ -828,7 +838,7 @@ def perform_valuation_analysis(universe, data_loader, ratio_analyzer, valuation_
                     )
                     if dcf_result.get('value_per_share') is None:
                         dcf_result = None
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
                     logger.warning(f"DCF valuation failed for {symbol}: {str(e)}")
 
             # Perform relative valuation if needed
@@ -851,7 +861,7 @@ def perform_valuation_analysis(universe, data_loader, ratio_analyzer, valuation_
                         discounts=multiple_discounts,
                         sector=stock_sector,
                     )
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
                     logger.warning(f"Relative valuation failed for {symbol}: {str(e)}")
 
             # Combine results based on approach
@@ -964,7 +974,7 @@ def perform_valuation_analysis(universe, data_loader, ratio_analyzer, valuation_
             return None
 
         except Exception as e:
-            logger.error(f"Error processing stock {symbol}: {str(e)}")
+            logger.exception(f"Error processing stock {symbol}: {str(e)}")
             return None
 
     risk_free_rate(data_loader)  # warm the shared rate once before the workers start

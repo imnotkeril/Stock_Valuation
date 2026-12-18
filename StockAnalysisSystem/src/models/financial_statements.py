@@ -215,7 +215,7 @@ class FinancialStatementAnalyzer:
                 "periods": list(data.columns),
             }
         except Exception as e:
-            logger.error(f"Error analyzing income statement: {e}")
+            logger.exception(f"Error analyzing income statement: {e}")
             return {}
 
     # --------------------------------------------------------------- balance sheet
@@ -288,7 +288,7 @@ class FinancialStatementAnalyzer:
                 "periods": list(data.columns),
             }
         except Exception as e:
-            logger.error(f"Error analyzing balance sheet: {e}")
+            logger.exception(f"Error analyzing balance sheet: {e}")
             return {}
 
     # ------------------------------------------------------------------ cash flow
@@ -333,7 +333,7 @@ class FinancialStatementAnalyzer:
                 "periods": list(data.columns),
             }
         except Exception as e:
-            logger.error(f"Error analyzing cash flow statement: {e}")
+            logger.exception(f"Error analyzing cash flow statement: {e}")
             return {}
 
     # --------------------------------------------------------------- health score
@@ -368,7 +368,7 @@ class FinancialStatementAnalyzer:
                                  recommendations)
             self._score_cash_flow(cash_flow_data, details["cash_flow"], strengths, weaknesses, recommendations)
         except Exception as e:
-            logger.error(f"Error calculating financial health score: {e}")
+            logger.exception(f"Error calculating financial health score: {e}")
 
         components: Dict[str, Optional[int]] = {}
         for name, scores in details.items():

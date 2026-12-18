@@ -115,6 +115,7 @@ def test_daily_sentiment_and_labels():
 
 def _news_script():
     import pandas as pd
+
     from StockAnalysisSystem.src.pages.company_analysis.news import render_company_news
     render_company_news("AAPL", {}, {}, pd.DataFrame())
 

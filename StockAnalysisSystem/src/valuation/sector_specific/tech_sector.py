@@ -282,7 +282,7 @@ class TechnologySectorValuation(SectorSpecificDCF):
                                                     cash_flows=series, label=label)
             result['sbc_haircut'] = sbc_haircut
             return result
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
     def _revenue_driven_dcf(self, ticker: str, financial_data: Dict[str, Any], metrics: Dict[str, Any],
@@ -315,7 +315,7 @@ class TechnologySectorValuation(SectorSpecificDCF):
             rates = growth_path(growth, g_terminal, years)
             margins = growth_path(margin_now, target_margin, years)
             flows, rows, previous = [], [], revenue
-            for year, (g, margin) in enumerate(zip(rates, margins), 1):
+            for _, (g, margin) in enumerate(zip(rates, margins), 1):
                 current = previous * (1 + g)
                 ebit = current * margin
                 nopat = ebit * (1 - tax_rate) if ebit > 0 else ebit
@@ -336,7 +336,7 @@ class TechnologySectorValuation(SectorSpecificDCF):
                     'growth_rate': growth, 'terminal_growth': g_terminal, 'forecast_years': years,
                     'current_operating_margin': margin_now, 'target_operating_margin': target_margin,
                     'sales_to_capital': sales_to_capital, 'terminal_roic': terminal_roic, 'tax_rate': tax_rate}
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
     def _rule_of_40_valuation(self, ticker: str, financial_data: Dict[str, Any], metrics: Dict[str, Any],

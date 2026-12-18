@@ -338,7 +338,7 @@ class BankruptcyAnalyzer:
             return {"models": models, **self._overall(risk_score, canonical), "red_flags": red_flags,
                     "indicators": indicators, "models_used": used, "sector": canonical, "notes": notes}
         except Exception as e:
-            logger.error(f"Error calculating comprehensive risk assessment: {e}")
+            logger.exception(f"Error calculating comprehensive risk assessment: {e}")
             return {"models": {name: self._empty(name, label) for name, label in
                                (("altman_z_score", "Altman Z-Score"), ("springate", "Springate"),
                                 ("zmijewski", "Zmijewski"))},

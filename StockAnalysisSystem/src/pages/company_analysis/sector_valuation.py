@@ -453,7 +453,7 @@ def render_sector_valuation(ticker: str, financial_data: Dict[str, Any], company
         try:
             used = _run_valuation(factory, ticker, sector, subsector, financial_data, tuple(selected), (),
                                   memo_key=f"{prefix}_memo").get("assumptions") or {}
-        except Exception:  # pragma: no cover - the factory should not raise
+        except Exception:  # noqa: BLE001 - the factory should not raise  # pragma: no cover
             used = {}
         parameters = {name: {**spec, "default": used[name]} if to_float(used.get(name)) is not None else spec
                       for name, spec in parameters.items()}

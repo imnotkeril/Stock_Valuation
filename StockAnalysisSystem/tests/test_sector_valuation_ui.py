@@ -4,15 +4,18 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import (
-    _methods_table, _scalar_fields, _series_fields, format_value,
+    _methods_table,
+    _scalar_fields,
+    _series_fields,
+    format_value,
 )
 
 
 def _script(kind: str):
     from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import render_sector_valuation
+    from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
     from StockAnalysisSystem.tests import synthetic
     from StockAnalysisSystem.tests.offline import OfflineDataLoader
-    from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
 
     company = synthetic.make_company(kind) if kind != "AAPL" else None
     if company is None:

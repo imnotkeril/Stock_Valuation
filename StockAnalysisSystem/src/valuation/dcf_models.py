@@ -119,7 +119,7 @@ class AdvancedDCFValuation(BaseValuation):
             rates = [g] * high + [g + (g_terminal - g) * t / transition for t in range(1, transition + 1)]
             return self._dcf_result(label, ticker, inputs, rates, financial_data,
                                     initial_growth_rate=g, high_growth_years=high, transition_years=transition)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
     # ------------------------------------------------------------------
@@ -237,7 +237,7 @@ class AdvancedDCFValuation(BaseValuation):
                 'growth_rate': forecast['revenue_growth'], 'drivers': forecast['drivers'],
                 'forecast_financials': forecast['summary'], 'wacc_components': wacc,
             }
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
     # ------------------------------------------------------------------
@@ -319,7 +319,7 @@ class AdvancedDCFValuation(BaseValuation):
             if median <= 0:
                 result['error'] = 'Median simulated equity value is not positive'
             return result
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
     # ------------------------------------------------------------------
@@ -385,7 +385,7 @@ class AdvancedDCFValuation(BaseValuation):
                 'conservative_value': base['value_per_share'] * (1 - safety) if base.get('value_per_share') else None,
                 'safety_margin': safety,
             }
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
 
@@ -509,7 +509,7 @@ class SectorSpecificDCF(AdvancedDCFValuation):
                     'return_on_equity': roe, 'sustainable_roe': target_roe, 'cost_of_equity': ke,
                     'terminal_growth': g, 'payout_ratio': payout_ratio,
                     'forecast_years': len(model['projections'])}
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
     # ------------------------------------------------------------------
@@ -540,7 +540,7 @@ class SectorSpecificDCF(AdvancedDCFValuation):
                                                     cash_flows=series, label='SBC-Adjusted DCF')
             result['sbc_haircut'] = sbc_haircut
             return result
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error('SBC-Adjusted DCF', e, ticker)
 
     # ------------------------------------------------------------------

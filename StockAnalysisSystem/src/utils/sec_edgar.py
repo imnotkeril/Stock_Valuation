@@ -94,7 +94,7 @@ def _cached_json(name: str, url: str) -> Optional[Any]:
         return cached
     try:
         data = _fetch_json(url)
-    except Exception as exc:  # network, HTTP 403/404, bad JSON
+    except Exception as exc:  # noqa: BLE001 - network, HTTP 403/404, bad JSON
         logger.info("SEC EDGAR request failed for %s: %s", url, exc)
         return cached
     try:

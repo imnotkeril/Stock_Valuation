@@ -47,4 +47,11 @@ target-version = "py310"
 extend-exclude = [".idea"]
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82", "F811", "F821", "F841", "F401"]
+# pycodestyle, pyflakes, isort, bugbear, blind-except, simplify, unused-noqa.
+# Every remaining `except Exception` either logs the traceback or carries
+# `# noqa: BLE001 - <reason>` (a deliberate boundary: one failing model, provider
+# or chart must not break the page).
+select = ["E", "W", "F", "I", "B", "BLE", "SIM", "RUF100"]
+# B905: zip() runs over equal-length columns; strict= adds noise. E501 and the SIM style
+# rules are left to taste (long literal lines, try/except/pass, ternaries).
+ignore = ["B905", "E501", "SIM102", "SIM105", "SIM108", "SIM115"]

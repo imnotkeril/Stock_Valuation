@@ -1,8 +1,9 @@
 """pyproject.toml (uv source of truth) and the pip requirement files must list the same packages."""
 
 import re
-import tomllib
 from pathlib import Path
+
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 

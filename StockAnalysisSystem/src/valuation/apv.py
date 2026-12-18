@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from StockAnalysisSystem.src.valuation.capital import EQUITY_RISK_PREMIUM, adjusted_beta, cost_of_equity
 from StockAnalysisSystem.src.utils.rates import risk_free_rate
+from StockAnalysisSystem.src.valuation.capital import EQUITY_RISK_PREMIUM, adjusted_beta, cost_of_equity
 
 
 def unlevered_beta(levered_beta: float, debt: float, equity_value: float, tax_rate: float) -> float:
