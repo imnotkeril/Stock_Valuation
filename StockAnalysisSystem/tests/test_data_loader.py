@@ -172,8 +172,11 @@ def test_clear_cache(real_loader):
 
 
 def test_module_has_no_hardcoded_keys():
-    source = open(dl_module.__file__).read()
-    assert "REMOVED_API_KEY_1" not in source
+    import re
+
+    source = open(dl_module.__file__, encoding="utf-8").read()
+    # no long key-like literal assigned to a *key* / *token* / *secret* name
+    assert not re.search(r"(?i)(api_?key|token|secret)\w*\s*=\s*[\"'][A-Za-z0-9]{16,}[\"']", source)
 
 
 FRED_CSV = "observation_date,UNRATE\n2024-01-01,3.7\n2024-02-01,.\n2024-03-01,3.9\n"
