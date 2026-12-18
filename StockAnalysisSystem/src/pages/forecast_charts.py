@@ -88,7 +88,7 @@ def as_series(values: Any) -> pd.Series:
         except TypeError:
             pass
         return series.astype(float)
-    except Exception as exc:  # defensive: never break a chart on odd input
+    except Exception as exc:  # noqa: BLE001 - defensive: never break a chart on odd input
         logger.debug("as_series failed: %s", exc)
         return pd.Series(dtype=float)
 

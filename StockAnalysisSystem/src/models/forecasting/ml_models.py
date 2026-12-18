@@ -1,13 +1,14 @@
 import logging
-import pandas as pd
-import numpy as np
-from typing import Dict, List, Optional, Any
 from datetime import datetime
-from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
-from sklearn.linear_model import LinearRegression, Ridge, Lasso
-from sklearn.preprocessing import StandardScaler
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.linear_model import Lasso, LinearRegression, Ridge
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+from sklearn.preprocessing import StandardScaler
 
 # Commented out for now - can be enabled if needed
 # try:
@@ -18,8 +19,6 @@ from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 #     TENSORFLOW_AVAILABLE = True
 # except ImportError:
 #     TENSORFLOW_AVAILABLE = False
-
-
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 
 # Setup logging
@@ -111,7 +110,7 @@ class MachineLearningForecaster:
 
             return forecast_result
         except Exception as e:
-            logger.error(f"Error forecasting stock price for {ticker} with ML: {e}")
+            logger.exception(f"Error forecasting stock price for {ticker} with ML: {e}")
             return {'error': str(e)}
 
     def forecast_financials(self, ticker: str, periods_ahead: int = 4,
@@ -175,7 +174,7 @@ class MachineLearningForecaster:
                 if not isinstance(metric_series.index, pd.DatetimeIndex):
                     try:
                         metric_series.index = pd.to_datetime(metric_series.index)
-                    except Exception as e:
+                    except (TypeError, ValueError) as e:
                         logger.warning(f"Could not convert index to datetime for {metric}: {e}")
                         continue
 
@@ -216,13 +215,13 @@ class MachineLearningForecaster:
                         'confidence_intervals': metric_forecast.get('confidence_intervals', {}),
                         'forecast_dates': metric_forecast.get('forecast_dates', [])
                     }
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - best effort: logged, falls back to a default
                     logger.warning(f"Could not forecast {metric} for {ticker}: {e}")
                     continue
 
             return forecast_results
         except Exception as e:
-            logger.error(f"Error forecasting financials for {ticker} with ML: {e}")
+            logger.exception(f"Error forecasting financials for {ticker} with ML: {e}")
             return {'error': str(e)}
 
     def _create_price_features(self, price_data: pd.DataFrame) -> pd.DataFrame:
@@ -446,7 +445,7 @@ class MachineLearningForecaster:
         """
         # Extract model parameters
         n_estimators = kwargs.get('n_estimators', 100)
-        max_depth = kwargs.get('max_depth', None)
+        max_depth = kwargs.get('max_depth')
 
         # Train Random Forest model
         model = RandomForestRegressor(
@@ -720,7 +719,7 @@ class MachineLearningForecaster:
         all_future_features = [last_features]
 
         # Generate features for future periods
-        for i in range(periods_ahead - 1):
+        for _ in range(periods_ahead - 1):
             next_features = last_features.copy()
 
             # Update features based on simple rules

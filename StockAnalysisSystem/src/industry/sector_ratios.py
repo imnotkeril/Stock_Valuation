@@ -406,7 +406,7 @@ class SectorRatioAnalyzer:
                 }
             return {"sector": canonical, "ratios": ratios}
         except Exception as e:
-            logger.error(f"Error calculating sector-specific ratios for {ticker}: {e}")
+            logger.exception(f"Error calculating sector-specific ratios for {ticker}: {e}")
             return {"error": str(e)}
 
     def compare_with_sector_averages(self, ticker: str, sector: str,
@@ -446,7 +446,7 @@ class SectorRatioAnalyzer:
             return {"sector": canonical, "company": ticker, "categories": categories,
                     "summary": self._create_comparison_summary(categories)}
         except Exception as e:
-            logger.error(f"Error comparing {ticker} with sector averages: {e}")
+            logger.exception(f"Error comparing {ticker} with sector averages: {e}")
             return {"error": str(e)}
 
     def get_sector_performance_metrics(self, sector: str) -> Dict[str, Any]:
@@ -461,7 +461,7 @@ class SectorRatioAnalyzer:
                        for k, v in rows.iloc[0].to_dict().items() if k != "Sector"}
             return {"sector": canonical, "metrics": metrics}
         except Exception as e:
-            logger.error(f"Error getting performance metrics for sector {sector}: {e}")
+            logger.exception(f"Error getting performance metrics for sector {sector}: {e}")
             return {"error": str(e)}
 
     # ------------------------------------------------------------------ helpers

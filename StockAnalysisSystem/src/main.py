@@ -25,12 +25,15 @@ if str(REPO_ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from StockAnalysisSystem.src import config, navigation as nav  # noqa: E402
+from StockAnalysisSystem.src import config  # noqa: E402
+from StockAnalysisSystem.src import navigation as nav  # noqa: E402
 from StockAnalysisSystem.src.config import COLORS  # noqa: E402
 from StockAnalysisSystem.src.industry.universe import get_sector_peers, lookup_company  # noqa: E402
 from StockAnalysisSystem.src.utils.data_loader import DataLoader  # noqa: E402
 from StockAnalysisSystem.src.utils.financial_data import (  # noqa: E402
-    build_financial_data, format_large_number, to_float,
+    build_financial_data,
+    format_large_number,
+    to_float,
 )
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')

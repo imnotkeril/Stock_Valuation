@@ -17,12 +17,12 @@ from typing import Any, Dict, Optional
 
 from StockAnalysisSystem.src.valuation.base_valuation import BaseValuation
 from StockAnalysisSystem.src.valuation.sector_specific.common import (
-    enable_parametric_sotp,
     SectorValuationMixin,
     ValuationContext,
     average_margin,
     core_parameters,
     dividend_discount,
+    enable_parametric_sotp,
     equity_bridge,
     fcff_dcf,
     merge_defaults,

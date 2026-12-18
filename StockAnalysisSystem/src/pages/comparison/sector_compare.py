@@ -17,8 +17,14 @@ import streamlit as st
 from StockAnalysisSystem.src.config import SECTORS
 from StockAnalysisSystem.src.industry.universe import get_sector_etf, get_universe
 from StockAnalysisSystem.src.pages.screening.stock_screener import (
-    METRICS, close_prices, format_metric, get_stock_snapshot, load_price_history, metric_label,
-    performance_stats, to_display,
+    METRICS,
+    close_prices,
+    format_metric,
+    get_stock_snapshot,
+    load_price_history,
+    metric_label,
+    performance_stats,
+    to_display,
 )
 
 PREFIX = "sector_cmp"

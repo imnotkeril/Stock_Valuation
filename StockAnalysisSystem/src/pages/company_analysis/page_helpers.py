@@ -54,7 +54,7 @@ def safe_call(fn: Callable[..., Any], *args, default: Any = None, label: str = "
     try:
         result = fn(*args, **kwargs)
         return default if result is None else result
-    except Exception as exc:  # models are owned elsewhere; never crash the page
+    except Exception as exc:  # noqa: BLE001 - models are owned elsewhere; never crash the page
         logger.warning("%s failed: %s", label or getattr(fn, "__name__", "call"), exc)
         return default
 
@@ -739,7 +739,7 @@ def render_section(label: str, renderer: Callable[..., None], *args: Any, **kwar
     """
     try:
         renderer(*args, **kwargs)
-    except Exception as exc:  # noqa: BLE001 — isolate unexpected data shapes / model failures
+    except Exception as exc:
         logger.exception("%s section failed", label)
         st.error(f"The {label} section could not be displayed: {exc}")
 

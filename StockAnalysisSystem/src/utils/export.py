@@ -325,12 +325,12 @@ def to_serializable(obj: Any, _depth: int = 0) -> Any:
     if hasattr(obj, "to_dict") and callable(obj.to_dict):
         try:
             return to_serializable(obj.to_dict(), nxt)
-        except Exception:  # pragma: no cover - defensive
+        except Exception:  # noqa: BLE001 - defensive  # pragma: no cover
             pass
     if hasattr(obj, "item") and callable(obj.item):
         try:
             return to_serializable(obj.item(), nxt)
-        except Exception:  # pragma: no cover - defensive
+        except Exception:  # noqa: BLE001 - defensive  # pragma: no cover
             pass
     return str(obj)
 
@@ -527,7 +527,7 @@ def _autofit(writer: pd.ExcelWriter, sheet: str, frame: pd.DataFrame, index: boo
                 from openpyxl.utils import get_column_letter
 
                 worksheet.column_dimensions[get_column_letter(i + 1)].width = width
-    except Exception as exc:  # cosmetic only
+    except Exception as exc:  # noqa: BLE001 - cosmetic only
         logger.debug("Column autofit failed for sheet %s: %s", sheet, exc)
 
 
@@ -582,7 +582,7 @@ if PDF_AVAILABLE:
             self.set_title(self._title)
             self.set_creator("Stock Analysis System")
 
-        def header(self):  # noqa: D401 - fpdf hook
+        def header(self):
             if self.page_no() == 1:
                 return
             self.set_font("Helvetica", "I", 8)
@@ -591,7 +591,7 @@ if PDF_AVAILABLE:
             self.set_text_color(0, 0, 0)
             self.ln(2)
 
-        def footer(self):  # noqa: D401 - fpdf hook
+        def footer(self):
             self.set_y(-12)
             self.set_font("Helvetica", "I", 8)
             self.set_text_color(120, 120, 120)
@@ -644,7 +644,7 @@ def _pdf_image(pdf: Any, png: bytes, caption: str = "") -> None:
         if caption:
             _pdf_paragraph(pdf, caption, size=8, style="I")
         pdf.ln(2)
-    except Exception as exc:  # an image must never break the document
+    except Exception as exc:  # noqa: BLE001 - an image must never break the document
         logger.warning("Could not embed image in PDF: %s", exc)
 
 
@@ -686,7 +686,7 @@ def line_chart_png(series: Mapping[str, pd.Series], title: str = "", ylabel: str
         buffer = io.BytesIO()
         fig.savefig(buffer, format="png", bbox_inches="tight")
         return buffer.getvalue()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - best effort: logged, falls back to a default
         logger.warning("Line chart rendering failed: %s", exc)
         return None
 
@@ -716,7 +716,7 @@ def bar_chart_png(values: Mapping[str, Any], title: str = "", ylabel: str = "", 
         buffer = io.BytesIO()
         fig.savefig(buffer, format="png", bbox_inches="tight")
         return buffer.getvalue()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - best effort: logged, falls back to a default
         logger.warning("Bar chart rendering failed: %s", exc)
         return None
 

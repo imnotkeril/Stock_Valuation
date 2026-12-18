@@ -120,7 +120,7 @@ def implied_values(multiples: Dict[str, Any], revenue: Optional[float], ebitda: 
         if not stats.get("median") or not metric or metric <= 0 or not shares:
             continue
 
-        def per_share(multiple: Optional[float]) -> Optional[float]:
+        def per_share(multiple: Optional[float], metric: float = metric) -> Optional[float]:
             return max(metric * multiple - (net_debt or 0.0), 0.0) / shares if multiple else None
 
         rows.append({"method": f"Deal {label}", "multiple": stats["median"], "deals": stats["count"],
@@ -142,7 +142,7 @@ def fmp_recent_deals(limit: int = 50) -> pd.DataFrame:
                                     timeout=20)
         response.raise_for_status()
         data = response.json()
-    except Exception as exc:  # network / plan limits
+    except Exception as exc:  # noqa: BLE001 - network / plan limits
         logger.info("FMP M&A feed failed: %s", type(exc).__name__)
         return pd.DataFrame(columns=columns)
     rows = [{"date": d.get("transactionDate") or d.get("acceptedDate", "")[:10],

@@ -307,6 +307,6 @@ class RetailSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
                 "benchmarks": {k: ctx.params.get(k) for k in ("ev_ebitda_multiple", "pe_multiple",
                                                               "ev_sales_multiple")},
             }
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - best effort: logged, falls back to a default
             logger.warning(f"Retail ratios failed for {ticker}: {exc}")
             return {**{group: {} for group in groups}, "error": str(exc)}

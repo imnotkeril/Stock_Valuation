@@ -103,7 +103,7 @@ def _cached(name: str, url: str, params: Dict[str, Any]) -> Optional[Any]:
         return cached
     try:
         data = _get_json(url, params)
-    except Exception as exc:  # network, HTTP errors, bad JSON
+    except Exception as exc:  # noqa: BLE001 - network, HTTP errors, bad JSON
         logger.info("%s request failed: %s", name, type(exc).__name__)
         return cached
     if isinstance(data, dict) and ({"Note", "Information", "Error Message", "error"} & set(data)):

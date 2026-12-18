@@ -26,6 +26,14 @@ import pandas as pd
 
 from StockAnalysisSystem.src.config import DCF_PARAMETERS, SECTOR_DCF_PARAMETERS, normalize_sector
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
+from StockAnalysisSystem.src.utils.financial_data import (
+    build_financial_data,
+    cagr,
+    get_latest,
+    get_series,
+    is_empty,
+    to_float,
+)
 from StockAnalysisSystem.src.utils.rates import RiskFreeRate, risk_free_rate
 from StockAnalysisSystem.src.valuation.capital import (  # noqa: F401 - bounds re-exported for callers
     COST_OF_EQUITY_BOUNDS,
@@ -36,14 +44,6 @@ from StockAnalysisSystem.src.valuation.capital import (  # noqa: F401 - bounds r
     effective_tax_rate,
     rate_summary,
     total_debt,
-)
-from StockAnalysisSystem.src.utils.financial_data import (
-    build_financial_data,
-    cagr,
-    get_latest,
-    get_series,
-    is_empty,
-    to_float,
 )
 
 logger = logging.getLogger(__name__)
@@ -411,7 +411,7 @@ class BaseValuation:
                 sector=sector, subsector=subsector, assumptions=assumptions, notes=notes,
             )
         except Exception as e:
-            logger.error(f"Error in valuation for {ticker}: {e}")
+            logger.exception(f"Error in valuation for {ticker}: {e}")
             return self.build_error_result(ticker, e, sector=sector, subsector=subsector)
 
     def build_valuation_result(self, ticker: str, financial_data: Optional[Dict[str, Any]],
@@ -588,7 +588,7 @@ class BaseValuation:
         for key in dict.fromkeys(selected):
             try:
                 result = runners[key]()
-            except Exception as e:  # each method is isolated
+            except Exception as e:  # noqa: BLE001 - each method is isolated
                 logger.warning(f"{self.__class__.__name__}: method {key} failed: {e}")
                 result = {'value_per_share': None, 'error': str(e)}
             results[key] = self._finalize_method(key, result, financial_data)
@@ -658,7 +658,7 @@ class BaseValuation:
                              'user_overrides': overrides}, notes=notes,
             )
         except Exception as e:
-            logger.error(f"{self.__class__.__name__} valuation failed for {ticker}: {e}")
+            logger.exception(f"{self.__class__.__name__} valuation failed for {ticker}: {e}")
             return self.build_error_result(ticker, e, sector=sector, subsector=subsector)
 
     def _method_error(self, label: str, error: Any, ticker: Optional[str] = None) -> Dict[str, Any]:
@@ -835,7 +835,7 @@ class BaseValuation:
         """WACC (CAPM cost of equity, after-tax cost of debt, market-value weights)."""
         try:
             return self._wacc_components(financial_data, sector)['wacc']
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - best effort: logged, falls back to a default
             logger.warning(f"WACC calculation failed for {ticker}: {e}")
             return self._get_dcf_parameters(sector)['default_discount_rate']
 
@@ -1068,7 +1068,7 @@ class BaseValuation:
                 raise ValueError(f"Unsupported valuation method: {method}")
             return dispatch[method](ticker, financial_data, sector)
         except Exception as e:
-            logger.error(f"Error calculating intrinsic value for {ticker}: {e}")
+            logger.exception(f"Error calculating intrinsic value for {ticker}: {e}")
             return {'company': ticker, 'method': method, 'value_per_share': None, 'total_value': None,
                     'error': str(e)}
 
@@ -1091,7 +1091,7 @@ class BaseValuation:
                                       forecast_years, growth_rate)
             rates = growth_path(inputs['growth_rate'], inputs['terminal_growth'], inputs['forecast_years'])
             return self._dcf_result(label, ticker, inputs, rates, financial_data)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
     def _get_sector_multiples(self, sector: Optional[str] = None) -> Dict[str, float]:
@@ -1149,7 +1149,7 @@ class BaseValuation:
             if not values:
                 result['error'] = 'No positive metric available for the selected multiples'
             return result
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
     def relative_valuation(self, ticker: str, financial_data: Dict[str, Any],
@@ -1209,7 +1209,7 @@ class BaseValuation:
             if result['value_per_share'] is None:
                 result['error'] = 'Tangible book value is not positive'
             return result
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
     def _return_on_equity(self, financial_data: Optional[Dict[str, Any]], years: int = 3) -> Optional[float]:
@@ -1321,7 +1321,7 @@ class BaseValuation:
                 'terminal_value': dcf['terminal_value'], 'present_value_dividends': dcf['present_value_fcf'],
                 'present_value_terminal': dcf['present_value_terminal'],
             }
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one failing model or method must not break the others
             return self._method_error(label, e, ticker)
 
     # ------------------------------------------------------------------
@@ -1340,7 +1340,7 @@ class BaseValuation:
         try:
             start = (datetime.now() - timedelta(days=14)).strftime('%Y-%m-%d')
             prices = self.data_loader.get_historical_prices(ticker, start_date=start)
-        except Exception as e:  # price is optional: company_info carries a fallback
+        except Exception as e:  # noqa: BLE001 - price is optional: company_info carries a fallback
             logger.warning(f"Could not load recent prices for {ticker}: {e}")
             prices = None
         return build_financial_data(income, balance, cash_flow, company_info, prices)

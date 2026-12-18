@@ -7,7 +7,7 @@ deviations from the router defaults are recorded as ADRs in `docs/adr/`.
 | Layer | Choice | Version | Source |
 |---|---|---|---|
 | Language | Python | 3.11 local (`.venv`), CI 3.11-3.13, Docker 3.12-slim | ADR-005 |
-| Packaging | pip + `StockAnalysisSystem/requirements.txt` (minimums), `requirements-dev.txt` | - | ADR-005 (router default is uv) |
+| Packaging | uv: `pyproject.toml` + `uv.lock` (CI and Docker install locked versions); `StockAnalysisSystem/requirements*.txt` kept as pip fallback | - | ADR-008 (supersedes ADR-005) |
 | UI | Streamlit | >= 1.50 (tested 1.66) | ADR-001 (router allows Streamlit for single user) |
 | Data | pandas >= 2.2, numpy >= 1.26, scipy, statsmodels, scikit-learn | see requirements | router |
 | Charts | plotly (UI), matplotlib (PDF) | - | - |
@@ -91,6 +91,7 @@ live provider checks are manual scripts recorded in STATE.
 - ADR-002 Yahoo primary, keyed providers optional, file cache with stale fallback -> `docs/adr/002-data-providers-and-cache.md`
 - ADR-003 Unified valuation contract and model-declared parameters -> `docs/adr/003-unified-valuation-contract.md`
 - ADR-004 Offline test suite with recorded fixtures -> `docs/adr/004-offline-tests.md`
-- ADR-005 pip + requirements.txt instead of uv -> `docs/adr/005-pip-requirements.md`
+- ADR-005 pip + requirements.txt instead of uv (superseded by ADR-008) -> `docs/adr/005-pip-requirements.md`
+- ADR-008 uv + uv.lock -> `docs/adr/008-uv-lock.md`
 - ADR-006 FRED via public fredgraph CSV -> `docs/adr/006-fred-public-csv.md`
 - ADR-007 One cost-of-capital module, live rf, ERP 4.4 % -> `docs/adr/007-cost-of-capital.md`

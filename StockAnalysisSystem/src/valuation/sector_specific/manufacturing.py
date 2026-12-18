@@ -19,12 +19,12 @@ from StockAnalysisSystem.src.config import normalize_sector
 from StockAnalysisSystem.src.utils.financial_data import safe_divide
 from StockAnalysisSystem.src.valuation.dcf_models import AdvancedDCFValuation
 from StockAnalysisSystem.src.valuation.sector_specific.common import (
-    enable_parametric_sotp,
     SectorValuationMixin,
     ValuationContext,
     average_margin,
     core_parameters,
     dividend_discount,
+    enable_parametric_sotp,
     equity_bridge,
     fcff_dcf,
     latest_metric,
@@ -204,7 +204,7 @@ class ManufacturingSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
                                            "capex_to_revenue": average_margin(ctx, "capex")}
             ratios["general"] = {"subsector": ctx.subsector, "sector": ctx.sector}
             return ratios
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - best effort: logged, falls back to a default
             logger.warning(f"Manufacturing ratios failed for {ticker}: {exc}")
             return {"error": str(exc)}
 

@@ -153,7 +153,7 @@ class DataLoader:
                 return json.loads(path.read_text())
             with open(path, 'rb') as f:
                 return pickle.load(f)
-        except Exception as e:
+        except (OSError, ValueError, EOFError, AttributeError, ImportError, pickle.UnpicklingError) as e:
             logger.warning(f"Ignoring unreadable cache file {path.name}: {e}")
             return None
 
@@ -164,7 +164,7 @@ class DataLoader:
             else:
                 with open(path, 'wb') as f:
                     pickle.dump(value, f)
-        except Exception as e:
+        except (OSError, TypeError, ValueError, pickle.PicklingError) as e:
             logger.warning(f"Could not write cache file {path.name}: {e}")
 
     def _cached(self, path: Path, max_age_days: float, fetch: Callable[[], Any], force_refresh: bool,
@@ -181,7 +181,7 @@ class DataLoader:
                     self._write_cache(path, value)
                     return value
             except Exception as e:
-                logger.error(f"Fetching {path.stem} failed: {e}")
+                logger.exception(f"Fetching {path.stem} failed: {e}")
         stale = self._read_cache(path, None)
         if stale is not None and is_valid(stale):
             logger.info(f"Serving stale cache for {path.stem}")
@@ -216,7 +216,7 @@ class DataLoader:
             path = self._cache_path(f"{ticker}_{start_date}_{end_date}_{interval}_{name}.pkl")
             data = self._cached(
                 path, self.cache_expiry_days,
-                lambda: normalize_price_frame(self.providers[name](ticker, start_date, end_date, interval)),
+                lambda name=name: normalize_price_frame(self.providers[name](ticker, start_date, end_date, interval)),
                 force_refresh, lambda df: isinstance(df, pd.DataFrame) and not df.empty,
             )
             if data is not None:
@@ -302,7 +302,7 @@ class DataLoader:
         order = [provider] + [p for p in fetchers if p != provider]
         for name in order:
             path = self._cache_path(f"{ticker}_info_{name}.json")
-            info = self._cached(path, INFO_CACHE_DAYS, lambda: fetchers[name](ticker), False,
+            info = self._cached(path, INFO_CACHE_DAYS, lambda name=name: fetchers[name](ticker), False,
                                 lambda d: isinstance(d, dict) and bool(d.get('name')))
             if info:
                 return self._finalize_info(info, ticker)
@@ -496,7 +496,7 @@ class DataLoader:
             searchers = {'yfinance': self._search_yahoo, 'alpha_vantage': self._search_alpha_vantage}
             for name in order:
                 path = self._cache_path(f"search_{query.lower()}_{name}.json")
-                found = self._cached(path, SEARCH_CACHE_DAYS, lambda: searchers[name](query, limit), False,
+                found = self._cached(path, SEARCH_CACHE_DAYS, lambda name=name: searchers[name](query, limit), False,
                                      lambda r: isinstance(r, list) and bool(r)) or []
                 results.extend(found)
                 if found:

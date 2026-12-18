@@ -1,3 +1,38 @@
+[project]
+name = "stock-analysis-system"
+version = "1.0.0"
+description = "Sector-aware valuation, screening and risk analysis of US large caps (local Streamlit app)."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+# Keep in sync with StockAnalysisSystem/requirements.txt (pip fallback);
+# tests/test_dependency_sync.py fails when they drift.
+dependencies = [
+    "streamlit>=1.67.0",
+    "plotly>=5.20",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "scikit-learn>=1.4",
+    "statsmodels>=0.14.1",
+    "yfinance>=0.2.54",
+    "requests>=2.31",
+    "python-dotenv>=1.0",
+    "openpyxl>=3.1.5",
+    "xlsxwriter>=3.3.4",
+    "fpdf2>=2.7.8",
+    "matplotlib>=3.7",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+package = false
+
 [tool.pytest.ini_options]
 testpaths = ["StockAnalysisSystem/tests"]
 pythonpath = ["."]
@@ -12,4 +47,11 @@ target-version = "py310"
 extend-exclude = [".idea"]
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82", "F811", "F821", "F841", "F401"]
+# pycodestyle, pyflakes, isort, bugbear, blind-except, simplify, unused-noqa.
+# Every remaining `except Exception` either logs the traceback or carries
+# `# noqa: BLE001 - <reason>` (a deliberate boundary: one failing model, provider
+# or chart must not break the page).
+select = ["E", "W", "F", "I", "B", "BLE", "SIM", "RUF100"]
+# B905: zip() runs over equal-length columns; strict= adds noise. E501 and the SIM style
+# rules are left to taste (long literal lines, try/except/pass, ternaries).
+ignore = ["B905", "E501", "SIM102", "SIM105", "SIM108", "SIM115"]

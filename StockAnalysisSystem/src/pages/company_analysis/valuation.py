@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from StockAnalysisSystem.src.config import SECTOR_DCF_PARAMETERS, DCF_PARAMETERS
+from StockAnalysisSystem.src.config import DCF_PARAMETERS, SECTOR_DCF_PARAMETERS
 from StockAnalysisSystem.src.industry.benchmarks import irrelevant_multiples, live_valuation_medians
 from StockAnalysisSystem.src.pages.company_analysis.charts import (
     dcf_cash_flow_chart,

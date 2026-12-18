@@ -18,7 +18,6 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from StockAnalysisSystem.src.utils.rates import risk_free_rate as current_risk_free_rate
 from StockAnalysisSystem.src.models.bankruptcy_models import BankruptcyAnalyzer
 from StockAnalysisSystem.src.models.financial_statements import FinancialStatementAnalyzer
 from StockAnalysisSystem.src.models.performance_ratios import performance_ratios
@@ -48,6 +47,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     safe_call,
 )
 from StockAnalysisSystem.src.utils.financial_data import get_latest, to_float
+from StockAnalysisSystem.src.utils.rates import risk_free_rate as current_risk_free_rate
 
 logger = logging.getLogger("company_risk")
 
@@ -107,7 +107,7 @@ def is_balance_sheet_lender(ticker: str, financial_data: Dict[str, Any], company
         from StockAnalysisSystem.src.valuation.sector_specific.financial_sector import FinancialSectorValuation
 
         return FinancialSectorValuation().detect_subsector(ticker, financial_data, company_info) in LENDER_SUBSECTORS
-    except Exception:  # noqa: BLE001 - unknown shape: keep the conservative bank treatment
+    except Exception:
         logger.exception("Financial subsector detection failed for %s", ticker)
         return True
 
@@ -406,7 +406,7 @@ def _benchmark_close(start: str, end: str) -> pd.Series:
 
     try:
         return close_series(DataLoader().get_historical_prices(MARKET_BENCHMARK, start, end))
-    except Exception:  # noqa: BLE001 - a missing benchmark only turns its ratios into N/A
+    except Exception:
         logger.info("Benchmark %s unavailable", MARKET_BENCHMARK, exc_info=True)
         return pd.Series(dtype=float)
 

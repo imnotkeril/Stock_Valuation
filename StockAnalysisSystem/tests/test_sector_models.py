@@ -66,7 +66,7 @@ def test_every_subsector_produces_a_valid_result(factory, make_company, kind):
     price = company["profile"].price
     for subsector in model.SUBSECTORS:
         result = _valuate(factory, company, subsector=subsector)
-        assert REQUIRED_KEYS <= set(result), subsector
+        assert set(result) >= REQUIRED_KEYS, subsector
         assert "error" not in result, (subsector, result.get("error"))
         assert set(result["valuation_methods"]) == set(model.get_available_methods(subsector))
         for method in result["valuation_methods"].values():

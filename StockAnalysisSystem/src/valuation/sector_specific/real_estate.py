@@ -17,11 +17,11 @@ from typing import Any, Dict, Optional
 from StockAnalysisSystem.src.utils.financial_data import safe_divide
 from StockAnalysisSystem.src.valuation.base_valuation import BaseValuation
 from StockAnalysisSystem.src.valuation.sector_specific.common import (
-    enable_parametric_sotp,
     SectorValuationMixin,
     ValuationContext,
     core_parameters,
     dividend_discount,
+    enable_parametric_sotp,
     equity_bridge,
     fcff_dcf,
     latest_metric,

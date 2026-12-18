@@ -328,7 +328,7 @@ class IndustryBenchmarks:
                 prices = data_loader.get_historical_prices(
                     etf, (pd.Timestamp.now() - pd.Timedelta(days=400)).strftime("%Y-%m-%d"))
                 close = pd.to_numeric(prices["Close"], errors="coerce").dropna()
-            except Exception as e:  # provider failures must not break the page
+            except Exception as e:  # noqa: BLE001 - provider failures must not break the page
                 logger.warning(f"No prices for {etf}: {e}")
                 continue
             if len(close) < 2:
@@ -380,7 +380,7 @@ def get_sector_benchmarks(sector: str) -> Dict[str, Any]:
         return {}
     try:
         ratios = IndustryBenchmarks().get_sector_benchmarks(canonical)
-    except Exception as e:  # benchmarks are optional enrichment
+    except Exception as e:  # noqa: BLE001 - benchmarks are optional enrichment
         logger.warning(f"Could not load ratio benchmarks for {canonical}: {e}")
         ratios = {}
     return {"sector": canonical, "etf": get_sector_etf(canonical), "ratios": ratios}
@@ -443,7 +443,7 @@ def live_valuation_medians(sector: Optional[str], data_loader: Optional[Any] = N
             continue
         try:
             info = json.loads(path.read_text(encoding="utf-8")) or {}
-        except Exception as e:  # one broken cache entry must not hide the others
+        except (OSError, ValueError) as e:  # one broken cache entry must not hide the others
             logger.debug(f"Cached info unreadable for {symbol}: {e}")
             continue
         if not info:

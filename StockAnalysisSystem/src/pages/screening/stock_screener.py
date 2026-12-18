@@ -37,14 +37,19 @@ import pandas as pd
 import streamlit as st
 
 from StockAnalysisSystem.src.config import DATA_DIR, SECTORS, normalize_sector
-from StockAnalysisSystem.src.utils.rates import risk_free_rate
 from StockAnalysisSystem.src.industry.universe import get_subsectors, get_universe, lookup_company
 from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
 from StockAnalysisSystem.src.navigation import COMPANY_ANALYSIS, go_to
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import (
-    build_financial_data, format_large_number, get_latest, get_value, safe_divide, to_float,
+    build_financial_data,
+    format_large_number,
+    get_latest,
+    get_value,
+    safe_divide,
+    to_float,
 )
+from StockAnalysisSystem.src.utils.rates import risk_free_rate
 from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
 
 logger = logging.getLogger(__name__)
@@ -610,7 +615,7 @@ def _attach_streamlit_context() -> Callable[[], None]:
     try:
         from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
         ctx = get_script_run_ctx()
-    except Exception:  # streamlit internals moved: workers still run, only without the context
+    except Exception:  # noqa: BLE001 - streamlit internals moved: workers still run, only without the context
         return lambda: None
     if ctx is None:
         return lambda: None

@@ -10,7 +10,6 @@ that returns the standardised result documented in
 import logging
 from typing import Any, Dict, List, Optional, Type
 
-
 from StockAnalysisSystem.src.config import normalize_sector
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.valuation.base_valuation import BaseValuation
@@ -130,7 +129,7 @@ class ValuationFactory:
         model = self.get_valuation_model(sector, industry)
         try:
             return model.detect_subsector(ticker, financial_data, company_info)
-        except Exception as e:  # detection is best effort only
+        except Exception as e:  # noqa: BLE001 - detection is best effort only
             logger.warning(f"Subsector detection failed for {ticker}: {e}")
             return next(iter(model.SUBSECTORS), None)
 
@@ -168,7 +167,7 @@ class ValuationFactory:
             result = model.get_valuation(ticker, financial_data=financial_data, subsector=subsector,
                                          sector=canonical, **kwargs)
         except Exception as e:
-            logger.error(f"Error in valuation for {ticker}: {e}")
+            logger.exception(f"Error in valuation for {ticker}: {e}")
             result = model.build_error_result(ticker, e, sector=canonical, subsector=subsector)
 
         result.setdefault('sector', canonical)
@@ -185,7 +184,7 @@ class ValuationFactory:
             company_info = self.data_loader.get_company_info(ticker) or {}
             return normalize_sector(company_info.get("sector"))
         except Exception as e:
-            logger.error(f"Error determining sector for {ticker}: {e}")
+            logger.exception(f"Error determining sector for {ticker}: {e}")
             return "Unknown"
 
     def get_comparable_companies(self, ticker: str, sector: Optional[str] = None,
@@ -205,6 +204,6 @@ class ValuationFactory:
             peers: List[Dict[str, str]] = get_sector_peers(ticker, sector, limit=count)
             return {"company": ticker, "sector": normalize_sector(sector), "comparable_companies": peers}
         except Exception as e:
-            logger.error(f"Error finding comparable companies for {ticker}: {e}")
+            logger.exception(f"Error finding comparable companies for {ticker}: {e}")
             return {"company": ticker, "sector": normalize_sector(sector), "comparable_companies": [],
                     "error": str(e)}

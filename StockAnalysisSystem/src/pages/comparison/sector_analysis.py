@@ -1,16 +1,16 @@
 import logging
-import pandas as pd
-import streamlit as st
 from datetime import datetime, timedelta
 
+import pandas as pd
+import streamlit as st
 
 # Import project modules
 from StockAnalysisSystem.src.config import SECTOR_MAPPING
-from StockAnalysisSystem.src.utils.data_loader import DataLoader
-from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
 from StockAnalysisSystem.src.industry.benchmarks import get_sector_benchmarks
 from StockAnalysisSystem.src.industry.sector_mapping import get_sector_companies
+from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import get_latest, safe_divide
+from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
 
 # Setup logging
 logging.basicConfig(
@@ -271,7 +271,7 @@ def run_sector_analysis_page():
                                     "Sharpe Ratio": total_return / volatility if volatility != 0 else 0
                                 }
                         except Exception as e:
-                            logger.error(f"Error loading data for {company['symbol']}: {str(e)}")
+                            logger.exception(f"Error loading data for {company['symbol']}: {str(e)}")
 
                     # If we have company data, display it
                     if company_data:
@@ -316,7 +316,7 @@ def run_sector_analysis_page():
                                     performance_data[ticker] = (price_data['Close'] / price_data['Close'].iloc[
                                         0] - 1) * 100
                             except Exception as e:
-                                logger.error(f"Error loading price data for {ticker}: {str(e)}")
+                                logger.exception(f"Error loading price data for {ticker}: {str(e)}")
 
                         # Add sector ETF if available
                         if sector_etf_data is not None and not sector_etf_data.empty:
@@ -394,7 +394,7 @@ def run_sector_analysis_page():
                                     # Add to data
                                     metrics_data[ticker] = metrics
                             except Exception as e:
-                                logger.error(f"Error loading financial data for {ticker}: {str(e)}")
+                                logger.exception(f"Error loading financial data for {ticker}: {str(e)}")
 
                         # If we have metrics data, display it
                         if metrics_data:
@@ -541,7 +541,7 @@ def run_sector_analysis_page():
                                         'EV/EBITDA': ratios['valuation'].get('ev_ebitda')
                                     })
                             except Exception as e:
-                                logger.error(f"Error loading ratios for {ticker}: {str(e)}")
+                                logger.exception(f"Error loading ratios for {ticker}: {str(e)}")
 
                         # If we have heatmap data, create visualization
                         if heatmap_data:
@@ -599,7 +599,7 @@ def run_sector_analysis_page():
                     if sector_benchmark:
                         # Show sector description
                         if 'description' in sector_benchmark:
-                            st.markdown(f"### Sector Overview")
+                            st.markdown("### Sector Overview")
                             st.markdown(sector_benchmark['description'])
 
                         # Show key drivers
@@ -668,7 +668,7 @@ def run_sector_analysis_page():
 
                         For a complete sector analysis, please check financial research platforms or analyst reports that specialize in this sector.
                         """)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - UI boundary: report the failure instead of crashing the page
                 st.error(f"An error occurred during sector analysis: {str(e)}")
                 logger.error(f"Error in sector analysis: {str(e)}")
 
