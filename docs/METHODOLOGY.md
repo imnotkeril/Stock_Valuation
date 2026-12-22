@@ -145,9 +145,11 @@ and listed, so the table below need not sum to 1 for every company. Subsector ta
 | Generic (`base_valuation.DEFAULT_METHOD_WEIGHTS`) | DCF 0.5, relative 0.3, asset-based 0.1, dividend discount 0.1 | - |
 | Technology (`tech_sector.py`) | DCF 0.50, revenue DCF 0.50, Rule of 40 0.20, EV/Revenue 0.10, EV/EBITDA 0.20, P/E 0.20 | SaaS: DCF 0.45, Rule of 40 0.25, EV/Revenue 0.10, EV/EBITDA 0.20. Semiconductors: DCF 0.45, EV/EBITDA 0.30, P/E 0.25 |
 | Financials (`financial_sector.py`) | Excess return 0.35, justified P/B 0.25, P/E 0.20, dividend discount 0.20; FCF DCF and EV/EBITDA 0 | Bank, insurance and diversified use the default; asset managers and payments use FCF DCF and multiples |
-| Energy, Utilities (`energy_sector.py`) | DCF 0.40, relative 0.25, dividend discount 0.15, reserve NAV 0.35, sum of the parts 0.30, contracted DCF 0.35, regulated asset base 0.35, project DCF 0.35 | Downstream: DCF 0.6, relative 0.4. Utilities: DCF 0.25, regulated asset base 0.4, dividend discount 0.2, relative 0.15 |
+| Energy (`energy_sector.py`) | DCF 0.40, relative 0.25, dividend discount 0.15, reserve NAV 0.35, sum of the parts 0.30, contracted DCF 0.35, project DCF 0.35 | Downstream: DCF 0.6, relative 0.4 |
+| Utilities (`utilities.py`) | Regulated asset base 0.5, dividend discount 0.25, relative 0.25 | Independent power producers: DCF 0.6, relative 0.4. Renewables: fleet DCF 0.6, relative 0.4 |
 | Consumer (`retail_sector.py`) | DCF 0.5, relative 0.3, unit economics 0.2, sum of the parts 0.2, dividend discount 0.15 | E-commerce: DCF 0.6, relative 0.4, sum of the parts 0.2. Grocery and staples have their own tables |
-| Industrials, Materials (`manufacturing.py`) | DCF 0.4, relative 0.3, earnings power 0.2, replacement value 0.1, dividend discount 0.1 | Metals and mining: DCF 0.3, relative 0.25, earnings power 0.2, replacement value 0.25. Automotive: DCF 0.3, relative 0.3, earnings power 0.2, replacement value 0.2 |
+| Industrials (`manufacturing.py`) | DCF 0.4, relative 0.3, earnings power 0.2, replacement value 0.1, dividend discount 0.1 | Automotive: DCF 0.3, relative 0.3, earnings power 0.2, replacement value 0.2 |
+| Materials (`materials.py`) | DCF 0.4, relative 0.3, earnings power 0.1, replacement value 0.1, dividend discount 0.1, sum of the parts 0.15 | Commodity chemicals and steel: DCF 0.35, relative 0.3, replacement value 0.2, earnings power 0.15. Miners: mine NAV 0.4, relative 0.3, DCF 0.2, replacement value 0.1 |
 | Real Estate (`real_estate.py`) | NAV 0.35, P/FFO 0.30, DCF 0.20, dividend discount 0.15, relative 0.40 | Real estate services: DCF 0.6, relative 0.4 |
 | Healthcare (`healthcare.py`) | R&D-adjusted DCF 0.5, relative 0.3, pipeline rNPV 0.3, dividend discount 0.1 | Biotechnology: R&D DCF 0.3, relative 0.2, rNPV 0.5 |
 | Communication (`communication_sector.py`) | DCF 0.45, relative 0.3, subscriber 0.25, user-based 0.25, dividend discount 0.15 | Telecom: DCF 0.45, relative 0.25, subscriber 0.15, dividend discount 0.15 |
@@ -159,8 +161,18 @@ Method notes that change the number:
   Dividend discount: Gordon at Ke with stable payout `1 - g/ROE`; near-term g = ROE x retention. Fee
   businesses may use FCF DCF and EV/EBITDA. Distress scores do not apply.
 - **Energy.** Reserve NAV: mid-cycle NOPAT rescaled from the reference price to the mid-cycle oil price
-  (`oil_price` parameter, default $65/bbl) and paid as an annuity over the reserve life at WACC. Regulated utilities: rate base (net PP&E
-  proxy) x equity ratio x `(allowed ROE - g) / (Ke - g)`.
+  (`oil_price` parameter, default $65/bbl) and paid as an annuity over the reserve life at WACC.
+- **Utilities.** Rate base = net PP&E - deferred taxes. Its equity part (authorised equity ratio, default 50.5 %,
+  gas 50 %) earns the authorised ROE (default 9.75 %, gas 9.65 %: US rate case averages, S&P Global RRA, 12 months to
+  September 2026; equity ratios: CPUC cost of capital decision for 2026). Each forecast year pays `(ROE - g) x E`, with g = past growth of net PP&E kept within
+  2-8 %; afterwards E is worth `(ROE - g) / (Ke - g)` at terminal growth. The debt part counts at book value and all debt
+  of the group is deducted, so holding company debt lowers the value. Equity-method stakes and unregulated business
+  lines are not valued separately, which understates companies such as Sempra. Independent power producers have no
+  rate base: they get the price-scenario DCF below (power price +/- 10 %).
+- **Materials.** DCF on the average operating margin of all years; added revenue is paid for with new capital at
+  today's capital / revenue; selling prices low / base / high (weights 25 / 50 / 25 %) with costs unchanged; the
+  tax rate is at least 21 %. Mine NAV: after-tax cash flow over the remaining mine life, no terminal value.
+  Benchmark multiples of Materials and Utilities: Damodaran, US companies, January 2026.
 - **Technology.** SBC is a real expense (deducted in the DCF). Rule of 40 uses the reported FCF margin
   before SBC (the industry convention).
 - **Communication.** Subscriber and user-based values use a cash margin per customer:
@@ -173,7 +185,7 @@ Method notes that change the number:
 - **Healthcare.** R&D is capitalised (amortised over N years) for the adjusted EBIT. rNPV = sum of
   probability-weighted programme cash flows. Remaining development costs are not risk-weighted.
 - **Manufacturing.** Earnings power value = normalised NOPAT / WACC; replacement value = the asset base at
-  replacement cost. Cyclical margins are averaged over all years.
+  replacement cost. Cyclical margins are averaged over all years. Materials companies have their own model.
 - **Retail.** Same-store growth on the mature base plus the NPV of new units (value / (1 + r) minus build cost).
 
 ## 7. Relative valuation, recommendation and confidence

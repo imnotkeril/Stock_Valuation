@@ -16,7 +16,7 @@ Methods (keys of ``MaterialsValuation.METHODS``):
 The weights are a judgement; they are not fitted to market prices.
 """
 
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict
 
 from StockAnalysisSystem.src.valuation.sector_specific.common import (
     ValuationContext,
@@ -24,14 +24,14 @@ from StockAnalysisSystem.src.valuation.sector_specific.common import (
     common_derivations,
     core_parameters,
     equity_bridge,
-    growth_path,
+    floor_tax_rate,
     latest_metric,
     merge_defaults,
     multiple_parameters,
     not_applicable,
     number_param,
     percent_param,
-    run_revenue_dcf,
+    price_scenario_dcf,
     subsector_multiple_defaults,
 )
 from StockAnalysisSystem.src.valuation.sector_specific.manufacturing import ManufacturingSectorValuation
@@ -51,9 +51,6 @@ _BENCHMARK_MULTIPLES = {
 _MINERS = ("precious_metals", "metals_mining")
 #: Producers whose selling price is set by the market.
 _COMMODITY = (*_MINERS, "steel", "commodity_chemicals")
-#: US federal corporate tax rate. A loss or one-off credit in the latest year is not a long-run rate.
-_MIN_TAX_RATE = 0.21
-_SCENARIOS = (("Low price", -1, 0.25), ("Base", 0, 0.50), ("High price", 1, 0.25))
 
 
 class MaterialsValuation(ManufacturingSectorValuation):
@@ -129,7 +126,7 @@ class MaterialsValuation(ManufacturingSectorValuation):
         return "Materials"
 
     def _method_runners(self):
-        return {**super()._method_runners(), "dcf": self._scenario_dcf, "mine_nav": self._mine_nav}
+        return {**super()._method_runners(), "dcf": price_scenario_dcf, "mine_nav": self._mine_nav}
 
     def _parameter_derivations(self, ctx: ValuationContext):
         derived = {**common_derivations(ctx), "normalized_margin": lambda: average_margin(ctx, "ebit")}
@@ -139,60 +136,13 @@ class MaterialsValuation(ManufacturingSectorValuation):
         return derived
 
     def _enrich_context(self, ctx: ValuationContext) -> None:
-        if ctx.tax_rate < _MIN_TAX_RATE:
-            ctx.note(f"The effective tax rate ({ctx.tax_rate:.0%}) is below the US federal rate; "
-                     f"{_MIN_TAX_RATE:.0%} is used for the forecast.")
-            ctx.tax_rate = _MIN_TAX_RATE
+        floor_tax_rate(ctx)
 
     # ------------------------------------------------------------------
     # Methods
     # ------------------------------------------------------------------
-    @staticmethod
-    def _mid_cycle(ctx: ValuationContext) -> Tuple[Optional[float], Optional[float]]:
-        """Latest revenue and the average operating margin of all years."""
-        return latest_metric(ctx, "revenue"), ctx.params.get("normalized_margin")
-
-    def _scenario_dcf(self, ctx: ValuationContext) -> Dict[str, Any]:
-        revenue, margin = self._mid_cycle(ctx)
-        if not revenue or revenue <= 0 or margin is None:
-            return not_applicable("Revenue and an operating margin are required.")
-        rate, terminal, years = ctx.params["discount_rate"], ctx.params["terminal_growth"], ctx.params["forecast_years"]
-        growth, swing = ctx.params["revenue_growth"], ctx.params["price_swing"]
-        path = growth_path(growth, terminal, years)
-        working_capital = (ctx.latest("balance_sheet", "working_capital") or 0.0) - ctx.capital["cash"]
-        capital = (ctx.latest("balance_sheet", "net_ppe") or 0.0) + max(working_capital, 0.0)
-
-        scenarios, base = [], {}
-        for name, direction, weight in _SCENARIOS:
-            price = 1 + direction * swing
-            sales = revenue * price
-            ebit_margin = (margin + direction * swing) / price  # costs do not move with the price
-            after_tax = ebit_margin * (1 - ctx.tax_rate) if ebit_margin > 0 else ebit_margin
-            margins = [after_tax - max(g, 0.0) / (1 + g) * capital / sales for g in path]
-            dcf = run_revenue_dcf(sales, path, margins, rate, terminal)
-            bridge = equity_bridge(dcf["enterprise_value"], ctx.capital)
-            # Shareholders cannot lose more than the shares: the value of a scenario is at least zero.
-            equity = max(bridge["equity_value"], 0.0)
-            scenarios.append({"scenario": name, "price_change": direction * swing, "weight": weight,
-                              "ebit_margin": ebit_margin, "enterprise_value": dcf["enterprise_value"],
-                              "equity_value": equity, "value_per_share": ctx.per_share(equity)})
-            if direction == 0:
-                base = {**dcf, **bridge}
-        equity = sum(s["equity_value"] * s["weight"] for s in scenarios)
-        if equity <= 0:
-            return not_applicable("The mid-cycle cash flow does not cover the debt in any price scenario.",
-                                  scenarios=scenarios)
-        return {
-            **base, "equity_value": equity, "value_per_share": ctx.per_share(equity), "scenarios": scenarios,
-            "discount_rate": rate, "terminal_growth": terminal, "revenue_growth": growth, "forecast_years": years,
-            "base_revenue": revenue, "normalized_margin": margin, "price_swing": swing,
-            "capital_per_revenue": capital / revenue,
-            "note": "Operating margin is the average of all years. Maintenance capex is taken equal to depreciation; "
-                    "added revenue needs capital at today's ratio. The forecast shown is the base scenario.",
-        }
-
     def _mine_nav(self, ctx: ValuationContext) -> Dict[str, Any]:
-        revenue, margin = self._mid_cycle(ctx)
+        revenue, margin = latest_metric(ctx, "revenue"), ctx.params.get("normalized_margin")
         if not revenue or revenue <= 0 or margin is None:
             return not_applicable("Revenue and an operating margin are required.")
         change, life, rate = ctx.params["commodity_price_change"], ctx.params["mine_life"], ctx.params["discount_rate"]

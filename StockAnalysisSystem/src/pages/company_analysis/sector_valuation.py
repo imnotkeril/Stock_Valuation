@@ -86,7 +86,11 @@ SECTOR_CONSIDERATIONS: Dict[str, List[str]] = {
 
 #: Subsector-specific overrides of the considerations above.
 SUBSECTOR_CONSIDERATIONS: Dict[str, List[str]] = {
-    "utilities": SECTOR_CONSIDERATIONS["Utilities"],
+    "independent_power": [
+        "Earnings follow wholesale power prices, not a regulated return.",
+        "Hedges and long-term contracts delay the effect of price changes.",
+        "Generation mix (nuclear, gas, renewables) sets costs and policy risk.",
+    ],
     "renewables": [
         "Policy support provides tailwinds but creates regulatory risk.",
         "Project development execution is a critical success factor.",
@@ -104,7 +108,8 @@ MODEL_LABELS: Dict[str, str] = {
     "BaseValuation": "General multi-method model",
     "FinancialSectorValuation": "Financial institutions model (banks, insurers, asset managers)",
     "TechnologySectorValuation": "Technology model (software, hardware, semiconductors, internet)",
-    "EnergySectorValuation": "Energy & utilities model (oil & gas, utilities, renewables)",
+    "EnergySectorValuation": "Energy model (oil & gas, renewables)",
+    "UtilitiesValuation": "Utilities model (regulated networks, power producers, renewables)",
     "RetailSectorValuation": "Consumer & retail model",
     "ManufacturingSectorValuation": "Industrials model",
     "MaterialsValuation": "Materials model (chemicals, mining, steel, building materials, packaging)",

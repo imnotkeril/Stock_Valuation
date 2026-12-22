@@ -72,9 +72,11 @@ Pages call the valuation factory and the analysis models; all market data goes t
 |---|---|---|
 | Technology | `TechnologySectorValuation` | SBC-adjusted DCF, revenue DCF, EV/Revenue & EV/EBITDA multiples, Rule-of-40 adjusted multiples |
 | Financials | `FinancialSectorValuation` | Residual income / excess return, justified P/B, P/E, dividend discount (common equity; no DCF) |
-| Energy, Utilities | `EnergySectorValuation` | DCF, reserve-based NAV, sum-of-the-parts, regulated asset base, contracted cash flows |
+| Energy | `EnergySectorValuation` | DCF, reserve-based NAV, sum-of-the-parts, contracted cash flows |
+| Utilities | `UtilitiesValuation` | Regulated asset base, dividend discount, multiples; DCF with power-price scenarios for independent producers |
 | Consumer Discretionary, Consumer Staples | `RetailSectorValuation` | Retail DCF, multiples, store-based / unit economics, sum-of-the-parts |
-| Industrials, Materials | `ManufacturingSectorValuation` | Cycle-normalised DCF, replacement value, multiples, earnings power value |
+| Industrials | `ManufacturingSectorValuation` | Cycle-normalised DCF, replacement value, multiples, earnings power value |
+| Materials | `MaterialsValuation` | DCF with price scenarios, mine NAV, replacement value, multiples, earnings power value |
 | Real Estate | `RealEstateValuation` | NAV (cap rate on NOI), P/FFO and P/AFFO (Nareit FFO), real estate DCF |
 | Healthcare | `HealthcareValuation` | R&D-capitalised DCF, healthcare multiples, pipeline rNPV |
 | Communication Services | `CommunicationValuation` | DCF, multiples, subscriber/user-based valuation on cash margin, content library value |

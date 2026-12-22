@@ -463,6 +463,65 @@ def fcff_dcf(ctx: ValuationContext, margin_years: Optional[int] = 3, margin_labe
     }
 
 
+#: (name, direction of the price swing, probability)
+_PRICE_SCENARIOS = (("Low price", -1, 0.25), ("Base", 0, 0.50), ("High price", 1, 0.25))
+#: US federal corporate tax rate. A loss or one-off credit in the latest year is not a long-run rate.
+_MIN_TAX_RATE = 0.21
+
+
+def floor_tax_rate(ctx: ValuationContext) -> None:
+    """Use at least the US federal rate for the forecast."""
+    if ctx.tax_rate < _MIN_TAX_RATE:
+        ctx.note(f"The effective tax rate ({ctx.tax_rate:.0%}) is below the US federal rate; "
+                 f"{_MIN_TAX_RATE:.0%} is used for the forecast.")
+        ctx.tax_rate = _MIN_TAX_RATE
+
+
+def price_scenario_dcf(ctx: ValuationContext) -> Dict[str, Any]:
+    """
+    FCFF DCF on the average operating margin of all years (``normalized_margin``) with three
+    selling-price scenarios (``price_swing``). Costs do not move with the price. Added revenue is
+    paid for with new capital at today's capital / revenue; maintenance capex equals depreciation.
+    """
+    revenue, margin = latest_metric(ctx, "revenue"), ctx.params.get("normalized_margin")
+    if not revenue or revenue <= 0 or margin is None:
+        return not_applicable("Revenue and an operating margin are required.")
+    rate, terminal, years = ctx.params["discount_rate"], ctx.params["terminal_growth"], ctx.params["forecast_years"]
+    growth, swing = ctx.params["revenue_growth"], ctx.params["price_swing"]
+    path = growth_path(growth, terminal, years)
+    working_capital = (ctx.latest("balance_sheet", "working_capital") or 0.0) - ctx.capital["cash"]
+    capital = (ctx.latest("balance_sheet", "net_ppe") or 0.0) + max(working_capital, 0.0)
+
+    scenarios, base = [], {}
+    for name, direction, weight in _PRICE_SCENARIOS:
+        price = 1 + direction * swing
+        sales = revenue * price
+        ebit_margin = (margin + direction * swing) / price  # costs do not move with the price
+        after_tax = ebit_margin * (1 - ctx.tax_rate) if ebit_margin > 0 else ebit_margin
+        margins = [after_tax - max(g, 0.0) / (1 + g) * capital / sales for g in path]
+        dcf = run_revenue_dcf(sales, path, margins, rate, terminal)
+        bridge = equity_bridge(dcf["enterprise_value"], ctx.capital)
+        # Shareholders cannot lose more than the shares: the value of a scenario is at least zero.
+        equity = max(bridge["equity_value"], 0.0)
+        scenarios.append({"scenario": name, "price_change": direction * swing, "weight": weight,
+                          "ebit_margin": ebit_margin, "enterprise_value": dcf["enterprise_value"],
+                          "equity_value": equity, "value_per_share": ctx.per_share(equity)})
+        if direction == 0:
+            base = {**dcf, **bridge}
+    equity = sum(s["equity_value"] * s["weight"] for s in scenarios)
+    if equity <= 0:
+        return not_applicable("The mid-cycle cash flow does not cover the debt in any price scenario.",
+                              scenarios=scenarios)
+    return {
+        **base, "equity_value": equity, "value_per_share": ctx.per_share(equity), "scenarios": scenarios,
+        "discount_rate": rate, "terminal_growth": terminal, "revenue_growth": growth, "forecast_years": years,
+        "base_revenue": revenue, "normalized_margin": margin, "price_swing": swing,
+        "capital_per_revenue": capital / revenue,
+        "note": "Operating margin is the average of all years. Maintenance capex is taken equal to depreciation; "
+                "added revenue needs capital at today's ratio. The forecast shown is the base scenario.",
+    }
+
+
 def current_multiples(ctx: ValuationContext) -> Dict[str, Optional[float]]:
     """Market-implied multiples at the current price (for context)."""
     market_cap = to_float(ctx.market.get("market_cap"))

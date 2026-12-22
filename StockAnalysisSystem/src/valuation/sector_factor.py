@@ -22,6 +22,7 @@ from StockAnalysisSystem.src.valuation.sector_specific.materials import Material
 from StockAnalysisSystem.src.valuation.sector_specific.real_estate import RealEstateValuation
 from StockAnalysisSystem.src.valuation.sector_specific.retail_sector import RetailSectorValuation
 from StockAnalysisSystem.src.valuation.sector_specific.tech_sector import TechnologySectorValuation
+from StockAnalysisSystem.src.valuation.sector_specific.utilities import UtilitiesValuation
 
 logger = logging.getLogger('sector_factory')
 
@@ -38,6 +39,7 @@ MODEL_CLASSES: Dict[str, Type[BaseValuation]] = {
     "Financial": FinancialSectorValuation,
     "Technology": TechnologySectorValuation,
     "Energy": EnergySectorValuation,
+    "Utilities": UtilitiesValuation,
     "Retail": RetailSectorValuation,
     "Manufacturing": ManufacturingSectorValuation,
     "Materials": MaterialsValuation,
@@ -51,7 +53,7 @@ SECTOR_MODEL_MAP: Dict[str, str] = {
     "Financials": "Financial",
     "Technology": "Technology",
     "Energy": "Energy",
-    "Utilities": "Energy",
+    "Utilities": "Utilities",
     "Consumer Discretionary": "Retail",
     "Consumer Staples": "Retail",
     "Industrials": "Manufacturing",
@@ -68,11 +70,6 @@ INDUSTRY_MODEL_OVERRIDES: Dict[str, str] = {
     "automobiles": "Manufacturing",
     "reit": "RealEstate",
     "packaging & containers": "Materials",  # Yahoo files it under Consumer Cyclical
-}
-
-#: Default subsector for sectors that share a model with another sector
-SECTOR_DEFAULT_SUBSECTOR: Dict[str, str] = {
-    "Utilities": "utilities",
 }
 
 
@@ -125,9 +122,6 @@ class ValuationFactory:
                               financial_data: Optional[Dict[str, Any]] = None,
                               company_info: Optional[Dict[str, Any]] = None) -> Optional[str]:
         """Best guess of the subsector key for a company."""
-        canonical = normalize_sector(sector)
-        if canonical in SECTOR_DEFAULT_SUBSECTOR:
-            return SECTOR_DEFAULT_SUBSECTOR[canonical]
         industry = (company_info or {}).get('industry')
         model = self.get_valuation_model(sector, industry)
         try:
@@ -161,9 +155,6 @@ class ValuationFactory:
             sector = company_info.get('sector') or self._determine_company_sector(ticker)
         canonical = normalize_sector(sector)
         model = self.get_valuation_model(canonical, company_info.get('industry'))
-
-        if subsector is None and canonical in SECTOR_DEFAULT_SUBSECTOR:
-            subsector = SECTOR_DEFAULT_SUBSECTOR[canonical]
 
         logger.info(f"Using {model.__class__.__name__} for {ticker} ({canonical})")
         try:
