@@ -22,6 +22,7 @@ openpyxl>=3.1.5
 xlsxwriter>=3.3.4
 fpdf2>=2.7.8
 matplotlib>=3.7       # charts embedded in PDF reports
+python-pptx>=1.0.2    # PowerPoint reports
 
 # Optional extras (install manually if needed):
 #   prophet            - Prophet forecasting model on the Forecasting page

@@ -51,7 +51,7 @@ def draft_conclusions(report: Report) -> str:
 
 def customise(report: Report, sections: Optional[Sequence[str]] = None, conclusions: str = "",
               comments: Optional[Mapping[str, str]] = None, contents: bool = False,
-              branding: Optional[Branding] = None) -> Report:
+              branding: Optional[Branding] = None, interactive: bool = False) -> Report:
     """
     Copy of ``report`` with the chosen look.
 
@@ -61,6 +61,7 @@ def customise(report: Report, sections: Optional[Sequence[str]] = None, conclusi
         comments: ``{section title: text}``, shown at the end of the section text.
         contents: Add a table of contents (PDF, HTML).
         branding: Name, colour and logo.
+        interactive: Charts in the HTML file react to the mouse (a larger file).
     """
     by_title = {s.title: s for s in report.sections}
     chosen = [by_title[t] for t in dict.fromkeys(sections) if t in by_title] if sections is not None \
@@ -76,7 +77,8 @@ def customise(report: Report, sections: Optional[Sequence[str]] = None, conclusi
     metadata = dict(report.metadata)
     if branding.author:
         metadata["prepared_by"] = branding.author
-    return replace(report, sections=result, metadata=metadata, contents=contents, branding=branding)
+    return replace(report, sections=result, metadata=metadata, contents=contents, branding=branding,
+                   interactive=interactive)
 
 
 # -- Branding ---------------------------------------------------------------

@@ -9,8 +9,8 @@ from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from StockAnalysisSystem.src import navigation as nav
-from StockAnalysisSystem.src.utils import report_layout, user_store
-from StockAnalysisSystem.src.utils.export import DEFAULT_COLOR, Branding, Report, ReportSection
+from StockAnalysisSystem.src.utils import export, report_layout, user_store
+from StockAnalysisSystem.src.utils.export import DEFAULT_COLOR, Branding, ChartSpec, Report, ReportSection
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 
@@ -121,3 +121,76 @@ def test_page_customises_and_reuses_a_template():
     assert outcome["layout"]["conclusions"] == "My own words"  # same company: the user's text stays
     at.selectbox(key=f"{prefix}_c_template").set_value("All sections").run()
     assert len(at.multiselect(key=f"{prefix}_c_sections").value) > 4
+
+
+# -- PowerPoint and interactive HTML (T42) -----------------------------------
+def _slides(data):
+    from pptx import Presentation
+
+    slides = []
+    for slide in Presentation(io.BytesIO(data)).slides:
+        texts = []
+        for shape in slide.shapes:
+            if shape.has_text_frame:
+                texts.append(shape.text_frame.text)
+            if shape.has_table:
+                texts += [cell.text for row in shape.table.rows for cell in row.cells]
+        slides.append((texts, [s for s in slide.shapes if s.shape_type == 13], slide))
+    return slides
+
+
+def test_pptx_holds_every_section(report):
+    look = Branding(author="Example & Co", color="#aa2200", logo=_png())
+    data = report_layout.customise(report, conclusions="Вывод.\x07", branding=look).render("pptx")
+    slides = _slides(data)
+    assert len(slides) == 5 and slides[0][1]  # title with the logo, conclusions, three sections
+    assert "Test report" in slides[0][0] and report.disclaimer in slides[0][0]
+    assert any("Вывод." in t for t in slides[1][0])
+    assert "$80.00" in slides[2][0] and "Low." in slides[3][0] and "Example & Co    5" in slides[4][0]
+
+
+def test_pptx_short_text_shares_the_slide_with_its_table():
+    slides = _slides(Report("T", sections=[
+        ReportSection("Data", text=["Note."], table=pd.DataFrame({"a": range(3)}))]).to_pptx())
+    assert len(slides) == 2 and "Note." in slides[1][0] and "a" in slides[1][0]
+
+
+def test_pptx_long_content_stays_on_the_slides():
+    frame = pd.DataFrame({f"c{i}": range(40) for i in range(12)})
+    long = Report("Long", sections=[ReportSection("Text", text=["word " * 700, "x" * 1500]),
+                                    ReportSection("Table", table=frame),
+                                    ReportSection("Figures", metrics={f"m{i}": i for i in range(60)})])
+    slides = _slides(long.to_pptx())
+    text = "".join("".join(t) for t, _, s in slides if s.shapes.title is not None and s.shapes.title.text == "Text")
+    assert text.count("word") == 700 and text.count("x") >= 1500
+    assert any("Part of the table" in " ".join(t) for t, _, _ in slides)
+    assert sum(t.count(f"M{i}") + t.count(f"m{i}") for t, _, _ in slides for i in range(60)) == 60
+    for _, _, slide in slides:
+        for shape in slide.shapes:
+            assert shape.left >= 0 and shape.left + shape.width <= 12192000 + 1000
+            assert shape.top + shape.height <= 6858000
+
+
+def _charts():
+    days = pd.date_range("2026-01-01", periods=30)
+    tornado = pd.DataFrame({"label": ["A"], "value_low": [8.0], "value_high": [12.0]})
+    return [ChartSpec("line", {"X": pd.Series(range(1, 31), index=days)}, "Prices", normalize=True),
+            ChartSpec("bar", {"A": 0.1, "B": -0.2, "C": None}, percent=True), ChartSpec("tornado", tornado, base=10.0)]
+
+
+def test_charts_are_pictures_or_interactive():
+    report = Report("Charts", sections=[ReportSection(c.kind, chart=c, image_caption="Note") for c in _charts()])
+    assert all(s.image.startswith(b"\x89PNG") for s in report.sections)
+    static, live = report.to_html().decode(), report_layout.customise(report, interactive=True).to_html().decode()
+    assert static.count("data:image/png") == 3 and "Plotly.newPlot" not in static
+    assert "<img alt=" not in live and live.count('class="plotly-graph-div"') == 3
+    assert "cdn.plot.ly/plotly" not in live.split("<body>")[1].split("<script")[0]
+    assert sum(bool(pictures) for _, pictures, _ in _slides(report.to_pptx())) == 3
+    assert ChartSpec("bar", {}).figure() is None and ChartSpec("bar", {}).png() is None
+
+
+def test_missing_pptx_package_is_reported(monkeypatch, report):
+    monkeypatch.setattr(export, "PPTX_AVAILABLE", False)
+    assert "pptx" not in export.available_formats()
+    with pytest.raises(export.ExportError):
+        report.to_pptx()

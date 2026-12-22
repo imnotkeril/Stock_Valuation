@@ -18,7 +18,7 @@ def first_layout(report_type: str, report: Report, template: str = NO_TEMPLATE) 
     saved = report_layout.templates(report_type).get(template)
     sections = [t for t in saved["sections"] if t in titles] if saved else titles
     return {"template": template if saved else NO_TEMPLATE, "sections": sections or titles,
-            "contents": bool(saved.get("contents")) if saved else True,
+            "contents": bool(saved.get("contents")) if saved else True, "interactive": True,
             "conclusions": report_layout.draft_conclusions(report), "comments": {}}
 
 
@@ -33,7 +33,7 @@ def keep_own_text(layout: Dict[str, Any], previous: Mapping[str, Any]) -> Dict[s
 
 def arranged(report: Report, layout: Mapping[str, Any]) -> Report:
     return report_layout.customise(report, layout["sections"], layout["conclusions"], layout["comments"],
-                                   layout["contents"], report_layout.load_branding())
+                                   layout["contents"], report_layout.load_branding(), layout["interactive"])
 
 
 def reset_widgets(prefix: str) -> None:
@@ -122,6 +122,8 @@ def render_builder(report_type: str, prefix: str, outcome: Dict[str, Any],
     sections = st.multiselect("Sections, in this order", titles, key=_start(f"{prefix}_c_sections", layout["sections"]),
                               help="To move a section to the end, remove it and choose it again.")
     contents = st.toggle("Table of contents (PDF, HTML)", key=_start(f"{prefix}_c_contents", layout["contents"]))
+    interactive = st.toggle("Interactive charts in HTML (adds about 5 MB)",
+                            key=_start(f"{prefix}_c_interactive", layout["interactive"]))
     with save.popover("Save template", icon=":material/bookmark:", width="stretch"):
         st.text_input("Template name", key=f"{prefix}_c_template_name", placeholder="e.g. Short summary")
         st.button("Save sections and order", key=f"{prefix}_c_template_save", on_click=_save_template,
@@ -141,7 +143,7 @@ def render_builder(report_type: str, prefix: str, outcome: Dict[str, Any],
                                             key=_start(f"{prefix}_c_comment_{title}", comments.get(title, "")))
 
     if st.button("Apply", key=f"{prefix}_apply", type="primary", disabled=not sections):
-        outcome["layout"] = {"template": template, "sections": sections, "contents": contents,
+        outcome["layout"] = {"template": template, "sections": sections, "contents": contents, "interactive": interactive,
                              "conclusions": conclusions, "comments": {t: c for t, c in comments.items() if c}}
         with st.spinner("Updating the files ..."):
             outcome["report"] = arranged(outcome["base"], outcome["layout"])

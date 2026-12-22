@@ -5,7 +5,7 @@ Entry point: :func:`run_reports_page` (no arguments).
 
 Builds company, valuation, comparison and sector reports with
 :class:`~StockAnalysisSystem.src.utils.export.ReportGenerator` and offers
-them for download as Excel, CSV, JSON, PDF and HTML. Generated reports
+them for download as Excel, CSV, JSON, PDF, PowerPoint and HTML. Generated reports
 (including the rendered files) are kept in ``st.session_state`` per report
 type, so they persist while other widgets change.
 """
@@ -57,7 +57,7 @@ REPORT_TYPES: Dict[str, str] = {
     "Sector": "Sector ETF performance against the market plus fundamentals of the sector's largest companies.",
 }
 
-FORMAT_ORDER = ["pdf", "excel", "csv", "json", "html"]
+FORMAT_ORDER = ["pdf", "pptx", "excel", "csv", "json", "html"]
 _TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9.\-^=]{0,14}$")
 
 
@@ -473,7 +473,7 @@ def _preview(report: Report, prefix: str) -> None:
 def run_reports_page() -> None:
     """Render the reports page."""
     st.title("Reports")
-    st.markdown("Generate analysis reports and download them as PDF, Excel, CSV, JSON or HTML.")
+    st.markdown("Generate analysis reports and download them as PDF, PowerPoint, Excel, CSV, JSON or HTML.")
     report_type = st.radio("Report type", list(REPORT_TYPES), horizontal=True, key="reports_type")
     st.caption(REPORT_TYPES[report_type])
     forms = {"Company": _company_form, "Valuation": _valuation_form, "Comparison": _comparison_form,
