@@ -107,6 +107,10 @@ REPORTLAB_AVAILABLE = False
 DEFAULT_EXPORT_DIR = Path(os.environ.get("STOCK_ANALYSIS_EXPORT_DIR") or (DATA_DIR / "exports"))
 
 
+#: Colour of report headings unless the user picks another one
+DEFAULT_COLOR = "#19375f"
+
+
 class ExportError(RuntimeError):
     """Raised when a document cannot be produced in the requested format."""
 
@@ -571,22 +575,57 @@ def sanitize_pdf_text(text: Any) -> str:
     return "".join(out)
 
 
+def _unicode_fonts() -> Dict[str, str]:
+    """DejaVu Sans files shipped with matplotlib, for text outside Latin-1 (for example Cyrillic)."""
+    if not CHARTS_AVAILABLE:
+        return {}
+    from matplotlib import get_data_path
+
+    folder = Path(get_data_path()) / "fonts" / "ttf"
+    files = {"": "DejaVuSans.ttf", "B": "DejaVuSans-Bold.ttf", "I": "DejaVuSans-Oblique.ttf"}
+    fonts = {style: str(folder / name) for style, name in files.items()}
+    return fonts if all(Path(path).is_file() for path in fonts.values()) else {}
+
+
+_UNICODE_FONTS = _unicode_fonts()
+
+
+def _needs_unicode(report: "Report") -> bool:
+    """Whether the core PDF fonts would replace letters of the report's own text."""
+    texts = [report.title, report.subtitle, *map(str, report.metadata.values()),
+             *(t for s in report.sections for t in [s.title, *s.text])]
+    return any(sanitize_pdf_text(t).count("?") > t.count("?") for t in texts)
+
+
 if PDF_AVAILABLE:
 
     class _ReportPDF(FPDF):  # type: ignore[misc,valid-type]
-        def __init__(self, title: str, footer_note: str = ""):
+        def __init__(self, title: str, footer_note: str = "", unicode_font: bool = False,
+                     color: str = DEFAULT_COLOR):
             super().__init__(orientation="P", unit="mm", format="A4")
-            self._title = sanitize_pdf_text(title)
-            self._footer_note = sanitize_pdf_text(footer_note)
+            self.family = "Helvetica"
+            if unicode_font:
+                for style, path in _UNICODE_FONTS.items():
+                    self.add_font("DejaVu", style, path)
+                self.family = "DejaVu"
+            self.accent = tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+            self._title = self.clean(title)
+            self._footer_note = self.clean(footer_note)
             self.set_auto_page_break(auto=True, margin=15)
             self.set_margins(15, 15, 15)
             self.set_title(self._title)
             self.set_creator("Stock Analysis System")
 
+        def clean(self, text: Any) -> str:
+            """Text the current font can show."""
+            if self.family == "Helvetica":
+                return sanitize_pdf_text(text)
+            return "".join(c for c in str(text) if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cf", "Cs"))
+
         def header(self):
             if self.page_no() == 1:
                 return
-            self.set_font("Helvetica", "I", 8)
+            self.set_font(self.family, "I", 8)
             self.set_text_color(120, 120, 120)
             self.cell(0, 6, self._title, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="R")
             self.set_text_color(0, 0, 0)
@@ -594,7 +633,7 @@ if PDF_AVAILABLE:
 
         def footer(self):
             self.set_y(-12)
-            self.set_font("Helvetica", "I", 8)
+            self.set_font(self.family, "I", 8)
             self.set_text_color(120, 120, 120)
             self.cell(0, 6, f"{self._footer_note}    Page {self.page_no()}/{{nb}}".strip(), align="C")
             self.set_text_color(0, 0, 0)
@@ -610,8 +649,8 @@ def _pdf_table(pdf: Any, header: Sequence[str], rows: Sequence[Sequence[str]],
     else:
         col_widths = tuple([1.0] * n_cols)
     font_size = 9 if n_cols <= 5 else (8 if n_cols <= 7 else 7)
-    pdf.set_font("Helvetica", size=font_size)
-    data = [[sanitize_pdf_text(h) for h in header]] + [[sanitize_pdf_text(c) for c in row] for row in rows]
+    pdf.set_font(pdf.family, size=font_size)
+    data = [[pdf.clean(h) for h in header]] + [[pdf.clean(c) for c in row] for row in rows]
     with pdf.table(data, col_widths=col_widths, first_row_as_headings=True, line_height=font_size * 0.5,
                    text_align="LEFT", cell_fill_color=(245, 245, 245), cell_fill_mode="ROWS",
                    repeat_headings=1):
@@ -619,20 +658,42 @@ def _pdf_table(pdf: Any, header: Sequence[str], rows: Sequence[Sequence[str]],
     pdf.ln(3)
 
 
-def _pdf_heading(pdf: Any, text: str, level: int = 1) -> None:
+def _pdf_logo(pdf: Any, png: bytes) -> None:
+    """Logo at the top right of the first page; the title starts below it."""
+    try:
+        pdf.image(io.BytesIO(png), x=pdf.w - pdf.r_margin - 40, y=pdf.t_margin, w=40, h=16, keep_aspect_ratio=True)
+        pdf.set_y(pdf.t_margin + 19)
+    except Exception as exc:  # noqa: BLE001 - an image must never break the document
+        logger.warning("Could not embed the logo in PDF: %s", exc)
+
+
+def _pdf_contents(pdf: Any, outline: Sequence[Any]) -> None:
+    """Contents list: section titles linked to their pages."""
+    pdf.set_font(pdf.family, size=10)
+    pdf.set_draw_color(200, 200, 200)
+    pdf.set_x(pdf.l_margin)
+    for item in outline:
+        link = pdf.add_link(page=item.page_number)
+        pdf.cell(pdf.epw - 15, 7, item.name, border="B", link=link)
+        pdf.cell(15, 7, str(item.page_number), border="B", align="R", link=link, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
+
+def _pdf_heading(pdf: Any, text: str, level: int = 1, outline: bool = False) -> None:
     size = {0: 18, 1: 13, 2: 11}.get(level, 11)
     if pdf.get_y() > pdf.h - 40:
         pdf.add_page()
-    pdf.set_font("Helvetica", "B", size)
-    pdf.set_text_color(25, 55, 95)
-    pdf.multi_cell(0, size * 0.55, sanitize_pdf_text(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    if outline:
+        pdf.start_section(pdf.clean(text))
+    pdf.set_font(pdf.family, "B", size)
+    pdf.set_text_color(*pdf.accent)
+    pdf.multi_cell(0, size * 0.55, pdf.clean(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.set_text_color(0, 0, 0)
     pdf.ln(1)
 
 
 def _pdf_paragraph(pdf: Any, text: str, size: int = 10, style: str = "") -> None:
-    pdf.set_font("Helvetica", style, size)
-    pdf.multi_cell(0, size * 0.5, sanitize_pdf_text(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_font(pdf.family, style, size)
+    pdf.multi_cell(0, size * 0.5, pdf.clean(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.ln(1)
 
 
@@ -803,6 +864,15 @@ class ReportSection:
         return not (self.text or self.metrics or (self.table is not None and not self.table.empty) or self.image)
 
 
+@dataclass(frozen=True)
+class Branding:
+    """Look of a report: who prepared it, heading colour and a PNG logo."""
+
+    author: str = ""
+    color: str = DEFAULT_COLOR
+    logo: Optional[bytes] = None
+
+
 @dataclass
 class Report:
     """A renderable report (see :meth:`render`)."""
@@ -816,6 +886,8 @@ class Report:
     data: Dict[str, Any] = field(default_factory=dict)
     disclaimer: str = ("For informational purposes only. Not investment advice. Figures are derived from "
                        "third-party data and model assumptions that may be incomplete or inaccurate.")
+    contents: bool = False
+    branding: Branding = field(default_factory=Branding)
 
     def __post_init__(self):
         self.metadata.setdefault("generated_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -951,7 +1023,7 @@ def _long_rows(section: str, frame: pd.DataFrame, with_index: bool) -> List[Dict
 
 def _metadata_line(report: Report) -> str:
     parts = []
-    for key in ("ticker", "tickers", "sector", "generated_at"):
+    for key in ("prepared_by", "ticker", "tickers", "sector", "generated_at"):
         value = report.metadata.get(key)
         if value:
             value = ", ".join(value) if isinstance(value, (list, tuple)) else value
@@ -971,9 +1043,13 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
     if not PDF_AVAILABLE:
         raise ExportError("PDF export requires the fpdf2 package.")
     report = data if isinstance(data, Report) else ReportGenerator().from_data(data, title=title)
-    pdf = _ReportPDF(report.title, footer_note="Stock Analysis System")
+    branding = report.branding
+    pdf = _ReportPDF(report.title, footer_note=branding.author or "Stock Analysis System",
+                     unicode_font=bool(_UNICODE_FONTS) and _needs_unicode(report), color=branding.color)
     pdf.alias_nb_pages()
     pdf.add_page()
+    if branding.logo:
+        _pdf_logo(pdf, branding.logo)
     _pdf_heading(pdf, report.title, level=0)
     if report.subtitle:
         _pdf_paragraph(pdf, report.subtitle, size=11, style="I")
@@ -981,8 +1057,11 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
     if meta:
         _pdf_paragraph(pdf, meta, size=8)
     pdf.ln(2)
+    if report.contents and report.sections:
+        _pdf_heading(pdf, "Contents", level=1)
+        pdf.insert_toc_placeholder(_pdf_contents, reset_page_indices=False)
     for section in report.sections:
-        _pdf_heading(pdf, section.title, level=1)
+        _pdf_heading(pdf, section.title, level=1, outline=True)
         for text in section.text:
             _pdf_paragraph(pdf, text)
         if section.metrics:
@@ -1016,21 +1095,27 @@ def to_html_bytes(data: Any, title: Optional[str] = None) -> bytes:
         "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
         f"<title>{esc(report.title)}</title>",
         "<style>body{font-family:Arial,Helvetica,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;"
-        "color:#222}h1{color:#19375f}h2{color:#19375f;border-bottom:1px solid #ddd;padding-bottom:4px;"
+        f"color:#222}}h1,h2{{color:{esc(report.branding.color)}}}" "h2{border-bottom:1px solid #ddd;padding-bottom:4px;"
         "margin-top:28px}table{border-collapse:collapse;margin:8px 0 16px;font-size:13px}"
         "th,td{border:1px solid #ddd;padding:4px 8px;text-align:left}th{background:#f0f3f7}"
         "tr:nth-child(even) td{background:#fafafa}.meta{color:#666;font-size:12px}"
         ".disclaimer{color:#777;font-size:11px;font-style:italic;margin-top:32px}img{max-width:100%}</style>",
         "</head><body>",
-        f"<h1>{esc(report.title)}</h1>",
     ]
+    if report.branding.logo:
+        parts.append("<img alt='Logo' style='float:right;max-height:64px;max-width:200px' src='data:image/png;base64,"
+                     f"{base64.b64encode(report.branding.logo).decode('ascii')}'>")
+    parts.append(f"<h1>{esc(report.title)}</h1>")
     if report.subtitle:
         parts.append(f"<p><em>{esc(report.subtitle)}</em></p>")
     meta = _metadata_line(report)
     if meta:
         parts.append(f"<p class='meta'>{esc(meta)}</p>")
-    for section in report.sections:
-        parts.append(f"<h2>{esc(section.title)}</h2>")
+    if report.contents and report.sections:
+        links = "".join(f"<li><a href='#s{i}'>{esc(s.title)}</a></li>" for i, s in enumerate(report.sections, 1))
+        parts.append(f"<nav><h2>Contents</h2><ol>{links}</ol></nav>")
+    for number, section in enumerate(report.sections, 1):
+        parts.append(f"<h2 id='s{number}'>{esc(section.title)}</h2>")
         parts += [f"<p>{esc(t)}</p>" for t in section.text]
         if section.metrics:
             parts.append("<table><tr><th>Metric</th><th>Value</th></tr>")

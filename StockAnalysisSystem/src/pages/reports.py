@@ -29,6 +29,8 @@ from StockAnalysisSystem.src.industry.universe import (
     lookup_company,
 )
 from StockAnalysisSystem.src.navigation import get_active_ticker
+from StockAnalysisSystem.src.pages import report_builder
+from StockAnalysisSystem.src.utils import report_layout
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.export import (
     EXPORT_FORMATS,
@@ -298,12 +300,27 @@ def _ticker_input(key: str, label: str = "Ticker symbol") -> str:
     return ticker
 
 
+def _subject(params: Optional[Mapping[str, Any]]) -> tuple:
+    """What a report is about, without its options."""
+    return tuple(str((params or {}).get(key)) for key in ("ticker", "tickers", "sector"))
+
+
 def _generate(report_type: str, params: Mapping[str, Any], builder: Callable[[], Report]) -> None:
     """Build and render a report, storing the outcome (or a friendly error) in session state."""
+    prefix = f"reports_{report_type.lower()}"
+    previous = dict(_results().get(report_type) or {})
+    previous["template"] = (st.session_state.get(f"{prefix}_c_template")
+                            or (previous.get("layout") or {}).get("template", report_builder.NO_TEMPLATE))
+    report_builder.reset_widgets(prefix)
     with st.spinner("Generating report ..."):
         try:
-            report = builder()
-            outcome = {"report": report, "params": dict(params), **render_report_files(report)}
+            base = builder()
+            layout = report_builder.first_layout(report_type, base, previous.get("template"))
+            if _subject(previous.get("params")) == _subject(params):
+                layout = report_builder.keep_own_text(layout, previous)
+            report = report_builder.arranged(base, layout)
+            outcome = {"base": base, "report": report, "layout": layout, "params": dict(params),
+                       "draft": report_layout.draft_conclusions(base), **render_report_files(report)}
         except (LookupError, RuntimeError) as exc:
             outcome = {"error": str(exc), "params": dict(params)}
         except Exception:
@@ -425,6 +442,8 @@ def _render_result(report_type: str, current_params: Mapping[str, Any]) -> None:
     if unavailable:
         st.caption("Unavailable formats: " + "; ".join(f"{EXPORT_FORMATS[f].label} ({e})"
                                                        for f, e in unavailable.items()))
+    with st.expander("Customise", icon=":material/tune:"):
+        report_builder.render_builder(report_type, prefix, outcome, render_report_files)
     with st.expander("Preview", expanded=True):
         _preview(report, prefix)
 
