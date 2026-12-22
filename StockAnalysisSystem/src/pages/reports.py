@@ -428,14 +428,14 @@ def _render_result(report_type: str, current_params: Mapping[str, Any]) -> None:
     if report.metadata.get("missing"):
         st.caption("No data for: " + ", ".join(report.metadata["missing"]))
     formats = [f for f in FORMAT_ORDER if f in files]
-    columns = st.columns(max(len(formats), 1) + 1)
+    buttons = st.container(horizontal=True)  # wraps instead of cutting the labels
     generator = ReportGenerator()
-    for column, fmt in zip(columns, formats):
+    for fmt in formats:
         spec = EXPORT_FORMATS[fmt]
-        column.download_button(spec.label, data=files[fmt], file_name=generator.file_name(report, fmt),
-                               mime=spec.mime, key=f"{prefix}_download_{fmt}", on_click="ignore",
-                               icon=":material/download:")
-    if columns[-1].button("Clear", key=f"{prefix}_clear"):
+        buttons.download_button(spec.label, data=files[fmt], file_name=generator.file_name(report, fmt),
+                                mime=spec.mime, key=f"{prefix}_download_{fmt}", on_click="ignore",
+                                icon=":material/download:")
+    if buttons.button("Clear", key=f"{prefix}_clear"):
         _results().pop(report_type, None)
         st.rerun()
     unavailable = {f: e for f, e in (outcome.get("errors") or {}).items()}

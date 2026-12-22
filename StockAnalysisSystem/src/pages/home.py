@@ -59,7 +59,7 @@ FEATURES = [
     (VALUATION_FILTER, "Rank companies by the upside of their model fair value over the market price."),
     (FORECASTING, "Price forecasts (ARIMA, exponential smoothing, ML ensembles), fundamentals forecasts and "
                   "bull/base/bear scenarios."),
-    (REPORTS, "Generate company, valuation, comparison and sector reports as PDF, Excel, CSV or JSON."),
+    (REPORTS, "Generate company, valuation, comparison and sector reports as PDF, PowerPoint, Excel, HTML, CSV or JSON."),
 ]
 
 #: Quick-start companies spanning the sector-specific valuation models

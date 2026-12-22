@@ -14,7 +14,7 @@ A dedicated valuation model per GICS sector blends DCF, APV, multiples and asset
 
 <p align="center">
   <a href="https://github.com/imnotkeril/Stock_Valuation/actions/workflows/ci.yml"><img src="https://github.com/imnotkeril/Stock_Valuation/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tests-543%20passing-brightgreen" alt="543 tests passing">
+  <img src="https://img.shields.io/badge/tests-724%20passing-brightgreen" alt="724 tests passing">
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-blue?logo=python&logoColor=white" alt="Python 3.11 | 3.12 | 3.13">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT license"></a>
 </p>
@@ -26,43 +26,49 @@ A dedicated valuation model per GICS sector blends DCF, APV, multiples and asset
 > **For research and education only. This is not investment advice.** Every value the app shows is a model estimate built from public data (Yahoo Finance, FRED, SEC EDGAR). No output is a recommendation to buy or sell a security, and the app never trades. There is no hosted demo: it runs locally in a minute (see [Quickstart](#quickstart)).
 
 ## Highlights
-- **One fair value per company, built for its sector.** 8 sector models (banks get residual income and justified P/B, REITs get NAV and P/FFO, tech gets SBC-adjusted DCF) blended by documented weights, with a recommendation and a High / Medium / Low confidence.
+- **One fair value per company, built for its sector.** 10 sector models (banks get residual income and justified P/B, REITs get NAV and P/FFO, tech gets SBC-adjusted DCF) blended by documented weights, with a recommendation and a High / Medium / Low confidence.
 - **One cost of capital everywhere.** Risk-free rate from FRED `DGS10`, ERP 4.4 %, Blume beta, clamped WACC (ADR-007); the DCF tab fades growth to terminal and deducts stock-based compensation.
 - **Distress and risk in one tab.** Altman Z (variant by sector), Springate, Zmijewski probit, liquidity vs sector, stress tests, VaR / CVaR, Sharpe, Sortino, Treynor, Calmar, information ratio and Jensen's alpha vs the S&P 500.
 - **Universe-wide tools.** Screener and valuation filter over 132 US large caps (the full universe is valued in about 33 s with parallel fetching), peer and sector comparison, ensemble price forecasts.
+- **Company ratings over about 3500 US stocks.** Seven factor blocks ranked within the sector, five investor profiles, presets, sector heatmap, CSV / JSON export; tested on history with the data known at the time ([results](docs/METHODOLOGY.md#98-historical-test-of-the-rating): only a weak link to later returns).
 - **Every number explained.** [docs/METHODOLOGY.md](docs/METHODOLOGY.md) lists each formula, default, bound and known bias; golden hand-computed tests pin the models.
 
 ## Architecture
 ```mermaid
 flowchart LR
   U[Browser] --> S[Streamlit pages<br/>company, comparison, screening,<br/>forecasting, reports]
-  S --> F[ValuationFactory<br/>8 sector models]
+  S --> F[ValuationFactory<br/>10 sector models]
   S --> M[Models<br/>ratios, distress, risk, forecasts]
   F --> C[Cost of capital<br/>capital.py]
   F --> L[DataLoader + disk cache]
   M --> L
+  S --> Q[Ratings<br/>scoring + universe snapshot, SQLite]
+  Q --> Y
+  Q --> E
   C --> L
   L --> Y[Yahoo Finance]
   L --> R[FRED DGS10 + macro]
   L --> E[SEC EDGAR]
   L --> K[Finnhub / Alpha Vantage / FMP<br/>optional keys]
 ```
-Pages call the valuation factory and the analysis models; all market data goes through one `DataLoader` with a disk cache (`StockAnalysisSystem/src/data/cache`, git-ignored) that serves the last copy when a provider is down. No database, no accounts, no background jobs. Design decisions live in [`docs/adr/`](docs/adr/) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Pages call the valuation factory and the analysis models; all market data goes through one `DataLoader` with a disk cache (`StockAnalysisSystem/src/data/cache`, git-ignored) that serves the last copy when a provider is down. The Market Screener reads a local SQLite snapshot (ADR-009). No server database, no accounts, no background jobs. Design decisions live in [`docs/adr/`](docs/adr/) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## What it does
 | Area | What you get |
 |---|---|
 | **Company analysis** | Price chart with moving averages and volume, key statistics, business profile, performance vs. the sector ETF, technical indicators |
+| **Rating and events** | Company rating with percentiles per metric, analyst consensus next to the model value, next earnings and dividend dates, price reaction to past reports, dividend and buyback history |
 | **Overview** | SEC EDGAR filings and 10-year XBRL history (needs `SEC_EDGAR_USER_AGENT`); insider transactions with a 90-day open-market buy/sell summary (needs `FINNHUB_API_KEY`) |
 | **Financials** | Income statement, balance sheet, cash flow, margins, growth/CAGR, common-size statements, financial health score, ratios with sector benchmarks, A1-A4 / P1-P4 liquidity grouping |
 | **Valuation** | Weighted fair value with a recommendation and confidence level; DCF tab on unlevered FCF with growth fade and SBC; APV; relative multiples on live sector medians; asset-based value and liquidation value; sector model; precedent transactions (cross-check) |
 | **Sector models** | A dedicated model for every GICS sector, with subsector methods and adjustable assumptions (see below) |
-| **Risk** | Altman Z (variant chosen by sector), Springate, Zmijewski (probit), liquidity and solvency, scenario and revenue stress tests, volatility, VaR / CVaR, max drawdown, Sharpe, Sortino, Treynor, Calmar, information ratio and Jensen's alpha vs. the S&P 500 |
+| **Risk** | Altman Z (variant chosen by sector), Springate, Zmijewski (probit), Piotroski F, Beneish M, Taffler, sensitivity tornado with the values the market price needs, liquidity and solvency, scenario and revenue stress tests, volatility, VaR / CVaR, max drawdown, Sharpe, Sortino, Treynor, Calmar, information ratio and Jensen's alpha vs. the S&P 500 |
 | **News** | Headlines with sentiment, daily sentiment chart, peers (Finnhub; Alpha Vantage with a premium key) |
 | **Comparison** | Peer comparison (performance, ratios, valuation), sector analysis vs. the market, side-by-side comparison of several sectors |
-| **Screening** | Ratio-based stock screener with presets and saved templates, and a valuation filter for under- and over-valued stocks |
+| **Screening** | Market Screener over about 3500 US companies by rating, profile and metric; ratio-based stock screener with presets and saved templates, and a valuation filter for under- and over-valued stocks |
 | **Forecasting** | ARIMA, exponential smoothing, linear, machine learning, neural network (MLP) and ensemble price forecasts with confidence bands and backtests; fundamentals forecasts; FRED macro indicators |
-| **Reports** | Company, valuation, comparison and sector reports as Excel, CSV, JSON, **HTML** or PDF downloads (Excel and PDF need `openpyxl` and `fpdf2`, both in `requirements.txt`) |
+| **Macro context** | Yield curve, New York Fed recession probability, growth / inflation phase; context only, never an input of a valuation |
+| **Reports** | Company, valuation, comparison and sector reports as PDF, PowerPoint, Excel, CSV, JSON or HTML with interactive charts; choose and order sections, edit conclusions, add logo and colour |
 
 ### Sector-specific valuation
 
@@ -131,7 +137,7 @@ Copy `.env.example` to `.env` (repository root or `StockAnalysisSystem/`). Every
 | `ALPHA_VANTAGE_API_KEY` | Fallback for prices, company overview and symbol search; news sentiment with a premium key |
 | `FINNHUB_API_KEY` | Company news and peers (News tab); insider transactions (Overview tab) |
 | `FINANCIAL_MODELING_PREP_API_KEY` | Recent M&A announcements on Valuation > Precedents |
-| `SEC_EDGAR_USER_AGENT` | Your name and e-mail (SEC requirement) for filings and 10-year XBRL history |
+| `SEC_EDGAR_USER_AGENT` | Your name and e-mail (SEC requirement) for filings and 10-year XBRL history; required for the Market Screener ratings |
 | `STOCK_ANALYSIS_OFFLINE` | `1` = never call external APIs, serve cached data only |
 | `STOCK_ANALYSIS_RISK_FREE_RATE` | Fix the risk-free rate in percent instead of the live FRED 10-year yield |
 
@@ -141,7 +147,7 @@ Use **Data & settings > Clear cached data** in the sidebar to force a refresh. O
 | Task | Command |
 |---|---|
 | Install dev tools | `uv sync` (or `pip install -r StockAnalysisSystem/requirements-dev.txt`) |
-| Tests (offline, 543) | `python -m pytest -o addopts="" -p no:warnings` |
+| Tests (offline, 724) | `python -m pytest -o addopts="" -p no:warnings` |
 | Lint | `python -m ruff check StockAnalysisSystem` |
 | Docs check | `python StockAnalysisSystem/tools/docs_check.py` |
 
@@ -167,7 +173,9 @@ StockAnalysisSystem/
 ├── requirements.txt / requirements-dev.txt   # pip fallback; uv uses pyproject.toml + uv.lock at the root
 ├── tools/
 │   ├── docs_check.py              # Checks README / USER_GUIDE / METHODOLOGY links, screenshots and disclaimer
-│   └── live_valuation_check.py    # Live fair values for given tickers (network)
+│   ├── live_valuation_check.py    # Live fair values for given tickers (network)
+│   ├── refresh_universe.py        # Builds or updates the Market Screener snapshot
+│   └── validate_scores.py         # Tests the rating on history (long download)
 ├── src/
 │   ├── main.py                    # App shell: navigation, company selection, data loading
 │   ├── navigation.py              # Page names and cross-page navigation helpers
@@ -191,6 +199,8 @@ StockAnalysisSystem/
 │   │   ├── liquidation.py         # Orderly and forced liquidation value
 │   │   ├── sector_factor.py       # ValuationFactory: sector -> model
 │   │   └── sector_specific/       # One model per sector
+│   ├── universe/                  # Wide US universe: bulk sources, refresh, SQLite store (ADR-009)
+│   ├── scoring/                   # Factor metrics, rating, profiles, export, historical test
 │   ├── industry/                  # Company universe, sector benchmarks, live sector medians
 │   └── pages/                     # Streamlit pages (company analysis, comparison, screening, ...)
 └── tests/                         # Offline test suite, including golden hand-computed values
@@ -200,7 +210,7 @@ StockAnalysisSystem/
 - Market data and fundamentals come from Yahoo Finance via `yfinance` (unofficial API: availability and field coverage vary by company).
 - The risk-free rate is FRED `DGS10`; SEC filings come from SEC EDGAR; insider and news data come from Finnhub and Alpha Vantage when their keys are set.
 - Statement history is limited to what the provider returns (typically 4-5 annual periods; SEC EDGAR adds up to 10 years).
-- Peer and screening universes are a curated list of about 130 large-cap US companies (`src/industry/universe.py`).
+- Peer Comparison, Stock Screener and Valuation Filter use a curated list of about 130 large-cap US companies (`src/industry/universe.py`); the Market Screener covers about 3500.
 - Valuation outputs depend heavily on assumptions and on known simplifications; the open items are listed in [docs/METHODOLOGY.md §10](docs/METHODOLOGY.md#10-known-biases-and-open-items).
 
 ## Security
