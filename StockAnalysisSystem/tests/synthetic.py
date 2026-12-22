@@ -257,7 +257,8 @@ def make_extras(prices: pd.DataFrame) -> dict:
     """Payload of ``DataLoader.get_company_extras``: quarterly dividends that grow yearly, eight reports."""
     last = pd.Timestamp(prices.index.max()).tz_localize(None).normalize()
     price = float(prices["Close"].iloc[-1])
-    quarters = pd.date_range(end=last - pd.Timedelta(days=20), periods=24, freq="91D")
+    now = pd.Timestamp.now().normalize()  # yields and streaks are measured from today
+    quarters = pd.date_range(end=now - pd.Timedelta(days=20), periods=24, freq="91D")
     reports = pd.date_range(end=last - pd.Timedelta(days=30), periods=8, freq="91D")
     upcoming = last + pd.Timedelta(days=61)
     earnings = [[f"{upcoming:%Y-%m-%d}T16:00:00-05:00", 1.1, None, None]]
@@ -271,5 +272,5 @@ def make_extras(prices: pd.DataFrame) -> dict:
         "dividends": [[f"{day:%Y-%m-%d}", round(price * 0.004 * (1 + 0.05 * (day.year - quarters[0].year)), 4)]
                       for day in quarters],
         "splits": [], "earnings": earnings,
-        "calendar": {"earnings": f"{upcoming:%Y-%m-%d}", "ex_dividend": f"{last - pd.Timedelta(days=20):%Y-%m-%d}"},
+        "calendar": {"earnings": f"{upcoming:%Y-%m-%d}", "ex_dividend": f"{now - pd.Timedelta(days=20):%Y-%m-%d}"},
     }

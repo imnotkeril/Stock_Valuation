@@ -74,6 +74,7 @@ COMPANY_TABS = {
     "Overview": ("StockAnalysisSystem.src.pages.company_analysis.overview", "render_company_overview"),
     "Financials": ("StockAnalysisSystem.src.pages.company_analysis.financials", "render_company_financials"),
     "Valuation": ("StockAnalysisSystem.src.pages.company_analysis.valuation", "render_company_valuation"),
+    "Dividends": ("StockAnalysisSystem.src.pages.company_analysis.shareholder", "render_company_shareholder"),
     "Risk": ("StockAnalysisSystem.src.pages.company_analysis.risk", "render_company_risk"),
     "News": ("StockAnalysisSystem.src.pages.company_analysis.news", "render_company_news"),
 }
