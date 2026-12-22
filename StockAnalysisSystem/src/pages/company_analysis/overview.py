@@ -26,6 +26,7 @@ from StockAnalysisSystem.src.pages.company_analysis.charts import (
     rebased_performance_chart,
     show_chart,
 )
+from StockAnalysisSystem.src.pages.company_analysis.events_panel import render_events
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     NEGATIVE,
     NEUTRAL,
@@ -97,6 +98,7 @@ def render_company_overview(ticker: str, financial_data: Dict[str, Any], company
     _render_key_statistics(financial_data, company_info, prices, sector_prices, sector)
     render_section("Company rating", render_rating, ticker)
     render_section("Analyst consensus", _render_analyst_consensus, ticker, financial_data, company_info, price_data)
+    render_section("Events", render_events, ticker, sector)
     _render_business_description(company_info)
     _render_financial_snapshot(financial_data)
     _render_key_ratios(financial_data, company_info, price_data, sector)

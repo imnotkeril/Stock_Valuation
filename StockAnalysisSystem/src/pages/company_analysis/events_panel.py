@@ -1,0 +1,71 @@
+"""Events section of the company Overview tab: next dates and price reactions to reports (SPEC AC27.4)."""
+
+from __future__ import annotations
+
+import pandas as pd
+import streamlit as st
+
+from StockAnalysisSystem.src.industry.universe import SECTOR_ETFS
+from StockAnalysisSystem.src.pages.company_analysis.charts import show_chart, signed_bar_chart
+from StockAnalysisSystem.src.pages.company_analysis.page_helpers import close_series, fmt_pct
+from StockAnalysisSystem.src.utils import events
+from StockAnalysisSystem.src.utils.data_loader import DataLoader
+
+KEY = "ov_events_"
+HISTORY_YEARS = 5
+SHOWN_REPORTS = 12
+
+
+def render_events(ticker: str, sector: str) -> None:
+    """Upcoming dates, then what the price did after past reports."""
+    st.subheader("Events and earnings reactions")
+    loader = DataLoader()
+    extras = loader.get_company_extras(ticker)
+    upcoming = events.upcoming_events(extras)
+    if upcoming:
+        for column, event in zip(st.columns(max(len(upcoming), 3)), upcoming):
+            column.metric(event["event"], f"{event['date']:%b %d, %Y}",
+                          "today" if event["days"] == 0 else f"in {event['days']} days", delta_color="off",
+                          delta_arrow="off")
+        st.caption("Earnings dates are estimates until the company confirms them.")
+    else:
+        st.caption("No upcoming earnings or dividend date is known.")
+
+    if not extras.get("earnings"):
+        st.caption("No earnings history is available.")
+        return
+    start = (pd.Timestamp.now() - pd.DateOffset(years=HISTORY_YEARS)).strftime("%Y-%m-%d")
+    close = close_series(loader.get_historical_prices(ticker, start))
+    etf = SECTOR_ETFS.get(sector)
+    sector_close = close_series(loader.get_historical_prices(etf, start)) if etf else None
+    reactions = events.earnings_reactions(extras["earnings"], close, sector_close)
+    summary = events.reaction_summary(reactions)
+    if not summary:
+        st.caption("No past report falls into the price history.")
+        return
+    columns = st.columns(4)
+    columns[0].metric("Reports above estimates", fmt_pct(summary["beat_rate"], 0),
+                      help=f"{summary['beats']} of {summary['with_estimate']} reports.")
+    columns[1].metric("Typical move", f"±{fmt_pct(summary['typical_move'])}",
+                      help=f"Median size of the move on the reaction day. Largest: {fmt_pct(summary['largest_move'])}.")
+    columns[2].metric("Average after a beat", fmt_pct(summary["after_beat"], signed=True))
+    columns[3].metric("Average after a miss", fmt_pct(summary["after_miss"], signed=True))
+    shown = reactions.head(SHOWN_REPORTS)
+    show_chart(signed_bar_chart([f"{d:%b %Y}" for d in shown["date"]], shown["move"].tolist(),
+                                "Price move after the report", tickformat="+.1%"), key=f"{KEY}moves")
+    with st.expander("Report by report"):
+        table = reactions.copy()
+        table["date"] = table["date"].dt.strftime("%Y-%m-%d")
+        for column in ("move", "excess", "drift"):
+            table[column] = pd.to_numeric(table[column]) * 100
+        percent = {"format": "%+.1f"}
+        st.dataframe(table.drop(columns="sector_move"), hide_index=True, key=f"{KEY}table", column_config={
+            "date": "Report", "timing": "Time",
+            "estimate": st.column_config.NumberColumn("EPS estimate", format="%.2f"),
+            "reported": st.column_config.NumberColumn("EPS reported", format="%.2f"),
+            "surprise": st.column_config.NumberColumn("Surprise (%)", **percent),
+            "move": st.column_config.NumberColumn("Move (%)", **percent),
+            "excess": st.column_config.NumberColumn("Above sector (%)", **percent),
+            "drift": st.column_config.NumberColumn("Next 5 days (%)", **percent)})
+    st.caption(f"{summary['reports']} reports in {HISTORY_YEARS} years. A move is measured on the first trading day that "
+               "could react; past reactions do not predict the next one. Source: Yahoo Finance.")
