@@ -54,6 +54,13 @@ ANNUAL_CONCEPTS: Dict[str, Sequence[str]] = {
 }
 ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F"}
 
+#: New registrant CIK -> CIK that holds the filing history (holding company reorganisations, checked on EDGAR
+#: 2026-12-22). Used only while the new registrant has no annual report of its own.
+PREDECESSOR_CIKS: Dict[int, int] = {
+    2115436: 34088,  # ExxonMobil Holdings Corp <- Exxon Mobil Corp
+    2134688: 96021,  # Sysco Holdings Corp <- Sysco Corp
+}
+
 
 USER_AGENT_ENV = "SEC_EDGAR_USER_AGENT"
 
@@ -162,14 +169,21 @@ def _annual_series(facts: Dict[str, Any], concepts: Sequence[str]) -> pd.Series:
     return pd.Series(dtype=float)
 
 
+def _annual_rows(cik: str) -> Dict[str, pd.Series]:
+    """Line item -> annual values of one registrant; items without data are left out."""
+    facts = _cached_json(f"facts_{cik}", FACTS_URL.format(cik=cik))
+    if not isinstance(facts, dict):
+        return {}
+    rows = {item: _annual_series(facts, concepts) for item, concepts in ANNUAL_CONCEPTS.items()}
+    return {item: series for item, series in rows.items() if not series.empty}
+
+
 def get_annual_history(ticker: str, years: int = 10) -> pd.DataFrame:
     """Annual line items (rows) by fiscal year end (columns, oldest first) for the last ``years`` years."""
     cik = get_cik(ticker)
-    facts = _cached_json(f"facts_{cik}", FACTS_URL.format(cik=cik)) if cik else None
-    if not isinstance(facts, dict):
-        return pd.DataFrame()
-    rows = {item: _annual_series(facts, concepts) for item, concepts in ANNUAL_CONCEPTS.items()}
-    rows = {k: v for k, v in rows.items() if not v.empty}
+    rows = _annual_rows(cik) if cik else {}
+    if not rows and cik and int(cik) in PREDECESSOR_CIKS:
+        rows = _annual_rows(f"{PREDECESSOR_CIKS[int(cik)]:010d}")
     if not rows:
         return pd.DataFrame()
     table = pd.DataFrame(rows).T

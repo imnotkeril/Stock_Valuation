@@ -136,12 +136,7 @@ INSTANT_CONCEPTS: Dict[str, Sequence[str]] = {
 }
 SHARE_ITEMS = {"diluted_shares"}
 
-#: New registrant CIK -> CIK that holds the filing history (holding company reorganisations, checked on EDGAR
-#: 2026-12-22). Used only while the new registrant has no annual report of its own.
-PREDECESSOR_CIKS: Dict[int, int] = {
-    2115436: 34088,  # ExxonMobil Holdings Corp <- Exxon Mobil Corp
-    2134688: 96021,  # Sysco Holdings Corp <- Sysco Corp
-}
+PREDECESSOR_CIKS = sec_edgar.PREDECESSOR_CIKS
 
 
 @dataclass(frozen=True)

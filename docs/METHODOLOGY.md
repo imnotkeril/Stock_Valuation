@@ -1,8 +1,7 @@
 # Methodology: how every number is made
 
 This document describes what the Stock Analysis System computes, from which inputs, with which
-defaults and bounds. It describes the code as it is on branch `claude/review-fixes-finish-2bedc3`
-(2026-11-26). Where a choice is a simplification or a known bias, it says so in
+defaults and bounds. It describes the code as of 2026-12-22. Where a choice is a simplification or a known bias, it says so in
 [Known biases and open items](#10-known-biases-and-open-items).
 
 Research and education only. Every output is a model estimate built on public, sometimes delayed
@@ -366,6 +365,77 @@ and prospective liquidity A3 - P3.
   listed but not counted as buying or selling.
 - Responses are cached like the news feed; the key is never part of a cache file name.
 
+### 9.7 Company rating (`scoring/`, `universe/`)
+
+The rating compares companies with each other. It never feeds a fair value or the Buy / Sell label.
+
+- **Universe**: US-listed companies with a market cap of $300M or more and a price of $1 or more (Yahoo screener), one share
+  class per company. Annual fundamentals come from SEC XBRL frames, prices from Yahoo. "Top 1000" and "Top 3000" are ranks by
+  market cap, not an index.
+- **Metrics** are ranked within the sector (market-wide below 20 values) as percentiles, 100 is best. A missing value stays missing.
+- **Seven blocks** average their metrics (at least half must exist) and are ranked again: quality, value, growth, safety,
+  shareholder yield, earnings quality, momentum. Financials and Real Estate use their own metric sets.
+- **Rating** = weighted average of the blocks: quality 25 %, value 20 %, safety 20 %, growth 10 %, shareholder yield 10 %, earnings
+  quality 10 %, momentum 5 %. The weights are a judgement. A company needs four blocks, including quality or safety, and 70 % of
+  its metrics.
+- **Profiles** (long-term quality, value, income, defensive, short-term) use other weights over the same blocks.
+
+### 9.8 Historical test of the rating
+
+`tools/validate_scores.py` recalculates the rating at 54 quarter ends (2013-06 to 2026-09) with SEC facts already filed on that
+date, then compares it with total returns from the next trading day. Returns are capped at the 1st and 99th percentile of each
+date. IC = rank correlation between score and return; t-values are Newey-West. About 1500 companies per date.
+
+| 12-month IC (t) | All | Top 1000 | All, before 2020 | All, from 2020 |
+|---|---|---|---|---|
+| Rating | 0.028 (1.4) | 0.041 (2.2) | 0.038 (2.5) | 0.017 (0.4) |
+| Quality | 0.029 (1.3) | 0.043 (2.0) | 0.051 (1.8) | 0.002 (0.1) |
+| Value | 0.014 (0.5) | 0.010 (0.3) | -0.042 (-1.1) | 0.080 (2.0) |
+| Growth | 0.007 (0.4) | 0.010 (0.5) | 0.034 (1.3) | -0.024 (-2.4) |
+| Safety | 0.003 (0.1) | 0.010 (0.5) | 0.025 (1.2) | -0.023 (-0.6) |
+| Shareholder yield | 0.045 (2.4) | 0.063 (2.9) | 0.036 (1.9) | 0.056 (1.7) |
+| Earnings quality | 0.012 (0.9) | 0.020 (1.4) | 0.030 (2.1) | -0.010 (-0.5) |
+| Momentum | 0.005 (0.2) | 0.013 (0.6) | 0.023 (0.9) | -0.015 (-0.4) |
+
+- **The rating is not a proven return forecast.** The link is weak and faded after 2020. The best-rated fifth did not earn more
+  than the worst-rated fifth: 12-month difference -4.9 points (t -1.3) for all companies, -0.9 (t -0.3) for the top 1000.
+- Many combinations were tested, so a few t-values near 2 are expected by chance.
+- **Survivorship bias**: only companies listed today are included. Failed and acquired ones are missing, which probably flatters
+  the low-rated group. The size of the effect is unknown.
+- Sectors are today's, expected EPS growth is missing, and about 1070 companies lack usable history.
+- The default weights were not changed: the evidence is too weak, and equal weights gave the same result (0.029).
+
+### 9.9 Earnings quality (`models/earnings_quality.py`, `models/bankruptcy_models.py`)
+
+- **Piotroski F-score (2000)**: nine yes / no checks of profitability, funding and efficiency.
+- **Beneish M-score (1999)**, eight variables: `-4.84 + 0.920 DSRI + 0.528 GMI + 0.404 AQI + 0.892 SGI + 0.115 DEPI - 0.172 SGAI +
+  4.679 TATA - 0.327 LVGI`. Above -1.78 the accounts resemble those of known manipulators; many false alarms among fast growers.
+- **Accruals** = (net income - operating cash flow) / average assets.
+- **Taffler (1983)** was estimated on UK industrial companies. It is shown as an extra check outside the overall assessment.
+- None of them applies to banks and insurers.
+
+### 9.10 Macro context (`utils/macro.py`)
+
+Context only: nothing here feeds a fair value, a rating or the Buy / Sell label.
+
+- Recession probability 12 months ahead: `Phi(-0.5333 - 0.6330 x spread)`, spread = monthly average of the 10-year minus 3-month
+  Treasury yield (Estrella and Mishkin 1996, coefficients of the New York Fed).
+- Phase: direction of growth (yearly change of industrial production) and inflation (CPI) over six months, the four phases of
+  the Investment Clock (Merrill Lynch 2004).
+
+### 9.11 Sensitivity and break-even (`models/sensitivity.py`)
+
+One assumption at a time moves down and up: percentages by one point, other inputs by a tenth. For the three strongest ones the
+model also finds the value that gives exactly the market price. Operating break-even = how far revenue can fall before
+operating income reaches zero or no longer covers interest.
+
+### 9.12 Dividends and events (`models/shareholder_returns.py`, `utils/events.py`, `utils/consensus.py`)
+
+- The dividend rate of a year is its last regular payment, so an ex-date that moves across New Year is not read as a raise or a
+  cut. A payment above twice the typical one that does not repeat counts as special.
+- Earnings reactions: share price move on the first trading day after a report minus the sector ETF, and the next five days.
+- Analyst targets and ratings are brokers' opinions collected by Yahoo Finance. They feed nothing.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed
@@ -399,7 +469,10 @@ Open:
 - **K13 Banks: book value includes goodwill.** P/TBV is not offered; justified P/B uses total common book.
 - **K14 Distress scores are not for financial companies,** and the Zmijewski and Altman zones are estimated on
   historical US samples.
-- **K15 Peer and screening universe** is about 130 large US companies; results describe that set.
+- **K15 Peer Comparison, Stock Screener and Valuation Filter** cover about 130 large US companies; results describe that
+  set. The Market Screener covers about 3500.
+- **K16 Model values are well below market prices for many companies** in late 2026, most of all in Utilities, Materials and
+  Energy. The weights and assumptions are not adjusted to close the gap.
 
 Fixed in the review-fix round (2026-11-26; see `CHANGELOG.md` and `research/METHODOLOGY_RESEARCH.md`):
 DCF tab on unlevered FCF (D1); SBC window (W-D9); leases out of debt and one debt period (S-D1);

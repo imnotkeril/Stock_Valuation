@@ -103,6 +103,13 @@ def test_annual_history(edgar):
     assert "Total liabilities" not in history.index  # not reported -> no empty row
 
 
+def test_history_of_a_new_holding_company_comes_from_its_predecessor(edgar, monkeypatch):
+    monkeypatch.setattr(sec, "PREDECESSOR_CIKS", {1067983: 320193})
+    fetch = sec._fetch_json
+    monkeypatch.setattr(sec, "_fetch_json", lambda url: {"facts": {}} if "companyfacts/CIK0001067983" in url else fetch(url))
+    assert sec.get_annual_history("BRK.B").equals(sec.get_annual_history("AAPL"))
+
+
 def test_cagr():
     series = pd.Series([100.0, 121.0], index=pd.to_datetime(["2022-12-31", "2024-12-31"]))
     assert sec.cagr(series) == pytest.approx(0.10, abs=1e-3)
