@@ -39,6 +39,7 @@ from StockAnalysisSystem.src.navigation import (
     get_active_ticker,
     go_to,
 )
+from StockAnalysisSystem.src.utils import watchlist
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.export import price_performance
 
@@ -185,6 +186,57 @@ def _render_quick_start() -> None:
                       help=f"{record['name']} - {record['sector']}")
 
 
+def _company_table(entries: List[Dict[str, Any]]) -> pd.DataFrame:
+    """Watchlist rows with the figures of the last universe snapshot (no network calls)."""
+    from StockAnalysisSystem.src.pages.company_analysis.rating_panel import rated_symbol
+    from StockAnalysisSystem.src.pages.screening.market_screener import load_scorecard
+
+    cards = load_scorecard()
+    rows = []
+    for entry in entries:
+        symbol = None if cards.empty else rated_symbol(entry["symbol"], cards)
+        card = cards.loc[symbol] if symbol else {}
+        rows.append({"Ticker": entry["symbol"], "Name": entry["name"], "Sector": card.get("sector"),
+                     "Rating": card.get("rating"), "Price": card.get("price"),
+                     "vs 200-day average (%)": None if not symbol else card["price_to_200d"] * 100,
+                     "Added": entry["date"]})
+    table = pd.DataFrame(rows)
+    table.attrs["as_of"] = cards.attrs.get("as_of")
+    return table
+
+
+def _render_watchlist() -> None:
+    entries = watchlist.watched()
+    if not entries:
+        return
+    st.subheader("Watchlist")
+    table = _company_table(entries)
+    st.dataframe(table, hide_index=True, key="home_watchlist", column_config={
+        "Rating": st.column_config.ProgressColumn(format="%.0f", min_value=0, max_value=100),
+        "Price": st.column_config.NumberColumn(format="$%.2f"),
+        "vs 200-day average (%)": st.column_config.NumberColumn(format="%+.1f")})
+    names = {e["symbol"]: e["name"] for e in entries}
+    pick, analyze, drop = st.columns([4, 1, 1], vertical_alignment="bottom")
+    chosen = pick.selectbox("Company", list(names), key="home_watch_pick", format_func=lambda s: f"{s} - {names[s]}")
+    analyze.button("Analyze", key="home_watch_open", on_click=go_to, args=(COMPANY_ANALYSIS, chosen), width="stretch")
+    drop.button("Remove", key="home_watch_remove", on_click=watchlist.remove, args=(chosen,), width="stretch")
+    as_of = table.attrs.get("as_of")
+    st.caption(f"Rating and price from the universe data of {as_of}. Update it on the Market Screener page." if as_of
+               else "Ratings appear here after the company universe is downloaded on the Market Screener page.")
+    st.divider()
+
+
+def _render_recent() -> None:
+    entries = watchlist.recent()
+    if not entries:
+        return
+    st.subheader("Recently viewed")
+    columns = st.columns(5)
+    for i, entry in enumerate(entries):
+        columns[i % 5].button(entry["symbol"], key=f"home_recent_{entry['symbol']}", on_click=go_to,
+                              args=(COMPANY_ANALYSIS, entry["symbol"]), help=entry["name"], width="stretch")
+
+
 def _render_features() -> None:
     st.subheader("What you can do")
     columns = st.columns(2)
@@ -223,8 +275,10 @@ def render_home_page() -> None:
     """Render the landing page."""
     st.title("Stock Analysis System")
     st.markdown("Sector-aware fundamental analysis, valuation, forecasting and reporting for US equities.")
+    _safe(_render_watchlist)
     left, right = st.columns([3, 2], gap="large")
-    sections = ((left, _render_features), (right, _render_search), (right, _render_quick_start))
+    sections = ((left, _render_features), (right, _render_search), (right, _render_recent),
+                (right, _render_quick_start))
     for container, render in sections:
         with container:
             _safe(render)

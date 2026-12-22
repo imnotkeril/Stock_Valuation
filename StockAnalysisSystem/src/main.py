@@ -29,6 +29,7 @@ from StockAnalysisSystem.src import config  # noqa: E402
 from StockAnalysisSystem.src import navigation as nav  # noqa: E402
 from StockAnalysisSystem.src.config import COLORS  # noqa: E402
 from StockAnalysisSystem.src.industry.universe import get_sector_peers, lookup_company  # noqa: E402
+from StockAnalysisSystem.src.utils import watchlist  # noqa: E402
 from StockAnalysisSystem.src.utils.data_loader import DataLoader  # noqa: E402
 from StockAnalysisSystem.src.utils.financial_data import (  # noqa: E402
     build_financial_data,
@@ -80,6 +81,7 @@ COMPANY_TABS = {
 }
 
 REQUEST_KEY = "company_request"
+VIEWED_KEY = "_ca_viewed"
 
 CUSTOM_CSS = f"""
 <style>
@@ -265,6 +267,25 @@ def _pct_change(close: pd.Series, periods: int) -> Optional[float]:
     return (close.iloc[-1] / previous - 1) * 100 if previous else None
 
 
+def _toggle_watch(ticker: str, name: Optional[str]) -> None:
+    try:
+        watchlist.toggle(ticker, name)
+    except OSError as e:
+        logger.warning(f"Watchlist not saved: {e}")
+        st.toast("The watchlist could not be saved.")
+
+
+def _record_view(bundle: Dict[str, Any]) -> None:
+    """Remember the company once per opening, not on every rerun."""
+    if st.session_state.get(VIEWED_KEY) == bundle['ticker']:
+        return
+    st.session_state[VIEWED_KEY] = bundle['ticker']
+    try:
+        watchlist.record_view(bundle['ticker'], bundle['company_info'].get('name'))
+    except OSError as e:
+        logger.warning(f"Recent companies not saved: {e}")
+
+
 def render_company_header(bundle: Dict[str, Any]) -> None:
     """Company name, classification and headline market metrics."""
     info = bundle['company_info']
@@ -272,7 +293,13 @@ def render_company_header(bundle: Dict[str, Any]) -> None:
     prices = bundle['price_data']
     market = bundle['financial_data']['market_data']
 
-    st.header(f"{info.get('name', ticker)} ({ticker})")
+    title, star = st.columns([5, 1], vertical_alignment="center")
+    title.header(f"{info.get('name', ticker)} ({ticker})")
+    watched = watchlist.is_watched(ticker)
+    star.button("Watching" if watched else "Watch", key="ca_watch", on_click=_toggle_watch,
+                args=(ticker, info.get('name')), type="primary" if watched else "secondary",
+                icon=":material/star:", width="stretch",
+                help="Remove from the watchlist on Home" if watched else "Add to the watchlist on Home")
     subtitle = " · ".join(str(x) for x in (info.get('sector'), info.get('industry'), info.get('exchange'),
                                             info.get('currency')) if x and x != 'N/A')
     if subtitle:
@@ -485,6 +512,7 @@ def render_company_analysis() -> None:
         st.error(f"No market data found for **{request['ticker']}**. Check the ticker symbol or try again later.")
         return
 
+    _record_view(bundle)
     render_company_header(bundle)
     args = (bundle['ticker'], bundle['financial_data'], bundle['company_info'], bundle['price_data'])
     tab_labels = list(COMPANY_TABS) + ["Peers"]
