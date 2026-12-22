@@ -39,6 +39,7 @@ from StockAnalysisSystem.src.navigation import (
     get_active_ticker,
     go_to,
 )
+from StockAnalysisSystem.src.pages.comparison.macro_view import render_macro_summary
 from StockAnalysisSystem.src.utils import watchlist
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.export import price_performance
@@ -284,6 +285,8 @@ def render_home_page() -> None:
             _safe(render)
     st.divider()
     _safe(_render_snapshot)
+    st.divider()
+    _safe(render_macro_summary)
     st.caption("Data: Yahoo Finance / Alpha Vantage (cached locally). For informational purposes only - "
                "not investment advice.")
 

@@ -30,11 +30,15 @@ def run_sector_analysis_page():
     st.title("Sector Analysis")
     st.markdown("Analyze sector performance, metrics, and key companies to identify investment opportunities.")
 
-    view = st.segmented_control("View", ["Single sector", "Compare sectors"], default="Single sector",
+    view = st.segmented_control("View", ["Single sector", "Compare sectors", "Macro context"], default="Single sector",
                                 key="sector_view", label_visibility="collapsed")
     if view == "Compare sectors":
         from StockAnalysisSystem.src.pages.comparison.sector_compare import render_sector_comparison
         render_sector_comparison()
+        return
+    if view == "Macro context":
+        from StockAnalysisSystem.src.pages.comparison.macro_view import render_macro_context
+        render_macro_context()
         return
 
     # Initialize data loader and visualizer
