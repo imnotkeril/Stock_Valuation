@@ -2,7 +2,8 @@
 Company risk tab.
 
 Sections: financial health score, bankruptcy / distress models (Altman Z,
-Springate, Zmijewski — chosen and interpreted by sector), red flags,
+Springate, Zmijewski — chosen and interpreted by sector), red flags, earnings
+quality (Piotroski, Beneish, accruals, Taffler), productivity,
 liquidity and solvency versus the sector, and market risk from the price
 history (volatility, drawdown, Value at Risk, Sharpe ratio; Sortino, Treynor,
 Calmar, Information ratio and Jensen's alpha vs the S&P 500), plus a simple
@@ -46,6 +47,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     render_section,
     safe_call,
 )
+from StockAnalysisSystem.src.pages.company_analysis.quality_panel import render_earnings_quality, render_productivity
 from StockAnalysisSystem.src.utils.financial_data import get_latest, to_float
 from StockAnalysisSystem.src.utils.rates import risk_free_rate as current_risk_free_rate
 
@@ -80,6 +82,8 @@ def render_company_risk(ticker: str, financial_data: Dict[str, Any], company_inf
     if has_any_statement(financial_data):
         render_section("Financial health", _render_health_score, financial_data, sector, lender)
         render_section("Distress models", _render_distress_models, financial_data, sector)
+        render_section("Earnings quality", render_earnings_quality, financial_data, sector)
+        render_section("Productivity", render_productivity, financial_data, company_info, sector)
         render_section("Liquidity and solvency", _render_liquidity, financial_data, company_info, price_data,
                        sector, lender)
         render_section("Stress test", _render_stress_test, financial_data, sector, lender)
