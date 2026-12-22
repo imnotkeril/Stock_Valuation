@@ -53,6 +53,7 @@ import numpy as np
 import pandas as pd
 
 from StockAnalysisSystem.src.config import DATA_DIR
+from StockAnalysisSystem.src.models.sensitivity import display_table
 from StockAnalysisSystem.src.utils.financial_data import (
     cagr,
     format_large_number,
@@ -721,6 +722,32 @@ def bar_chart_png(values: Mapping[str, Any], title: str = "", ylabel: str = "", 
         return None
 
 
+def tornado_chart_png(table: pd.DataFrame, base: float, bars: int = 8) -> Optional[bytes]:
+    """Tornado chart of ``models.sensitivity.analyse`` as PNG (``None`` when nothing to plot)."""
+    if not CHARTS_AVAILABLE or table.empty:
+        return None
+    try:
+        top = table.head(bars).iloc[::-1]
+        fig = Figure(figsize=(8.0, 1.2 + 0.38 * len(top)), dpi=110)
+        FigureCanvasAgg(fig)
+        ax = fig.add_subplot(111)
+        labels = [sanitize_pdf_text(label) for label in top["label"]]
+        for column, name, color in (("value_low", "Assumption lower", _CHART_COLORS[0]),
+                                    ("value_high", "Assumption higher", _CHART_COLORS[4])):
+            ax.barh(labels, top[column] - base, left=base, label=name, color=color)
+        ax.axvline(base, color="#555555", linewidth=0.8)
+        ax.set_xlabel("Fair value per share", fontsize=9)
+        ax.tick_params(labelsize=8)
+        ax.grid(axis="x", alpha=0.3)
+        ax.legend(fontsize=8, loc="lower right")
+        buffer = io.BytesIO()
+        fig.savefig(buffer, format="png", bbox_inches="tight")
+        return buffer.getvalue()
+    except Exception as exc:  # noqa: BLE001 - best effort: logged, falls back to a default
+        logger.warning("Tornado chart rendering failed: %s", exc)
+        return None
+
+
 # ---------------------------------------------------------------------------
 # Report model
 # ---------------------------------------------------------------------------
@@ -1315,7 +1342,8 @@ class ReportGenerator:
                          company_info: Optional[Mapping[str, Any]] = None,
                          price_data: Optional[pd.DataFrame] = None,
                          financial_data: Optional[Mapping[str, Any]] = None,
-                         include_charts: Optional[bool] = None) -> Report:
+                         include_charts: Optional[bool] = None,
+                         sensitivity: Optional[pd.DataFrame] = None) -> Report:
         """Detailed valuation report from a ``ValuationFactory`` result."""
         ticker = (ticker or valuation.get("company") or "").upper()
         info = dict(company_info or (financial_data or {}).get("company_info") or {})
@@ -1327,6 +1355,7 @@ class ReportGenerator:
                         metadata={"ticker": ticker, "company": name, "model": valuation.get("model")})
         for section in self._valuation_sections(valuation, brief=False, charts=charts):
             report.add_section(section)
+        report.add_section(self._sensitivity_section(sensitivity, valuation, charts))
         if financial_data:
             report.add_section(self._metrics_section("Fundamentals", key_metrics(financial_data, info),
                                                      keys=("revenue", "net_income", "free_cash_flow", "eps",
@@ -1661,6 +1690,23 @@ class ReportGenerator:
             section.table = pd.DataFrame(rows)
             section.table_formats = {"Score": "ratio", "Model": "text", "Assessment": "text", "Description": "text"}
             section.sheet_name = "Risk"
+        return section
+
+    @staticmethod
+    def _sensitivity_section(table: Optional[pd.DataFrame], valuation: Mapping[str, Any],
+                             charts: bool) -> ReportSection:
+        """Tornado table of ``models.sensitivity.analyse``."""
+        section = ReportSection("Sensitivity", sheet_name="Sensitivity")
+        base = to_float(valuation.get("value_per_share"))
+        if table is None or table.empty or not base:
+            return section
+        section.table = display_table(table)
+        section.table_formats = {"*": "text"}
+        section.text.append("One assumption changes at a time: percentages by one point, multiples and prices by 10%. "
+                            "The largest effects come first.")
+        if charts:
+            section.image = tornado_chart_png(table, base)
+            section.image_caption = "Fair value per share when one assumption is lower or higher."
         return section
 
     def _valuation_sections(self, valuation: Mapping[str, Any], brief: bool,

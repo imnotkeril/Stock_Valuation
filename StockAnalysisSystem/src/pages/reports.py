@@ -36,7 +36,7 @@ from StockAnalysisSystem.src.utils.export import (
     ReportGenerator,
     available_formats,
 )
-from StockAnalysisSystem.src.utils.financial_data import build_financial_data, is_empty
+from StockAnalysisSystem.src.utils.financial_data import build_financial_data, is_empty, to_float
 
 logger = logging.getLogger(__name__)
 
@@ -148,6 +148,32 @@ def run_valuation(bundle: Mapping[str, Any], **overrides: Any) -> Optional[Dict[
         return None
 
 
+def run_sensitivity(bundle: Mapping[str, Any], valuation: Mapping[str, Any],
+                    overrides: Optional[Mapping[str, Any]] = None) -> Optional[pd.DataFrame]:
+    """Tornado table around ``valuation`` (made with the same ``overrides``)."""
+    try:
+        from StockAnalysisSystem.src.models.sensitivity import analyse
+        from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
+
+        value = to_float(valuation.get("value_per_share"))
+        if not value or value <= 0:
+            return None
+        factory = ValuationFactory(_get_data_loader())
+        info = bundle.get("company_info") or {}
+        model = factory.get_valuation_model(normalize_sector(info.get("sector")), info.get("industry"))
+
+        def value_of(change: Dict[str, Any]) -> Optional[float]:
+            result = factory.get_company_valuation(bundle["ticker"], financial_data=bundle["financial_data"],
+                                                   **{**dict(overrides or {}), **change})
+            return to_float((result or {}).get("value_per_share"))
+
+        return analyse(value_of, model.get_parameters(valuation.get("subsector")),
+                       valuation.get("assumptions") or {}, value, to_float(valuation.get("current_price")))
+    except Exception:
+        logger.exception("Sensitivity analysis failed for %s", bundle.get("ticker"))
+        return None
+
+
 def run_ratios(bundle: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     try:
         from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
@@ -198,7 +224,8 @@ def build_valuation_report(ticker: str, overrides: Optional[Mapping[str, Any]] =
         raise RuntimeError(f"The valuation of {ticker} could not be completed.")
     return ReportGenerator().valuation_report(ticker, valuation, bundle["company_info"], bundle["price_data"],
                                               financial_data=bundle["financial_data"],
-                                              include_charts=include_charts)
+                                              include_charts=include_charts,
+                                              sensitivity=run_sensitivity(bundle, valuation, overrides))
 
 
 def build_comparison_report(tickers: List[str], include_valuation: bool = True,

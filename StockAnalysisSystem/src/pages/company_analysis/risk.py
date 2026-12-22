@@ -7,7 +7,7 @@ quality (Piotroski, Beneish, accruals, Taffler), productivity,
 liquidity and solvency versus the sector, and market risk from the price
 history (volatility, drawdown, Value at Risk, Sharpe ratio; Sortino, Treynor,
 Calmar, Information ratio and Jensen's alpha vs the S&P 500), plus a simple
-revenue stress test.
+revenue stress test with the break-even point and the sensitivity of the fair value.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ import streamlit as st
 from StockAnalysisSystem.src.models.bankruptcy_models import BankruptcyAnalyzer
 from StockAnalysisSystem.src.models.financial_statements import FinancialStatementAnalyzer
 from StockAnalysisSystem.src.models.performance_ratios import performance_ratios
+from StockAnalysisSystem.src.models.sensitivity import operating_break_even
 from StockAnalysisSystem.src.pages.company_analysis.charts import (
     drawdown_chart,
     gauge_chart,
@@ -48,6 +49,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     safe_call,
 )
 from StockAnalysisSystem.src.pages.company_analysis.quality_panel import render_earnings_quality, render_productivity
+from StockAnalysisSystem.src.pages.company_analysis.sensitivity_panel import render_sensitivity
 from StockAnalysisSystem.src.utils.financial_data import get_latest, to_float
 from StockAnalysisSystem.src.utils.rates import risk_free_rate as current_risk_free_rate
 
@@ -89,6 +91,7 @@ def render_company_risk(ticker: str, financial_data: Dict[str, Any], company_inf
         render_section("Stress test", _render_stress_test, financial_data, sector, lender)
         render_section("Scenario analysis", _render_scenarios, financial_data, company_info, price_data, sector,
                        lender)
+        render_section("Sensitivity", render_sensitivity, ticker, financial_data, company_info)
     else:
         st.info("Financial statements are unavailable, so only market risk can be assessed.")
     render_section("Market risk", _render_market_risk, price_data, financial_data)
@@ -363,6 +366,19 @@ def _render_stress_test(financial_data: Dict[str, Any], sector: Optional[str] = 
     st.dataframe(pd.DataFrame(rows), hide_index=True, key=f"{KEY}stress_table")
     st.caption("Operating leverage: a revenue decline reduces operating income by revenue change × contribution "
                "margin. Interest coverage below ~1.5x signals refinancing risk.")
+    point = operating_break_even(revenue, operating_income, contribution_margin, interest)
+    if point is None:
+        return
+    st.markdown("**Break-even**")
+    revenue_col, fall_col, interest_col, leverage_col = st.columns(4)
+    revenue_col.metric("Break-even revenue", fmt_money(point["revenue"]))
+    fall_col.metric("Change to zero profit", fmt_pct(point["fall"], signed=True),
+                    help="Change of revenue that brings operating income to zero.")
+    interest_col.metric("Change to cover interest", "No interest" if point["interest_fall"] is None
+                        else fmt_pct(point["interest_fall"], signed=True),
+                        help="Change of revenue at which operating income equals interest expense.")
+    leverage_col.metric("Operating leverage", "N/A" if point["leverage"] is None else f"{point['leverage']:.1f}x",
+                        help="Change of operating income in percent for a 1% change of revenue.")
 
 
 # ---------------------------------------------------------------------------

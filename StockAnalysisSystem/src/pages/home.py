@@ -179,12 +179,11 @@ def _render_search() -> None:
 def _render_quick_start() -> None:
     st.subheader("Quick start")
     st.caption("Each company uses a different sector-specific valuation model.")
-    columns = st.columns(4)
-    for i, symbol in enumerate(QUICK_START):
+    row = st.container(horizontal=True)
+    for symbol in QUICK_START:
         record = lookup_company(symbol) or {"name": symbol, "sector": ""}
-        with columns[i % 4]:
-            st.button(f"{symbol}", key=f"home_pick_{symbol}", on_click=go_to, args=(COMPANY_ANALYSIS, symbol),
-                      help=f"{record['name']} - {record['sector']}")
+        row.button(symbol, key=f"home_pick_{symbol}", on_click=go_to, args=(COMPANY_ANALYSIS, symbol),
+                   help=f"{record['name']} - {record['sector']}")
 
 
 def _company_table(entries: List[Dict[str, Any]]) -> pd.DataFrame:
@@ -199,8 +198,7 @@ def _company_table(entries: List[Dict[str, Any]]) -> pd.DataFrame:
         card = cards.loc[symbol] if symbol else {}
         rows.append({"Ticker": entry["symbol"], "Name": entry["name"], "Sector": card.get("sector"),
                      "Rating": card.get("rating"), "Price": card.get("price"),
-                     "vs 200-day average (%)": None if not symbol else card["price_to_200d"] * 100,
-                     "Added": entry["date"]})
+                     "vs 200-day average (%)": None if not symbol else card["price_to_200d"] * 100})
     table = pd.DataFrame(rows)
     table.attrs["as_of"] = cards.attrs.get("as_of")
     return table
@@ -232,10 +230,10 @@ def _render_recent() -> None:
     if not entries:
         return
     st.subheader("Recently viewed")
-    columns = st.columns(5)
-    for i, entry in enumerate(entries):
-        columns[i % 5].button(entry["symbol"], key=f"home_recent_{entry['symbol']}", on_click=go_to,
-                              args=(COMPANY_ANALYSIS, entry["symbol"]), help=entry["name"], width="stretch")
+    row = st.container(horizontal=True)
+    for entry in entries:
+        row.button(entry["symbol"], key=f"home_recent_{entry['symbol']}", on_click=go_to,
+                   args=(COMPANY_ANALYSIS, entry["symbol"]), help=entry["name"])
 
 
 def _render_features() -> None:

@@ -307,7 +307,9 @@ def signed_bar_chart(labels: Sequence[str], values: Sequence[Optional[float]], t
     fig.add_vline(x=0, line_color=VIZ_SETTINGS["text_color"], line_width=1)
     style_figure(fig, title=title, height=height or max(260, 42 * len(pairs) + 120), xaxis_title=axis_title,
                  showlegend=False, hovermode="closest")
-    fig.update_xaxes(tickformat=tickformat)
+    low, high = min(0.0, *(v for _, v in pairs)), max(0.0, *(v for _, v in pairs))
+    room = 0.15 * ((high - low) or 1.0)  # for the value labels outside the bars
+    fig.update_xaxes(tickformat=tickformat, range=[low - room * (low < 0), high + room * (high > 0)])
     fig.update_yaxes(autorange="reversed")
     return fig
 
