@@ -21,6 +21,7 @@ HOME = "Home"
 COMPANY_ANALYSIS = "Company Analysis"
 PEER_COMPARISON = "Peer Comparison"
 SECTOR_ANALYSIS = "Sector Analysis"
+MARKET_SCREENER = "Market Screener"
 STOCK_SCREENER = "Stock Screener"
 VALUATION_FILTER = "Valuation Filter"
 FORECASTING = "Forecasting"
@@ -32,6 +33,7 @@ PAGES = {
     COMPANY_ANALYSIS: ":material/query_stats:",
     PEER_COMPARISON: ":material/compare_arrows:",
     SECTOR_ANALYSIS: ":material/donut_large:",
+    MARKET_SCREENER: ":material/leaderboard:",
     STOCK_SCREENER: ":material/filter_alt:",
     VALUATION_FILTER: ":material/price_check:",
     FORECASTING: ":material/trending_up:",

@@ -29,6 +29,7 @@ from StockAnalysisSystem.src.industry.universe import (
 from StockAnalysisSystem.src.navigation import (
     COMPANY_ANALYSIS,
     FORECASTING,
+    MARKET_SCREENER,
     PAGES,
     PEER_COMPARISON,
     REPORTS,
@@ -51,7 +52,8 @@ FEATURES = [
                       "price performance."),
     (SECTOR_ANALYSIS, "Sector ETF performance against the market and the fundamentals of each sector's "
                       "leading companies."),
-    (STOCK_SCREENER, "Filter the company universe by sector, size, profitability and valuation metrics."),
+    (MARKET_SCREENER, "Rank about 3,500 US-listed companies by quality, value, growth, safety and other factors."),
+    (STOCK_SCREENER, "Filter about 130 large caps on live data by sector, size, profitability and valuation."),
     (VALUATION_FILTER, "Rank companies by the upside of their model fair value over the market price."),
     (FORECASTING, "Price forecasts (ARIMA, exponential smoothing, ML ensembles), fundamentals forecasts and "
                   "bull/base/bear scenarios."),

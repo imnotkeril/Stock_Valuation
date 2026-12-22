@@ -40,6 +40,10 @@ def _offline(monkeypatch, tmp_path):
 
     monkeypatch.setattr(precedent_transactions, "DEALS_FILE", tmp_path / "user" / "precedent_deals.csv")
 
+    from StockAnalysisSystem.src.universe import store
+
+    monkeypatch.setattr(store, "DB_FILE", tmp_path / "universe" / "universe.db")
+
     def _no_network(*args, **kwargs):
         raise RuntimeError("Network access is disabled in tests")
 
