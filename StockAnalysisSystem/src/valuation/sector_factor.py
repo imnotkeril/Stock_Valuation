@@ -18,6 +18,7 @@ from StockAnalysisSystem.src.valuation.sector_specific.energy_sector import Ener
 from StockAnalysisSystem.src.valuation.sector_specific.financial_sector import FinancialSectorValuation
 from StockAnalysisSystem.src.valuation.sector_specific.healthcare import HealthcareValuation
 from StockAnalysisSystem.src.valuation.sector_specific.manufacturing import ManufacturingSectorValuation
+from StockAnalysisSystem.src.valuation.sector_specific.materials import MaterialsValuation
 from StockAnalysisSystem.src.valuation.sector_specific.real_estate import RealEstateValuation
 from StockAnalysisSystem.src.valuation.sector_specific.retail_sector import RetailSectorValuation
 from StockAnalysisSystem.src.valuation.sector_specific.tech_sector import TechnologySectorValuation
@@ -39,6 +40,7 @@ MODEL_CLASSES: Dict[str, Type[BaseValuation]] = {
     "Energy": EnergySectorValuation,
     "Retail": RetailSectorValuation,
     "Manufacturing": ManufacturingSectorValuation,
+    "Materials": MaterialsValuation,
     "RealEstate": RealEstateValuation,
     "Healthcare": HealthcareValuation,
     "Communication": CommunicationValuation,
@@ -53,7 +55,7 @@ SECTOR_MODEL_MAP: Dict[str, str] = {
     "Consumer Discretionary": "Retail",
     "Consumer Staples": "Retail",
     "Industrials": "Manufacturing",
-    "Materials": "Manufacturing",
+    "Materials": "Materials",
     "Real Estate": "RealEstate",
     "Healthcare": "Healthcare",
     "Communication Services": "Communication",
@@ -65,6 +67,7 @@ INDUSTRY_MODEL_OVERRIDES: Dict[str, str] = {
     "auto parts": "Manufacturing",
     "automobiles": "Manufacturing",
     "reit": "RealEstate",
+    "packaging & containers": "Materials",  # Yahoo files it under Consumer Cyclical
 }
 
 #: Default subsector for sectors that share a model with another sector

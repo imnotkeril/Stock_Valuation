@@ -110,7 +110,7 @@ def test_recommendation(upside, label):
     ("Financial Services", "FinancialSectorValuation"), ("Technology", "TechnologySectorValuation"),
     ("Energy", "EnergySectorValuation"), ("Utilities", "EnergySectorValuation"),
     ("Consumer Cyclical", "RetailSectorValuation"), ("Consumer Defensive", "RetailSectorValuation"),
-    ("Industrials", "ManufacturingSectorValuation"), ("Basic Materials", "ManufacturingSectorValuation"),
+    ("Industrials", "ManufacturingSectorValuation"), ("Basic Materials", "MaterialsValuation"),
     ("Real Estate", "RealEstateValuation"), ("Healthcare", "HealthcareValuation"),
     ("Communication Services", "CommunicationValuation"), ("Unknown", "BaseValuation"),
 ])

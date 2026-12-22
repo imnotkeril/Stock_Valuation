@@ -16,7 +16,7 @@ DETECTION = {
     "retail": ("RetailSectorValuation", "specialty_retail"),
     "staples": ("RetailSectorValuation", "consumer_staples"),
     "industrial": ("ManufacturingSectorValuation", "industrial_machinery"),
-    "materials": ("ManufacturingSectorValuation", "chemicals"),
+    "materials": ("MaterialsValuation", "specialty_chemicals"),
     "reit": ("RealEstateValuation", "industrial"),
     "pharma": ("HealthcareValuation", "pharmaceuticals"),
     "biotech_loss": ("HealthcareValuation", "biotechnology"),

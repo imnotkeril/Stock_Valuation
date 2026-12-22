@@ -1,5 +1,5 @@
 """
-Industrials and Materials valuation (also auto manufacturers).
+Industrials valuation (also auto manufacturers); base of the Materials model.
 
 Methods (keys of ``ManufacturingSectorValuation.METHODS``):
 
@@ -15,7 +15,6 @@ Methods (keys of ``ManufacturingSectorValuation.METHODS``):
 import logging
 from typing import Any, Dict, Optional
 
-from StockAnalysisSystem.src.config import normalize_sector
 from StockAnalysisSystem.src.utils.financial_data import safe_divide
 from StockAnalysisSystem.src.valuation.dcf_models import AdvancedDCFValuation
 from StockAnalysisSystem.src.valuation.sector_specific.common import (
@@ -48,15 +47,11 @@ _BENCHMARK_MULTIPLES = {
     "transportation": (10.0, 17.0, 1.6),
     "construction": (11.0, 18.0, 1.0),
     "automotive": (6.0, 8.0, 0.5),
-    "chemicals": (10.0, 18.0, 1.8),
-    "metals_mining": (6.0, 11.0, 1.5),
-    "paper_packaging": (8.0, 15.0, 1.1),
 }
-_MATERIALS = ["chemicals", "metals_mining", "paper_packaging"]
 
 
 class ManufacturingSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
-    """Valuation model for industrial, materials and automotive manufacturers."""
+    """Valuation model for industrial and automotive manufacturers."""
 
     SECTOR = "Industrials"
     SUBSECTORS = {
@@ -65,9 +60,6 @@ class ManufacturingSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
         "transportation": "Transportation & Logistics",
         "construction": "Construction & Engineering",
         "automotive": "Automobiles & Components",
-        "chemicals": "Chemicals",
-        "metals_mining": "Metals & Mining",
-        "paper_packaging": "Paper & Packaging",
     }
     METHODS = {
         "dcf": "Cycle-Normalised DCF",
@@ -77,13 +69,11 @@ class ManufacturingSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
         "dividend_discount": "Dividend Discount Model",
     }
     SUBSECTOR_METHODS = {
-        "metals_mining": ["dcf", "replacement_value", "earnings_power", "relative"],
         "automotive": ["dcf", "replacement_value", "earnings_power", "relative"],
     }
     DEFAULT_METHOD_WEIGHTS = {"dcf": 0.4, "relative": 0.3, "earnings_power": 0.2, "replacement_value": 0.1,
                               "dividend_discount": 0.1}
     SUBSECTOR_WEIGHTS = {
-        "metals_mining": {"dcf": 0.3, "relative": 0.25, "earnings_power": 0.2, "replacement_value": 0.25},
         "automotive": {"dcf": 0.3, "relative": 0.3, "earnings_power": 0.2, "replacement_value": 0.2},
     }
     PARAMETERS = {
@@ -101,7 +91,7 @@ class ManufacturingSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
     }
     SUBSECTOR_PARAMETER_DEFAULTS = merge_defaults(
         subsector_multiple_defaults(_BENCHMARK_MULTIPLES),
-        {"metals_mining": {"replacement_cost_factor": 1.8}, "automotive": {"replacement_cost_factor": 1.3}},
+        {"automotive": {"replacement_cost_factor": 1.3}},
     )
     SUBSECTOR_KEYWORDS = (
         ("aerospace_defense", ("aerospace", "defense")),
@@ -110,21 +100,15 @@ class ManufacturingSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
                             "integrated freight", "transportation")),
         ("industrial_machinery", ("machinery",)),
         ("construction", ("engineering & construction", "construction", "infrastructure", "building products")),
-        ("metals_mining", ("gold", "silver", "copper", "steel", "aluminum", "mining", "metals")),
-        ("chemicals", ("chemical", "agricultural inputs", "industrial gases")),
-        ("paper_packaging", ("packaging", "paper", "lumber", "containers")),
         ("industrial_machinery", ("machinery", "equipment", "electrical", "conglomerate", "tools", "industrial")),
     )
     SUBSECTOR_ALIASES = {"machinery": "industrial_machinery", "general": "industrial_machinery",
-                         "aerospace": "aerospace_defense", "mining": "metals_mining", "auto": "automotive",
-                         "packaging": "paper_packaging", "materials": "chemicals"}
+                         "aerospace": "aerospace_defense", "auto": "automotive"}
 
     def _fallback_subsector(self, company_info: Dict[str, Any], financial_data: Dict[str, Any]) -> str:
-        return "chemicals" if normalize_sector(company_info.get("sector")) == "Materials" else "industrial_machinery"
+        return "industrial_machinery"
 
     def _sector_for_subsector(self, subsector: str) -> str:
-        if subsector in _MATERIALS:
-            return "Materials"
         return "Consumer Discretionary" if subsector == "automotive" else "Industrials"
 
     def _method_runners(self):
