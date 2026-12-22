@@ -250,6 +250,30 @@ def _run_valuation(factory: ValuationFactory, ticker: str, sector: str, subsecto
     return memo[signature]
 
 
+def base_valuation(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
+                   key_prefix: str = "val_sector") -> Dict[str, Any]:
+    """
+    The sector model with its own assumptions, as the Valuation tab shows it before any change.
+
+    Shares that tab's session memo, so the model runs once per company. Empty dict when it fails.
+    """
+    factory = get_valuation_factory()
+    sector = normalize_sector((company_info or {}).get("sector"))
+    model = factory.get_valuation_model(sector, (company_info or {}).get("industry"))
+    subsector = None
+    if model.SUBSECTORS:
+        options = list(model.SUBSECTORS)
+        detected = factory.get_default_subsector(ticker, sector, financial_data, company_info)
+        subsector = detected if detected in options else options[0]
+    try:
+        return _run_valuation(factory, ticker, sector, subsector, financial_data,
+                              tuple(model.get_available_methods(subsector)), (),
+                              memo_key=f"{key_prefix}_{ticker}_memo") or {}
+    except Exception:
+        logger.exception(f"Base valuation failed for {ticker}")
+        return {}
+
+
 # ---------------------------------------------------------------------------
 # Result rendering
 # ---------------------------------------------------------------------------

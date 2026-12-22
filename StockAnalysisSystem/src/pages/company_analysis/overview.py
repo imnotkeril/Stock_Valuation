@@ -44,9 +44,13 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     get_sector_benchmarks,
     get_statement,
     item_series,
+    latest_close,
     market_snapshot,
     normalized_prices,
+    render_section,
 )
+from StockAnalysisSystem.src.pages.company_analysis.rating_panel import render_consensus, render_rating
+from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import base_valuation
 from StockAnalysisSystem.src.utils.financial_data import get_latest, safe_divide, to_float
 
 logger = logging.getLogger("company_overview")
@@ -91,6 +95,8 @@ def render_company_overview(ticker: str, financial_data: Dict[str, Any], company
 
     _render_price_chart(ticker, company_info, prices)
     _render_key_statistics(financial_data, company_info, prices, sector_prices, sector)
+    render_section("Company rating", render_rating, ticker)
+    render_section("Analyst consensus", _render_analyst_consensus, ticker, financial_data, company_info, price_data)
     _render_business_description(company_info)
     _render_financial_snapshot(financial_data)
     _render_key_ratios(financial_data, company_info, price_data, sector)
@@ -98,6 +104,13 @@ def render_company_overview(ticker: str, financial_data: Dict[str, Any], company
     _render_technical_indicators(prices)
     _render_sec_edgar(ticker)
     _render_insider_transactions(ticker)
+
+
+def _render_analyst_consensus(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
+                              price_data: pd.DataFrame) -> None:
+    result = base_valuation(ticker, financial_data, company_info)
+    price = to_float(result.get("current_price")) or latest_close(price_data)
+    render_consensus(ticker, price, to_float(result.get("value_per_share")))
 
 
 def _render_insider_transactions(ticker: str) -> None:

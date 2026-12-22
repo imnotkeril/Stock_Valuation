@@ -308,6 +308,73 @@ class DataLoader:
                 return self._finalize_info(info, ticker)
         return {}
 
+    def get_company_extras(self, ticker: str, force_refresh: bool = False) -> Dict:
+        """
+        Analyst opinions, dividend and split history and earnings dates (Yahoo Finance), cached for a day.
+
+        Keys (each may be missing when Yahoo has no data): ``analyst`` (targets, rating, number of analysts,
+        ``counts``), ``employees``, ``dividends`` and ``splits`` (``[date, value]``, oldest first), ``earnings``
+        (``[ISO time, estimate, reported, surprise %]``, newest first) and ``calendar`` (``earnings``,
+        ``ex_dividend``, ``dividend_payment``). Empty dict when nothing is known.
+        """
+        ticker = ticker.strip().upper()
+        return self._cached(self._cache_path(f"{ticker}_extras.json"), self.cache_expiry_days,
+                            lambda: self._fetch_company_extras(ticker), force_refresh,
+                            lambda d: isinstance(d, dict) and bool(d)) or {}
+
+    def _fetch_company_extras(self, ticker: str) -> Dict:
+        import yfinance as yf
+
+        self.api_call_counts['yfinance'] += 1
+        stock = yf.Ticker(provider_symbol(ticker))
+
+        def analyst() -> Dict:
+            info = stock.info or {}
+            fields = {'target_low': 'targetLowPrice', 'target_mean': 'targetMeanPrice',
+                      'target_median': 'targetMedianPrice', 'target_high': 'targetHighPrice',
+                      'rating_mean': 'recommendationMean', 'analysts': 'numberOfAnalystOpinions'}
+            found = {k: to_float(info.get(v)) for k, v in fields.items()}
+            summary = stock.recommendations_summary
+            if summary is not None and not summary.empty:
+                latest = summary[summary['period'] == '0m']
+                if not latest.empty:
+                    found['counts'] = {c: int(latest.iloc[0][c])
+                                       for c in ('strongBuy', 'buy', 'hold', 'sell', 'strongSell')}
+            return {k: v for k, v in found.items() if v is not None}
+
+        def history(name: str) -> List:
+            series = getattr(stock, name)
+            return [[t.strftime('%Y-%m-%d'), float(v)] for t, v in series.items()]
+
+        def earnings() -> List:
+            table = stock.earnings_dates
+            if table is None or table.empty:
+                return []
+            table = table.sort_index(ascending=False)
+            return [[t.isoformat(), *(to_float(row.get(c)) for c in ('EPS Estimate', 'Reported EPS', 'Surprise(%)'))]
+                    for t, row in table.iterrows()]
+
+        def calendar() -> Dict:
+            raw = stock.calendar or {}
+            upcoming = raw.get('Earnings Date') or []
+            found = {'earnings': min(upcoming) if upcoming else None, 'ex_dividend': raw.get('Ex-Dividend Date'),
+                     'dividend_payment': raw.get('Dividend Date')}
+            return {k: str(v)[:10] for k, v in found.items() if v}
+
+        parts = {'analyst': analyst, 'employees': lambda: to_float((stock.info or {}).get('fullTimeEmployees')),
+                 'dividends': lambda: history('dividends'), 'splits': lambda: history('splits'),
+                 'earnings': earnings, 'calendar': calendar}
+        extras = {}
+        for name, fetch in parts.items():
+            try:
+                value = fetch()
+            except Exception as e:  # noqa: BLE001 - one missing block must not hide the others
+                logger.warning(f"{name} for {ticker} unavailable: {e}")
+                continue
+            if value:
+                extras[name] = value
+        return extras
+
     @staticmethod
     def _finalize_info(info: Dict, ticker: str) -> Dict:
         """Apply normalisations that also need to hold for older cache entries."""
