@@ -251,3 +251,26 @@ def make_company(kind: str) -> Dict:
 
 
 SYMBOL_TO_KIND = {profile.symbol: kind for kind, profile in PROFILES.items()}
+
+
+def make_extras(prices: pd.DataFrame) -> dict:
+    """Payload of ``DataLoader.get_company_extras``: quarterly dividends that grow yearly, eight reports."""
+    last = pd.Timestamp(prices.index.max()).tz_localize(None).normalize()
+    price = float(prices["Close"].iloc[-1])
+    now = pd.Timestamp.now().normalize()  # yields and streaks are measured from today
+    quarters = pd.date_range(end=now - pd.Timedelta(days=20), periods=24, freq="91D")
+    reports = pd.date_range(end=last - pd.Timedelta(days=30), periods=8, freq="91D")
+    upcoming = last + pd.Timedelta(days=61)
+    earnings = [[f"{upcoming:%Y-%m-%d}T16:00:00-05:00", 1.1, None, None]]
+    earnings += [[f"{day:%Y-%m-%d}T16:00:00-05:00", 1.0, 1.05 if i % 3 else 0.95, 5.0 if i % 3 else -5.0]
+                 for i, day in enumerate(reversed(reports))]
+    return {
+        "analyst": {"target_low": price * 0.8, "target_mean": price * 1.1, "target_median": price * 1.12,
+                    "target_high": price * 1.4, "rating_mean": 2.1, "analysts": 24.0,
+                    "counts": {"strongBuy": 5, "buy": 10, "hold": 7, "sell": 1, "strongSell": 1}},
+        "employees": 10_000.0,
+        "dividends": [[f"{day:%Y-%m-%d}", round(price * 0.004 * (1 + 0.05 * (day.year - quarters[0].year)), 4)]
+                      for day in quarters],
+        "splits": [], "earnings": earnings,
+        "calendar": {"earnings": f"{upcoming:%Y-%m-%d}", "ex_dividend": f"{now - pd.Timedelta(days=20):%Y-%m-%d}"},
+    }

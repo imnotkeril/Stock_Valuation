@@ -22,7 +22,7 @@ ticker and computed results) -> page modules in `src/pages/` -> domain code:
 `models/` (ratios, bankruptcy, stress tests, forecasting) and `valuation/` (generic `BaseValuation`, `apv.py`,
 `dcf_models.py`, sector models in `valuation/sector_specific/` built on `common.py`). Every valuation returns one
 schema (`build_valuation_result`): methods, weights, fair value, upside, recommendation, assumptions.
-No server, no database: single user on `127.0.0.1:8501`; Docker binds `0.0.0.0` inside the container.
+No server database: the wide universe is a local SQLite file (ADR-009). Single user on `127.0.0.1:8501`; Docker binds `0.0.0.0` inside the container.
 
 ## 3. Folder layout
 ```
@@ -32,12 +32,15 @@ StockAnalysisSystem/
   src/main.py            app shell and navigation
   src/pages/             home, company_analysis/* (overview, financials, valuation, sector_valuation, risk, news),
                          comparison/* (peer_comparison, sector_analysis, sector_compare), screening/* (stock_screener,
-                         valuation_filter), forecasting, reports
-  src/utils/             data_loader, financial_data, sec_edgar, news_sentiment, export, visualization
+                         valuation_filter, market_screener), forecasting, reports, report_builder
+  src/utils/             data_loader, financial_data, sec_edgar, news_sentiment, export, report_layout, report_pptx, macro, events, consensus,
+                         watchlist, user_store, visualization
   src/models/            ratio_analysis, bankruptcy_models, financial_statements, stress_testing, precedent_transactions,
                          forecasting/ (time_series, ml_models, forecast_engine)
   src/valuation/         base_valuation (contract + generic methods + WACC), apv, dcf_models, sector_factor,
-                         sector_specific/ (common + 8 sector models)
+                         sector_specific/ (common + 10 sector models)
+  src/universe/          sources (Yahoo screener, SEC frames, prices), build (refresh), store (SQLite snapshot)
+  src/scoring/           metrics, scorecard (blocks, rating, profiles), compare, export, validation (historical test)
   src/industry/          benchmarks (static sector medians), sector_mapping, sector_ratios, universe (~132 tickers)
   src/data/              cache/, sector_data/, user/ (git-ignored runtime data)
   tests/                 offline pytest suite, fixtures/ (recorded AAPL, MSFT), synthetic.py, offline.py
@@ -45,9 +48,10 @@ docs/                    ARCHITECTURE, METHODOLOGY, USER_GUIDE, adr/, research/,
 ```
 
 ## 4. Data model
-No database. File cache under `src/data/cache` (pickle/JSON per provider call, keyed without API keys), lifetimes:
+File cache under `src/data/cache` (pickle/JSON per provider call, keyed without API keys), lifetimes:
 prices `CACHE_EXPIRY_DAYS`, info/statements 7 days, search 3 days, SEC/FRED 1 day. Order: fresh cache -> fetch ->
-stale cache. User data (screener templates, precedent deals) as JSON in `src/data/user/`.
+stale cache. `src/data/universe/universe.db` (SQLite) holds SEC frame values and dated snapshots of the
+wide universe; pages read only the snapshot. User data (screener templates, watchlist, report templates, precedent deals) as JSON in `src/data/user/`.
 
 ## 5. Interfaces
 Streamlit pages only; no public API. Provider endpoints: Yahoo (yfinance), Alpha Vantage REST, Finnhub REST,
@@ -65,8 +69,7 @@ Router defaults `background-jobs` and `notifications` are not used: scans run on
 - Errors: providers return empty frames/dicts instead of raising; pages show "not available" text. Many broad
   `except Exception` blocks (review R14, backlog).
 - Offline mode: `STOCK_ANALYSIS_OFFLINE=1` disables all network calls (CI and tests).
-- Cost of capital: currently two implementations (`base_valuation._wacc_components`, `common.cost_of_capital`) and a
-  constant `RISK_FREE_RATE = 3 %`; to be unified (plan R1/R2, ADR-007).
+- Cost of capital: one implementation for every model, `valuation/capital.py` (ADR-007).
 - Security: localhost binding, no auth (single user), no user-supplied URLs; tickers go to provider APIs only.
 
 ## 8. Environments and ports
@@ -81,9 +84,9 @@ live provider checks are manual scripts recorded in STATE.
 | Trap / risk | Where | Decision |
 |---|---|---|
 | Free vendor terms (Yahoo personal/research use) | data_loader | personal research tool only; stated in README |
-| Survivorship / static universe | `industry/universe.py` | today's ~132 large caps; screener is a snapshot tool, no backtests |
-| Inconsistent discount rates between tabs | valuation | fix in R1/R2 |
-| Outlier fair values ranked as opportunities | valuation_filter | fix in R4 |
+| Survivorship / static universe | `industry/universe.py` | today's ~132 large caps. The rating is tested on history (`scoring/validation.py`) for companies listed today only; the bias is stated with the results |
+| Inconsistent discount rates between tabs | valuation | one cost of capital module (ADR-007) |
+| Outlier fair values ranked as opportunities | valuation_filter | implausible upsides hidden by default |
 | "Recommendation" read as advice | base_valuation badge | disclaimer + confidence (R6) |
 
 ## 11. ADRs
@@ -95,3 +98,5 @@ live provider checks are manual scripts recorded in STATE.
 - ADR-008 uv + uv.lock -> `docs/adr/008-uv-lock.md`
 - ADR-006 FRED via public fredgraph CSV -> `docs/adr/006-fred-public-csv.md`
 - ADR-007 One cost-of-capital module, live rf, ERP 4.4 % -> `docs/adr/007-cost-of-capital.md`
+- ADR-009 Wide universe as a local SQLite snapshot -> `docs/adr/009-universe-snapshot-sqlite.md`
+- ADR-010 python-pptx for PowerPoint reports -> `docs/adr/010-python-pptx.md`

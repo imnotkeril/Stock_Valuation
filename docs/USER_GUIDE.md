@@ -28,15 +28,16 @@ one extra feature; a feature without its key tells you what to add and does not 
 
 | Setting | Unlocks | Where to get it |
 |---|---|---|
-| `SEC_EDGAR_USER_AGENT` | Overview > SEC filings and 10-year history | Your own `Name email@domain` (SEC requires a contact) |
+| `SEC_EDGAR_USER_AGENT` | Overview > SEC filings and 10-year history; fundamentals of the **Market Screener** (without it there are no ratings) | Your own `Name email@domain` (SEC requires a contact) |
 | `FINNHUB_API_KEY` | News tab (headlines, sentiment, peers) and **Overview > Insider transactions** | finnhub.io, free |
 | `ALPHA_VANTAGE_API_KEY` | News tab per-ticker sentiment (premium key); price fallback | alphavantage.co, free |
 | `FINANCIAL_MODELING_PREP_API_KEY` | Valuation > Precedents: recent M&A feed | financialmodelingprep.com |
 | `STOCK_ANALYSIS_OFFLINE=1` | Never call the internet; use cached data only | - |
 
 Data is cached in `StockAnalysisSystem/src/data/cache`. **Data & settings > Clear cached data** in the
-sidebar forces a refresh. Your own data (screener templates, precedent deals) is in
-`StockAnalysisSystem/src/data/user`.
+sidebar forces a refresh. Your own data (screener templates and presets, watchlist,
+report templates and look, precedent deals) is in `StockAnalysisSystem/src/data/user`. The company list with ratings is in
+`StockAnalysisSystem/src/data/universe`; clearing the cache does not delete it.
 
 ## 3. Find a company
 
@@ -54,16 +55,22 @@ P/E. Prices are as of the date shown under the header.
 
 ### Home
 Feature overview, company search, quick-start tickers (one per sector) and a sector ETF snapshot.
+- **Watchlist**: click **Watch** next to a company name on Company Analysis to add it. The table shows rating and price from
+  the last Market Screener update.
+- **Recently viewed**: the last ten companies you opened.
+- **Macro context**: recession probability from the yield curve and the growth / inflation phase. Details are on Sector
+  Analysis. Context only: it changes no fair value and no rating.
 
 ### Company Analysis
 Each company has tabs. Each tab loads when you open it.
 
 | Tab | What you see |
 |---|---|
-| Overview | Price chart with moving averages, key statistics, business profile, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators, **SEC filings and long-term history** (button), **Insider transactions** (with `FINNHUB_API_KEY`) |
+| Overview | Price chart with moving averages, key statistics, **company rating**, **analyst consensus**, **events and earnings reactions**, business profile, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators, **SEC filings and long-term history** (button), **Insider transactions** (with `FINNHUB_API_KEY`) |
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, health score, ratios vs. sector benchmarks, and the **A1-A4 / P1-P4 liquidity grouping** |
 | Valuation | **Fair Value Summary** (weighted), **DCF**, **APV**, **Relative** multiples, **Asset-Based** (with **Liquidation value**), **Sector Model**, **Precedents** |
-| Risk | Financial health score, Altman Z / Springate / Zmijewski, liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios |
+| Dividends | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS |
+| Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios |
 | News | Headlines with sentiment, daily sentiment, peers (needs Finnhub or Alpha Vantage key) |
 | Peers | Comparison with sector peers |
 
@@ -128,6 +135,20 @@ The market risk block shows the classic measures and the risk-adjusted ratios wi
 The benchmark is the S&P 500 (SPY). When it is unavailable, the benchmark-based ratios show N/A. Each ratio is
 N/A when its input is missing. The header caption gives the risk-free rate and its source and date.
 
+#### Risk tab: earnings quality and sensitivity
+- **Piotroski F-score** (0-9) counts nine checks of improving fundamentals. **Beneish M-score** above -1.78 means the
+  accounts resemble those of known manipulators; fast growth and large acquisitions raise it too, so treat it as a reason to
+  look closer, not as proof. **Taffler** was estimated on UK industrial companies in 1983 and is an extra check only.
+- **Run sensitivity** moves one assumption at a time and shows which ones change the fair value most. For the strongest
+  ones it also shows the value at which the model gives exactly today's price.
+
+#### Overview: rating, consensus, events
+- **Company rating** compares the company with others (100 is best); it needs a Market Screener update. See
+  [Market Screener](#market-screener). It is separate from the fair value: a good company can be expensive.
+- **Analyst consensus** shows brokers' targets next to the model's fair value. It is an outside opinion and feeds nothing.
+- **Events and earnings reactions**: next earnings and dividend dates, and how the share moved after past reports compared
+  with its sector ETF.
+
 #### Overview: insider transactions
 With `FINNHUB_API_KEY`, the Overview tab lists recent Form 4 transactions (date, name, type, shares, price,
 value) and a **90-day summary** of open-market buys and sells (purchases and sales only; grants, option exercises,
@@ -144,6 +165,21 @@ opens empty with a hint and a **run** button in the main area; the results stay 
   ratios). These are text, not live data.
 - **Compare sectors**: pick 2-6 sectors - growth of 100 vs. SPY, return / volatility / drawdown / Sharpe, median
   fundamentals of each sector's largest companies, leading sector per metric.
+
+- **Macro context**: yield curve, New York Fed recession probability, growth / inflation phase and how sectors did in each
+  phase in the past.
+
+### Market Screener
+Ranks about 3500 US-listed companies (market cap of $300M or more) by seven blocks: quality, value, growth, safety, shareholder
+yield, earnings quality and momentum. Each score is a percentile: 90 means better than 90 % of the companies.
+- **First use**: click the update button on the page, or run `python StockAnalysisSystem/tools/refresh_universe.py`. It takes
+  about 6 minutes; later updates are shorter. An interrupted update continues where it stopped.
+- **Companies**: choose a list (S&P 500, Top 1000, Next 2000, Top 3000, All), a ranking (overall or one of five profiles), a
+  minimum score, sectors and metric filters. Presets fill these in; save your own under a name. Export as CSV or JSON.
+- **Sectors**: heatmap of sector medians and a map of any two metrics.
+- **What changed**: differences between two update dates (needs at least two).
+- Companies with too little data are listed without a rating. How well the rating worked in the past is in
+  [METHODOLOGY.md section 9.8](METHODOLOGY.md#98-historical-test-of-the-rating).
 
 ### Stock Screener
 Choose a strategy preset or build filters (sector, market cap, ratio ranges) and click **Run screen**.
@@ -162,9 +198,13 @@ Price forecasts (ARIMA, exponential smoothing, linear trend, random walk, machin
 FRED (free, no key); Prophet (needs `prophet`).
 
 ### Reports
-Company, valuation, comparison and sector reports as **Excel, CSV, JSON, HTML** or **PDF** downloads. Excel and PDF
-are offered when their packages are installed (`openpyxl`, `fpdf2`). The HTML file is self-contained and opens in
-any browser, with the charts as images. Every report carries the research-only disclaimer.
+Company, valuation, comparison and sector reports as **PDF, PowerPoint, Excel, CSV, JSON** or **HTML** downloads. PDF,
+PowerPoint and Excel are offered when their packages are installed (`fpdf2`, `python-pptx`, `openpyxl`). The HTML file is
+self-contained and opens in any browser. Every report carries the research-only disclaimer.
+
+Under **Customise** you can choose and order the sections, edit the drafted conclusions, comment on sections, set logo, colour
+and author, and switch the table of contents and the interactive HTML charts on or off. **Apply** renews the files. Save a
+set of sections as a template to reuse it.
 
 ## 5. Settings you can change
 
@@ -178,7 +218,7 @@ any browser, with the charts as images. Every report carries the research-only d
 ## 6. Limits
 - Yahoo Finance is unofficial: coverage varies by company and statements cover 4-5 years
   (SEC EDGAR adds up to 10).
-- The peer and screening universe is about 130 large US companies.
+- Peer Comparison, Stock Screener and Valuation Filter cover about 130 large US companies; the Market Screener about 3500.
 - Every valuation depends on its assumptions. Check the per-method details, then adjust them.
 - Known biases and open items are listed in [METHODOLOGY.md section 10](METHODOLOGY.md#10-known-biases-and-open-items).
 - Sentiment scores are context, not trading signals.

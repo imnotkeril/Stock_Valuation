@@ -21,6 +21,10 @@ Bankruptcy / financial distress models.
 * Zmijewski (1984): X = -4.336 - 4.513 ROA + 5.679 (TL / TA) + 0.004 (CA / CL),
   probability of distress = Phi(X) (probit, standard normal CDF); probability >= 0.5 = distress.
 
+* Taffler (1983): Z = 3.20 + 12.18 PBT/CL + 2.50 CA/TL - 10.68 CL/TA + 0.029 NCI, with the no-credit interval
+  NCI = (quick assets - CL) / daily operating costs in days; Z < 0 = distress. Fitted on UK industrial companies,
+  so it is shown as an extra check and does not enter the overall assessment.
+
 All inputs come from the same (most recent) fiscal period.
 """
 
@@ -74,6 +78,7 @@ NON_MANUFACTURING_INDUSTRY_KEYWORDS = (
 )
 
 SPRINGATE_CUTOFF = 0.862
+TAFFLER_CUTOFF = 0.0
 ZMIJEWSKI_CUTOFF = 0.5
 
 FINANCIAL_SECTOR_NOTE = ("Altman, Springate and Zmijewski models were estimated on non-financial companies; "
@@ -296,6 +301,37 @@ class BankruptcyAnalyzer:
         result = self._scored(result, score, components, zone, interpretation)
         result["probability"] = probability
         return result
+
+    def calculate_taffler_score(self, financial_data: Dict, sector: Optional[str] = None) -> Dict[str, Any]:
+        """Taffler Z-Score (UK industrials, 1983) in the format of the other models. An extra check only."""
+        info = (financial_data or {}).get("company_info") or {}
+        if normalize_sector_name(sector or info.get("sector")) == "Financials":
+            return self._not_applicable("taffler", "Taffler", FINANCIAL_SECTOR_NOTE, threshold=TAFFLER_CUTOFF)
+        data = financial_data or {}
+        inputs = self._inputs(data)
+        inputs["inventory"] = period_value(data.get("balance_sheet"), "inventory") or 0.0
+        inputs["depreciation"] = (period_value(data.get("income_statement"), "depreciation")
+                                  or period_value(data.get("cash_flow"), "cash_flow_depreciation") or 0.0)
+        result = self._base_result("taffler", "Taffler", inputs)
+        result.update(threshold=TAFFLER_CUTOFF, formula="Z = 3.20 + 12.18 PBT/CL + 2.50 CA/TL - 10.68 CL/TA + 0.029 NCI")
+        missing = self._missing(inputs, ["total_assets", "total_liabilities", "current_assets", "current_liabilities",
+                                         "pretax_income", "revenue"])
+        if missing or min(inputs["total_assets"], inputs["total_liabilities"], inputs["current_liabilities"]) <= 0:
+            return self._insufficient(result, missing or ["balance sheet totals must be positive"])
+        daily_costs = (inputs["revenue"] - inputs["pretax_income"] - inputs["depreciation"]) / 365
+        if daily_costs <= 0:
+            return self._insufficient(result, ["operating costs"])
+        quick = inputs["current_assets"] - inputs["inventory"]
+        components = {
+            "profit_to_current_liabilities": inputs["pretax_income"] / inputs["current_liabilities"],
+            "current_assets_to_liabilities": inputs["current_assets"] / inputs["total_liabilities"],
+            "current_liabilities_to_assets": inputs["current_liabilities"] / inputs["total_assets"],
+            "no_credit_interval": (quick - inputs["current_liabilities"]) / daily_costs,
+        }
+        score = 3.20 + float(np.dot((12.18, 2.50, -10.68, 0.029), list(components.values())))
+        zone = "safe" if score >= TAFFLER_CUTOFF else "distress"
+        return self._scored(result, score, components, zone,
+                            f"Z = {score:.2f} is {'above' if zone == 'safe' else 'below'} the cut-off of 0.")
 
     # --------------------------------------------------------- overall assessment
     def get_comprehensive_risk_assessment(self, financial_data: Dict, sector: Optional[str] = None) -> Dict[str, Any]:

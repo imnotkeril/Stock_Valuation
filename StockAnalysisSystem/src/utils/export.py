@@ -26,9 +26,9 @@ to :data:`DEFAULT_EXPORT_DIR` (``src/data/exports``, git-ignored, overridable
 with the ``STOCK_ANALYSIS_EXPORT_DIR`` environment variable) unless an
 explicit directory is given.
 
-PDF output uses fpdf2 with the built-in core fonts only; text is converted to
-Latin-1 (typographic punctuation is mapped to ASCII, other characters become
-``?``) so PDF generation never fails on non-Latin text.
+PDF output uses fpdf2 with the built-in core fonts (typographic punctuation is
+mapped to ASCII). A report with other letters, for example Cyrillic, is set in
+DejaVu Sans; without that font they become ``?``, so PDF generation never fails.
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
@@ -53,6 +54,7 @@ import numpy as np
 import pandas as pd
 
 from StockAnalysisSystem.src.config import DATA_DIR
+from StockAnalysisSystem.src.models.sensitivity import display_table
 from StockAnalysisSystem.src.utils.financial_data import (
     cagr,
     format_large_number,
@@ -102,8 +104,14 @@ EXCEL_AVAILABLE = _EXCEL_ENGINE is not None
 #: Kept for backward compatibility; PDF export uses fpdf2, not ReportLab.
 REPORTLAB_AVAILABLE = False
 
+PPTX_AVAILABLE = find_spec("pptx") is not None
+
 #: Default directory for files written by :class:`ExportManager` (git-ignored).
 DEFAULT_EXPORT_DIR = Path(os.environ.get("STOCK_ANALYSIS_EXPORT_DIR") or (DATA_DIR / "exports"))
+
+
+#: Colour of report headings unless the user picks another one
+DEFAULT_COLOR = "#19375f"
 
 
 class ExportError(RuntimeError):
@@ -126,9 +134,11 @@ EXPORT_FORMATS: Dict[str, ExportFormat] = {
     "json": ExportFormat("json", "JSON", "json", "application/json"),
     "pdf": ExportFormat("pdf", "PDF", "pdf", "application/pdf"),
     "html": ExportFormat("html", "HTML", "html", "text/html"),
+    "pptx": ExportFormat("pptx", "PowerPoint", "pptx",
+                         "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
 }
 
-_FORMAT_ALIASES = {"xlsx": "excel", "xls": "excel", "htm": "html"}
+_FORMAT_ALIASES = {"xlsx": "excel", "xls": "excel", "htm": "html", "ppt": "pptx", "powerpoint": "pptx"}
 
 
 def normalize_format(fmt: str) -> str:
@@ -147,6 +157,8 @@ def available_formats() -> List[str]:
         formats.insert(0, "excel")
     if PDF_AVAILABLE:
         formats.append("pdf")
+    if PPTX_AVAILABLE:
+        formats.append("pptx")
     return formats
 
 
@@ -570,22 +582,57 @@ def sanitize_pdf_text(text: Any) -> str:
     return "".join(out)
 
 
+def _unicode_fonts() -> Dict[str, str]:
+    """DejaVu Sans files shipped with matplotlib, for text outside Latin-1 (for example Cyrillic)."""
+    if not CHARTS_AVAILABLE:
+        return {}
+    from matplotlib import get_data_path
+
+    folder = Path(get_data_path()) / "fonts" / "ttf"
+    files = {"": "DejaVuSans.ttf", "B": "DejaVuSans-Bold.ttf", "I": "DejaVuSans-Oblique.ttf"}
+    fonts = {style: str(folder / name) for style, name in files.items()}
+    return fonts if all(Path(path).is_file() for path in fonts.values()) else {}
+
+
+_UNICODE_FONTS = _unicode_fonts()
+
+
+def _needs_unicode(report: "Report") -> bool:
+    """Whether the core PDF fonts would replace letters of the report's own text."""
+    texts = [report.title, report.subtitle, *map(str, report.metadata.values()),
+             *(t for s in report.sections for t in [s.title, *s.text])]
+    return any(sanitize_pdf_text(t).count("?") > t.count("?") for t in texts)
+
+
 if PDF_AVAILABLE:
 
     class _ReportPDF(FPDF):  # type: ignore[misc,valid-type]
-        def __init__(self, title: str, footer_note: str = ""):
+        def __init__(self, title: str, footer_note: str = "", unicode_font: bool = False,
+                     color: str = DEFAULT_COLOR):
             super().__init__(orientation="P", unit="mm", format="A4")
-            self._title = sanitize_pdf_text(title)
-            self._footer_note = sanitize_pdf_text(footer_note)
+            self.family = "Helvetica"
+            if unicode_font:
+                for style, path in _UNICODE_FONTS.items():
+                    self.add_font("DejaVu", style, path)
+                self.family = "DejaVu"
+            self.accent = tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+            self._title = self.clean(title)
+            self._footer_note = self.clean(footer_note)
             self.set_auto_page_break(auto=True, margin=15)
             self.set_margins(15, 15, 15)
             self.set_title(self._title)
             self.set_creator("Stock Analysis System")
 
+        def clean(self, text: Any) -> str:
+            """Text the current font can show."""
+            if self.family == "Helvetica":
+                return sanitize_pdf_text(text)
+            return "".join(c for c in str(text) if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cf", "Cs"))
+
         def header(self):
             if self.page_no() == 1:
                 return
-            self.set_font("Helvetica", "I", 8)
+            self.set_font(self.family, "I", 8)
             self.set_text_color(120, 120, 120)
             self.cell(0, 6, self._title, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="R")
             self.set_text_color(0, 0, 0)
@@ -593,7 +640,7 @@ if PDF_AVAILABLE:
 
         def footer(self):
             self.set_y(-12)
-            self.set_font("Helvetica", "I", 8)
+            self.set_font(self.family, "I", 8)
             self.set_text_color(120, 120, 120)
             self.cell(0, 6, f"{self._footer_note}    Page {self.page_no()}/{{nb}}".strip(), align="C")
             self.set_text_color(0, 0, 0)
@@ -609,8 +656,8 @@ def _pdf_table(pdf: Any, header: Sequence[str], rows: Sequence[Sequence[str]],
     else:
         col_widths = tuple([1.0] * n_cols)
     font_size = 9 if n_cols <= 5 else (8 if n_cols <= 7 else 7)
-    pdf.set_font("Helvetica", size=font_size)
-    data = [[sanitize_pdf_text(h) for h in header]] + [[sanitize_pdf_text(c) for c in row] for row in rows]
+    pdf.set_font(pdf.family, size=font_size)
+    data = [[pdf.clean(h) for h in header]] + [[pdf.clean(c) for c in row] for row in rows]
     with pdf.table(data, col_widths=col_widths, first_row_as_headings=True, line_height=font_size * 0.5,
                    text_align="LEFT", cell_fill_color=(245, 245, 245), cell_fill_mode="ROWS",
                    repeat_headings=1):
@@ -618,20 +665,42 @@ def _pdf_table(pdf: Any, header: Sequence[str], rows: Sequence[Sequence[str]],
     pdf.ln(3)
 
 
-def _pdf_heading(pdf: Any, text: str, level: int = 1) -> None:
+def _pdf_logo(pdf: Any, png: bytes) -> None:
+    """Logo at the top right of the first page; the title starts below it."""
+    try:
+        pdf.image(io.BytesIO(png), x=pdf.w - pdf.r_margin - 40, y=pdf.t_margin, w=40, h=16, keep_aspect_ratio=True)
+        pdf.set_y(pdf.t_margin + 19)
+    except Exception as exc:  # noqa: BLE001 - an image must never break the document
+        logger.warning("Could not embed the logo in PDF: %s", exc)
+
+
+def _pdf_contents(pdf: Any, outline: Sequence[Any]) -> None:
+    """Contents list: section titles linked to their pages."""
+    pdf.set_font(pdf.family, size=10)
+    pdf.set_draw_color(200, 200, 200)
+    pdf.set_x(pdf.l_margin)
+    for item in outline:
+        link = pdf.add_link(page=item.page_number)
+        pdf.cell(pdf.epw - 15, 7, item.name, border="B", link=link)
+        pdf.cell(15, 7, str(item.page_number), border="B", align="R", link=link, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+
+
+def _pdf_heading(pdf: Any, text: str, level: int = 1, outline: bool = False) -> None:
     size = {0: 18, 1: 13, 2: 11}.get(level, 11)
     if pdf.get_y() > pdf.h - 40:
         pdf.add_page()
-    pdf.set_font("Helvetica", "B", size)
-    pdf.set_text_color(25, 55, 95)
-    pdf.multi_cell(0, size * 0.55, sanitize_pdf_text(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    if outline:
+        pdf.start_section(pdf.clean(text))
+    pdf.set_font(pdf.family, "B", size)
+    pdf.set_text_color(*pdf.accent)
+    pdf.multi_cell(0, size * 0.55, pdf.clean(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.set_text_color(0, 0, 0)
     pdf.ln(1)
 
 
 def _pdf_paragraph(pdf: Any, text: str, size: int = 10, style: str = "") -> None:
-    pdf.set_font("Helvetica", style, size)
-    pdf.multi_cell(0, size * 0.5, sanitize_pdf_text(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_font(pdf.family, style, size)
+    pdf.multi_cell(0, size * 0.5, pdf.clean(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.ln(1)
 
 
@@ -721,6 +790,88 @@ def bar_chart_png(values: Mapping[str, Any], title: str = "", ylabel: str = "", 
         return None
 
 
+def tornado_chart_png(table: pd.DataFrame, base: float, bars: int = 8) -> Optional[bytes]:
+    """Tornado chart of ``models.sensitivity.analyse`` as PNG (``None`` when nothing to plot)."""
+    if not CHARTS_AVAILABLE or table.empty:
+        return None
+    try:
+        top = table.head(bars).iloc[::-1]
+        fig = Figure(figsize=(8.0, 1.2 + 0.38 * len(top)), dpi=110)
+        FigureCanvasAgg(fig)
+        ax = fig.add_subplot(111)
+        labels = [sanitize_pdf_text(label) for label in top["label"]]
+        for column, name, color in (("value_low", "Assumption lower", _CHART_COLORS[0]),
+                                    ("value_high", "Assumption higher", _CHART_COLORS[4])):
+            ax.barh(labels, top[column] - base, left=base, label=name, color=color)
+        ax.axvline(base, color="#555555", linewidth=0.8)
+        ax.set_xlabel("Fair value per share", fontsize=9)
+        ax.tick_params(labelsize=8)
+        ax.grid(axis="x", alpha=0.3)
+        ax.legend(fontsize=8, loc="lower right")
+        buffer = io.BytesIO()
+        fig.savefig(buffer, format="png", bbox_inches="tight")
+        return buffer.getvalue()
+    except Exception as exc:  # noqa: BLE001 - best effort: logged, falls back to a default
+        logger.warning("Tornado chart rendering failed: %s", exc)
+        return None
+
+
+@dataclass
+class ChartSpec:
+    """One chart of a report, drawn as a picture (PDF, PPTX) or as an interactive figure (HTML)."""
+
+    kind: str  # line, bar or tornado
+    data: Any
+    title: str = ""
+    ylabel: str = ""
+    normalize: bool = False
+    percent: bool = False
+    base: float = 0.0
+
+    def png(self) -> Optional[bytes]:
+        if self.kind == "line":
+            return line_chart_png(self.data, self.title, self.ylabel, self.normalize)
+        if self.kind == "bar":
+            return bar_chart_png(self.data, self.title, self.ylabel, self.percent)
+        return tornado_chart_png(self.data, self.base)
+
+    def figure(self) -> Any:
+        """Plotly figure on a white background, or None when there is nothing to draw."""
+        import plotly.graph_objects as go
+
+        fig = go.Figure()
+        if self.kind == "line":
+            for i, (name, values) in enumerate(self.data.items()):
+                values = pd.to_numeric(pd.Series(values), errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+                if values.empty:
+                    continue
+                if self.normalize and values.iloc[0]:
+                    values = values / values.iloc[0] * 100
+                fig.add_scatter(x=values.index, y=values.round(4), name=str(name), mode="lines",
+                                line=dict(color=_CHART_COLORS[i % len(_CHART_COLORS)], width=1.8))
+            fig.update_layout(hovermode="x unified")
+            fig.update_yaxes(title=self.ylabel or ("Indexed (start = 100)" if self.normalize else ""))
+        elif self.kind == "bar":
+            clean = {str(k): to_float(v) for k, v in self.data.items() if to_float(v) is not None}
+            if clean:
+                fig.add_bar(x=list(clean), y=list(clean.values()),
+                            marker_color=["#2ca02c" if v >= 0 else "#d62728" for v in clean.values()])
+            fig.update_yaxes(title=self.ylabel, tickformat=".0%" if self.percent else None)
+        else:
+            top = self.data.head(8).iloc[::-1]
+            for column, name, color in (("value_low", "Assumption lower", _CHART_COLORS[0]),
+                                        ("value_high", "Assumption higher", _CHART_COLORS[4])):
+                fig.add_bar(y=top["label"], x=top[column] - self.base, base=self.base, orientation="h", name=name,
+                            marker_color=color, customdata=top[column], hovertemplate="%{y}: $%{customdata:,.2f}")
+            fig.update_layout(barmode="overlay")
+            fig.update_xaxes(title="Fair value per share", tickprefix="$")
+            fig.update_yaxes(automargin=True)
+        if not fig.data:
+            return None
+        return fig.update_layout(title=self.title or None, template="plotly_white", height=420,
+                                 margin=dict(l=50, r=20, t=60, b=40))
+
+
 # ---------------------------------------------------------------------------
 # Report model
 # ---------------------------------------------------------------------------
@@ -742,6 +893,7 @@ class ReportSection:
         image: Optional PNG chart.
         image_caption: Caption below the chart.
         sheet_name: Excel sheet name for the table (defaults to the title).
+        chart: Data of the chart behind ``image``, for interactive HTML.
     """
 
     title: str
@@ -754,6 +906,16 @@ class ReportSection:
     image: Optional[bytes] = None
     image_caption: str = ""
     sheet_name: Optional[str] = None
+    chart: Optional[ChartSpec] = None
+
+    def __post_init__(self):
+        self.set_chart(self.chart, self.image_caption)
+
+    def set_chart(self, chart: Optional[ChartSpec], caption: str = "") -> None:
+        """Attach a chart; its picture is drawn at once."""
+        if chart is not None:
+            self.chart, self.image_caption = chart, caption
+            self.image = self.image or chart.png()
 
     def formatted_metrics(self) -> Dict[str, str]:
         return {label: format_value(value, self.metric_formats.get(label) or guess_kind(label, value))
@@ -776,6 +938,15 @@ class ReportSection:
         return not (self.text or self.metrics or (self.table is not None and not self.table.empty) or self.image)
 
 
+@dataclass(frozen=True)
+class Branding:
+    """Look of a report: who prepared it, heading colour and a PNG logo."""
+
+    author: str = ""
+    color: str = DEFAULT_COLOR
+    logo: Optional[bytes] = None
+
+
 @dataclass
 class Report:
     """A renderable report (see :meth:`render`)."""
@@ -789,6 +960,9 @@ class Report:
     data: Dict[str, Any] = field(default_factory=dict)
     disclaimer: str = ("For informational purposes only. Not investment advice. Figures are derived from "
                        "third-party data and model assumptions that may be incomplete or inaccurate.")
+    contents: bool = False
+    interactive: bool = False
+    branding: Branding = field(default_factory=Branding)
 
     def __post_init__(self):
         self.metadata.setdefault("generated_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -885,11 +1059,18 @@ class Report:
     def to_html(self) -> bytes:
         return to_html_bytes(self)
 
+    def to_pptx(self) -> bytes:
+        if not PPTX_AVAILABLE:
+            raise ExportError("PowerPoint export requires the python-pptx package.")
+        from StockAnalysisSystem.src.utils.report_pptx import to_pptx_bytes
+
+        return to_pptx_bytes(self, _metadata_line(self))
+
     def render(self, fmt: str) -> bytes:
-        """Render to ``excel``, ``csv``, ``json``, ``pdf`` or ``html`` bytes."""
+        """Render to ``excel``, ``csv``, ``json``, ``pdf``, ``html`` or ``pptx`` bytes."""
         key = normalize_format(fmt)
         return {"excel": self.to_excel, "csv": self.to_csv, "json": self.to_json,
-                "pdf": self.to_pdf, "html": self.to_html}[key]()
+                "pdf": self.to_pdf, "html": self.to_html, "pptx": self.to_pptx}[key]()
 
     def render_all(self, formats: Optional[Iterable[str]] = None) -> Tuple[Dict[str, bytes], Dict[str, str]]:
         """Render several formats; returns ``(files, errors)`` keyed by format key."""
@@ -924,7 +1105,7 @@ def _long_rows(section: str, frame: pd.DataFrame, with_index: bool) -> List[Dict
 
 def _metadata_line(report: Report) -> str:
     parts = []
-    for key in ("ticker", "tickers", "sector", "generated_at"):
+    for key in ("prepared_by", "ticker", "tickers", "sector", "generated_at"):
         value = report.metadata.get(key)
         if value:
             value = ", ".join(value) if isinstance(value, (list, tuple)) else value
@@ -944,9 +1125,13 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
     if not PDF_AVAILABLE:
         raise ExportError("PDF export requires the fpdf2 package.")
     report = data if isinstance(data, Report) else ReportGenerator().from_data(data, title=title)
-    pdf = _ReportPDF(report.title, footer_note="Stock Analysis System")
+    branding = report.branding
+    pdf = _ReportPDF(report.title, footer_note=branding.author or "Stock Analysis System",
+                     unicode_font=bool(_UNICODE_FONTS) and _needs_unicode(report), color=branding.color)
     pdf.alias_nb_pages()
     pdf.add_page()
+    if branding.logo:
+        _pdf_logo(pdf, branding.logo)
     _pdf_heading(pdf, report.title, level=0)
     if report.subtitle:
         _pdf_paragraph(pdf, report.subtitle, size=11, style="I")
@@ -954,8 +1139,11 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
     if meta:
         _pdf_paragraph(pdf, meta, size=8)
     pdf.ln(2)
+    if report.contents and report.sections:
+        _pdf_heading(pdf, "Contents", level=1)
+        pdf.insert_toc_placeholder(_pdf_contents, reset_page_indices=False)
     for section in report.sections:
-        _pdf_heading(pdf, section.title, level=1)
+        _pdf_heading(pdf, section.title, level=1, outline=True)
         for text in section.text:
             _pdf_paragraph(pdf, text)
         if section.metrics:
@@ -982,28 +1170,41 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
 
 
 def to_html_bytes(data: Any, title: Optional[str] = None) -> bytes:
-    """Render a :class:`Report` (or generic data) as a standalone HTML document."""
+    """
+    Render a :class:`Report` (or generic data) as a standalone HTML document.
+
+    Interactive charts carry the Plotly library in the file (about 5 MB), so it opens without a network.
+    """
+    from plotly.offline import get_plotlyjs
+
+    has_plotly = False
     report = data if isinstance(data, Report) else ReportGenerator().from_data(data, title=title)
     esc = html.escape
     parts = [
         "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
         f"<title>{esc(report.title)}</title>",
         "<style>body{font-family:Arial,Helvetica,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;"
-        "color:#222}h1{color:#19375f}h2{color:#19375f;border-bottom:1px solid #ddd;padding-bottom:4px;"
+        f"color:#222}}h1,h2{{color:{esc(report.branding.color)}}}" "h2{border-bottom:1px solid #ddd;padding-bottom:4px;"
         "margin-top:28px}table{border-collapse:collapse;margin:8px 0 16px;font-size:13px}"
         "th,td{border:1px solid #ddd;padding:4px 8px;text-align:left}th{background:#f0f3f7}"
         "tr:nth-child(even) td{background:#fafafa}.meta{color:#666;font-size:12px}"
         ".disclaimer{color:#777;font-size:11px;font-style:italic;margin-top:32px}img{max-width:100%}</style>",
         "</head><body>",
-        f"<h1>{esc(report.title)}</h1>",
     ]
+    if report.branding.logo:
+        parts.append("<img alt='Logo' style='float:right;max-height:64px;max-width:200px' src='data:image/png;base64,"
+                     f"{base64.b64encode(report.branding.logo).decode('ascii')}'>")
+    parts.append(f"<h1>{esc(report.title)}</h1>")
     if report.subtitle:
         parts.append(f"<p><em>{esc(report.subtitle)}</em></p>")
     meta = _metadata_line(report)
     if meta:
         parts.append(f"<p class='meta'>{esc(meta)}</p>")
-    for section in report.sections:
-        parts.append(f"<h2>{esc(section.title)}</h2>")
+    if report.contents and report.sections:
+        links = "".join(f"<li><a href='#s{i}'>{esc(s.title)}</a></li>" for i, s in enumerate(report.sections, 1))
+        parts.append(f"<nav><h2>Contents</h2><ol>{links}</ol></nav>")
+    for number, section in enumerate(report.sections, 1):
+        parts.append(f"<h2 id='s{number}'>{esc(section.title)}</h2>")
         parts += [f"<p>{esc(t)}</p>" for t in section.text]
         if section.metrics:
             parts.append("<table><tr><th>Metric</th><th>Value</th></tr>")
@@ -1012,7 +1213,15 @@ def to_html_bytes(data: Any, title: Optional[str] = None) -> bytes:
         table = section.display_table()
         if table is not None:
             parts.append(table.to_html(index=section.table_index, escape=True, border=0))
-        if section.image:
+        figure = section.chart.figure() if report.interactive and section.chart else None
+        if figure is not None:
+            if not has_plotly:
+                parts.append(f"<script>{get_plotlyjs()}</script>")
+                has_plotly = True
+            parts.append(figure.to_html(full_html=False, include_plotlyjs=False, config={"displaylogo": False}))
+            if section.image_caption:
+                parts.append(f"<p class='meta'>{esc(section.image_caption)}</p>")
+        elif section.image:
             encoded = base64.b64encode(section.image).decode("ascii")
             parts.append(f"<figure><img alt='{esc(section.image_caption or section.title)}' "
                          f"src='data:image/png;base64,{encoded}'>")
@@ -1315,7 +1524,8 @@ class ReportGenerator:
                          company_info: Optional[Mapping[str, Any]] = None,
                          price_data: Optional[pd.DataFrame] = None,
                          financial_data: Optional[Mapping[str, Any]] = None,
-                         include_charts: Optional[bool] = None) -> Report:
+                         include_charts: Optional[bool] = None,
+                         sensitivity: Optional[pd.DataFrame] = None) -> Report:
         """Detailed valuation report from a ``ValuationFactory`` result."""
         ticker = (ticker or valuation.get("company") or "").upper()
         info = dict(company_info or (financial_data or {}).get("company_info") or {})
@@ -1327,6 +1537,7 @@ class ReportGenerator:
                         metadata={"ticker": ticker, "company": name, "model": valuation.get("model")})
         for section in self._valuation_sections(valuation, brief=False, charts=charts):
             report.add_section(section)
+        report.add_section(self._sensitivity_section(sensitivity, valuation, charts))
         if financial_data:
             report.add_section(self._metrics_section("Fundamentals", key_metrics(financial_data, info),
                                                      keys=("revenue", "net_income", "free_cash_flow", "eps",
@@ -1372,12 +1583,12 @@ class ReportGenerator:
         perf_table = pd.DataFrame.from_dict(perf_rows, orient="index").rename_axis("Ticker")
         if perf_table.notna().any().any():
             prices = normalized_prices({t: (b or {}).get("price_data") for t, b in companies.items()})
-            image = line_chart_png({c: prices[c] for c in prices.columns}, "Relative price performance",
-                                   ylabel="Indexed (start = 100)") if charts and not prices.empty else None
+            chart = ChartSpec("line", {c: prices[c] for c in prices.columns}, "Relative price performance",
+                              ylabel="Indexed (start = 100)") if charts and not prices.empty else None
             report.add_section(ReportSection(
                 "Price Performance", table=perf_table, table_index=True, sheet_name="Performance",
                 table_formats={PERFORMANCE_LABELS[k][0]: PERFORMANCE_LABELS[k][1] for k in _PERF_KEYS},
-                image=image, image_caption="Close prices rebased to 100 at the first common date."))
+                chart=chart, image_caption="Close prices rebased to 100 at the first common date."))
             if not prices.empty:
                 report.appendix["Normalized Prices"] = prices
         if val_rows:
@@ -1430,8 +1641,8 @@ class ReportGenerator:
                 series = {etf_ticker or sector: _close_series(etf_prices)}
                 if benchmark_prices is not None:
                     series[benchmark_ticker] = _close_series(benchmark_prices)
-                overview.image = line_chart_png(series, f"{sector} vs market", normalize=True)
-                overview.image_caption = "Close prices rebased to 100."
+                overview.set_chart(ChartSpec("line", series, f"{sector} vs market", normalize=True),
+                                   "Close prices rebased to 100.")
         else:
             overview.text.append("Sector ETF price data is not available.")
         report.add_section(overview)
@@ -1464,11 +1675,11 @@ class ReportGenerator:
                        "1Y Return": "pct", "Revenue": "money", "Net Margin": "pct", "ROE": "pct",
                        "P/E": "multiple", "EV/EBITDA": "multiple", "Fair Value": "price",
                        "Upside (%)": "pct_points", "Recommendation": "text"}
-            image = None
+            chart = None
             if charts and table["1Y Return"].notna().any():
-                image = bar_chart_png(table["1Y Return"].dropna().to_dict(), "1-year price return", percent=True)
+                chart = ChartSpec("bar", table["1Y Return"].dropna().to_dict(), "1-year price return", percent=True)
             report.add_section(ReportSection("Companies", table=table, table_index=True, table_formats=formats,
-                                             image=image, sheet_name="Companies"))
+                                             chart=chart, sheet_name="Companies"))
             aggregates = ReportSection("Sector Aggregates")
             numeric = {"Total Market Cap": ("Market Cap", "sum", "money"),
                        "Median P/E": ("P/E", "median", "multiple"),
@@ -1619,8 +1830,8 @@ class ReportGenerator:
                 series["50-day average"] = close.rolling(50).mean()
             if len(close) >= 200:
                 series["200-day average"] = close.rolling(200).mean()
-            section.image = line_chart_png(series, f"{ticker} share price", ylabel="Price")
-            section.image_caption = "Daily close with moving averages."
+            section.set_chart(ChartSpec("line", series, f"{ticker} share price", ylabel="Price"),
+                              "Daily close with moving averages.")
         return section
 
     @staticmethod
@@ -1663,6 +1874,23 @@ class ReportGenerator:
             section.sheet_name = "Risk"
         return section
 
+    @staticmethod
+    def _sensitivity_section(table: Optional[pd.DataFrame], valuation: Mapping[str, Any],
+                             charts: bool) -> ReportSection:
+        """Tornado table of ``models.sensitivity.analyse``."""
+        section = ReportSection("Sensitivity", sheet_name="Sensitivity")
+        base = to_float(valuation.get("value_per_share"))
+        if table is None or table.empty or not base:
+            return section
+        section.table = display_table(table)
+        section.table_formats = {"*": "text"}
+        section.text.append("One assumption changes at a time: percentages by one point, multiples and prices by 10%. "
+                            "The largest effects come first.")
+        if charts:
+            section.set_chart(ChartSpec("tornado", table, base=base),
+                              "Fair value per share when one assumption is lower or higher.")
+        return section
+
     def _valuation_sections(self, valuation: Mapping[str, Any], brief: bool,
                             charts: bool = False) -> List[ReportSection]:
         sections: List[ReportSection] = []
@@ -1702,15 +1930,15 @@ class ReportGenerator:
                                 "Value per Share": to_float(result.get("value_per_share")),
                                 "Weight": weights.get(key), "Status": status})
         if method_rows:
-            image = None
+            chart = None
             if charts:
                 bars = {r["Method"]: r["Value per Share"] for r in method_rows if r["Value per Share"]}
                 if bars:
-                    image = bar_chart_png(bars, "Fair value per share by method", ylabel="Value per share")
+                    chart = ChartSpec("bar", bars, "Fair value per share by method", ylabel="Value per share")
             sections.append(ReportSection("Valuation Methods", table=pd.DataFrame(method_rows),
                                           table_formats={"Method": "text", "Value per Share": "price",
                                                          "Weight": "pct", "Status": "text"},
-                                          image=image, sheet_name="Methods"))
+                                          chart=chart, sheet_name="Methods"))
         if brief:
             return sections
 

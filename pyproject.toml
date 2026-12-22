@@ -22,6 +22,7 @@ dependencies = [
     "xlsxwriter>=3.3.4",
     "fpdf2>=2.7.8",
     "matplotlib>=3.7",
+    "python-pptx>=1.0.2",
 ]
 
 [dependency-groups]

@@ -6,10 +6,10 @@ from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
 
 #: synthetic kind -> sector model class name
 KINDS = {"saas": "TechnologySectorValuation", "bank": "FinancialSectorValuation",
-         "industrial": "ManufacturingSectorValuation", "reit": "RealEstateValuation",
+         "industrial": "ManufacturingSectorValuation", "materials": "MaterialsValuation", "reit": "RealEstateValuation",
          "pharma": "HealthcareValuation", "telecom": "CommunicationValuation",
          "retail": "RetailSectorValuation", "oil_gas": "EnergySectorValuation"}
-NEW_SOTP = ["saas", "bank", "industrial", "reit", "pharma", "telecom"]
+NEW_SOTP = ["saas", "bank", "industrial", "materials", "reit", "pharma", "telecom"]
 
 
 @pytest.fixture

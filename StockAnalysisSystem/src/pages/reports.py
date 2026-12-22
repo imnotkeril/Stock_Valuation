@@ -5,7 +5,7 @@ Entry point: :func:`run_reports_page` (no arguments).
 
 Builds company, valuation, comparison and sector reports with
 :class:`~StockAnalysisSystem.src.utils.export.ReportGenerator` and offers
-them for download as Excel, CSV, JSON, PDF and HTML. Generated reports
+them for download as Excel, CSV, JSON, PDF, PowerPoint and HTML. Generated reports
 (including the rendered files) are kept in ``st.session_state`` per report
 type, so they persist while other widgets change.
 """
@@ -29,6 +29,8 @@ from StockAnalysisSystem.src.industry.universe import (
     lookup_company,
 )
 from StockAnalysisSystem.src.navigation import get_active_ticker
+from StockAnalysisSystem.src.pages import report_builder
+from StockAnalysisSystem.src.utils import report_layout
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.export import (
     EXPORT_FORMATS,
@@ -36,7 +38,7 @@ from StockAnalysisSystem.src.utils.export import (
     ReportGenerator,
     available_formats,
 )
-from StockAnalysisSystem.src.utils.financial_data import build_financial_data, is_empty
+from StockAnalysisSystem.src.utils.financial_data import build_financial_data, is_empty, to_float
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +57,7 @@ REPORT_TYPES: Dict[str, str] = {
     "Sector": "Sector ETF performance against the market plus fundamentals of the sector's largest companies.",
 }
 
-FORMAT_ORDER = ["pdf", "excel", "csv", "json", "html"]
+FORMAT_ORDER = ["pdf", "pptx", "excel", "csv", "json", "html"]
 _TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9.\-^=]{0,14}$")
 
 
@@ -148,6 +150,32 @@ def run_valuation(bundle: Mapping[str, Any], **overrides: Any) -> Optional[Dict[
         return None
 
 
+def run_sensitivity(bundle: Mapping[str, Any], valuation: Mapping[str, Any],
+                    overrides: Optional[Mapping[str, Any]] = None) -> Optional[pd.DataFrame]:
+    """Tornado table around ``valuation`` (made with the same ``overrides``)."""
+    try:
+        from StockAnalysisSystem.src.models.sensitivity import analyse
+        from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
+
+        value = to_float(valuation.get("value_per_share"))
+        if not value or value <= 0:
+            return None
+        factory = ValuationFactory(_get_data_loader())
+        info = bundle.get("company_info") or {}
+        model = factory.get_valuation_model(normalize_sector(info.get("sector")), info.get("industry"))
+
+        def value_of(change: Dict[str, Any]) -> Optional[float]:
+            result = factory.get_company_valuation(bundle["ticker"], financial_data=bundle["financial_data"],
+                                                   **{**dict(overrides or {}), **change})
+            return to_float((result or {}).get("value_per_share"))
+
+        return analyse(value_of, model.get_parameters(valuation.get("subsector")),
+                       valuation.get("assumptions") or {}, value, to_float(valuation.get("current_price")))
+    except Exception:
+        logger.exception("Sensitivity analysis failed for %s", bundle.get("ticker"))
+        return None
+
+
 def run_ratios(bundle: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     try:
         from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
@@ -198,7 +226,8 @@ def build_valuation_report(ticker: str, overrides: Optional[Mapping[str, Any]] =
         raise RuntimeError(f"The valuation of {ticker} could not be completed.")
     return ReportGenerator().valuation_report(ticker, valuation, bundle["company_info"], bundle["price_data"],
                                               financial_data=bundle["financial_data"],
-                                              include_charts=include_charts)
+                                              include_charts=include_charts,
+                                              sensitivity=run_sensitivity(bundle, valuation, overrides))
 
 
 def build_comparison_report(tickers: List[str], include_valuation: bool = True,
@@ -271,12 +300,27 @@ def _ticker_input(key: str, label: str = "Ticker symbol") -> str:
     return ticker
 
 
+def _subject(params: Optional[Mapping[str, Any]]) -> tuple:
+    """What a report is about, without its options."""
+    return tuple(str((params or {}).get(key)) for key in ("ticker", "tickers", "sector"))
+
+
 def _generate(report_type: str, params: Mapping[str, Any], builder: Callable[[], Report]) -> None:
     """Build and render a report, storing the outcome (or a friendly error) in session state."""
+    prefix = f"reports_{report_type.lower()}"
+    previous = dict(_results().get(report_type) or {})
+    previous["template"] = (st.session_state.get(f"{prefix}_c_template")
+                            or (previous.get("layout") or {}).get("template", report_builder.NO_TEMPLATE))
+    report_builder.reset_widgets(prefix)
     with st.spinner("Generating report ..."):
         try:
-            report = builder()
-            outcome = {"report": report, "params": dict(params), **render_report_files(report)}
+            base = builder()
+            layout = report_builder.first_layout(report_type, base, previous.get("template"))
+            if _subject(previous.get("params")) == _subject(params):
+                layout = report_builder.keep_own_text(layout, previous)
+            report = report_builder.arranged(base, layout)
+            outcome = {"base": base, "report": report, "layout": layout, "params": dict(params),
+                       "draft": report_layout.draft_conclusions(base), **render_report_files(report)}
         except (LookupError, RuntimeError) as exc:
             outcome = {"error": str(exc), "params": dict(params)}
         except Exception:
@@ -384,20 +428,22 @@ def _render_result(report_type: str, current_params: Mapping[str, Any]) -> None:
     if report.metadata.get("missing"):
         st.caption("No data for: " + ", ".join(report.metadata["missing"]))
     formats = [f for f in FORMAT_ORDER if f in files]
-    columns = st.columns(max(len(formats), 1) + 1)
+    buttons = st.container(horizontal=True)  # wraps instead of cutting the labels
     generator = ReportGenerator()
-    for column, fmt in zip(columns, formats):
+    for fmt in formats:
         spec = EXPORT_FORMATS[fmt]
-        column.download_button(spec.label, data=files[fmt], file_name=generator.file_name(report, fmt),
-                               mime=spec.mime, key=f"{prefix}_download_{fmt}", on_click="ignore",
-                               icon=":material/download:")
-    if columns[-1].button("Clear", key=f"{prefix}_clear"):
+        buttons.download_button(spec.label, data=files[fmt], file_name=generator.file_name(report, fmt),
+                                mime=spec.mime, key=f"{prefix}_download_{fmt}", on_click="ignore",
+                                icon=":material/download:")
+    if buttons.button("Clear", key=f"{prefix}_clear"):
         _results().pop(report_type, None)
         st.rerun()
     unavailable = {f: e for f, e in (outcome.get("errors") or {}).items()}
     if unavailable:
         st.caption("Unavailable formats: " + "; ".join(f"{EXPORT_FORMATS[f].label} ({e})"
                                                        for f, e in unavailable.items()))
+    with st.expander("Customise", icon=":material/tune:"):
+        report_builder.render_builder(report_type, prefix, outcome, render_report_files)
     with st.expander("Preview", expanded=True):
         _preview(report, prefix)
 
@@ -427,7 +473,7 @@ def _preview(report: Report, prefix: str) -> None:
 def run_reports_page() -> None:
     """Render the reports page."""
     st.title("Reports")
-    st.markdown("Generate analysis reports and download them as PDF, Excel, CSV, JSON or HTML.")
+    st.markdown("Generate analysis reports and download them as PDF, PowerPoint, Excel, CSV, JSON or HTML.")
     report_type = st.radio("Report type", list(REPORT_TYPES), horizontal=True, key="reports_type")
     st.caption(REPORT_TYPES[report_type])
     forms = {"Company": _company_form, "Valuation": _valuation_form, "Comparison": _comparison_form,

@@ -86,7 +86,11 @@ SECTOR_CONSIDERATIONS: Dict[str, List[str]] = {
 
 #: Subsector-specific overrides of the considerations above.
 SUBSECTOR_CONSIDERATIONS: Dict[str, List[str]] = {
-    "utilities": SECTOR_CONSIDERATIONS["Utilities"],
+    "independent_power": [
+        "Earnings follow wholesale power prices, not a regulated return.",
+        "Hedges and long-term contracts delay the effect of price changes.",
+        "Generation mix (nuclear, gas, renewables) sets costs and policy risk.",
+    ],
     "renewables": [
         "Policy support provides tailwinds but creates regulatory risk.",
         "Project development execution is a critical success factor.",
@@ -104,9 +108,11 @@ MODEL_LABELS: Dict[str, str] = {
     "BaseValuation": "General multi-method model",
     "FinancialSectorValuation": "Financial institutions model (banks, insurers, asset managers)",
     "TechnologySectorValuation": "Technology model (software, hardware, semiconductors, internet)",
-    "EnergySectorValuation": "Energy & utilities model (oil & gas, utilities, renewables)",
+    "EnergySectorValuation": "Energy model (oil & gas, renewables)",
+    "UtilitiesValuation": "Utilities model (regulated networks, power producers, renewables)",
     "RetailSectorValuation": "Consumer & retail model",
-    "ManufacturingSectorValuation": "Industrials & materials model",
+    "ManufacturingSectorValuation": "Industrials model",
+    "MaterialsValuation": "Materials model (chemicals, mining, steel, building materials, packaging)",
     "RealEstateValuation": "Real estate model (REITs, developers, services)",
     "HealthcareValuation": "Healthcare model (pharma, biotech, devices, services)",
     "CommunicationValuation": "Communication services model (telecom, media, entertainment)",
@@ -248,6 +254,36 @@ def _run_valuation(factory: ValuationFactory, ticker: str, sector: str, subsecto
                 methods=list(methods), **dict(overrides))
     memo[signature] = memo.pop(signature)  # most recently used last, so the base run is evicted last
     return memo[signature]
+
+
+def base_model(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any]) -> Tuple[Any, ...]:
+    """``(factory, model, sector, subsector)`` the Valuation tab uses before any change."""
+    factory = get_valuation_factory()
+    sector = normalize_sector((company_info or {}).get("sector"))
+    model = factory.get_valuation_model(sector, (company_info or {}).get("industry"))
+    subsector = None
+    if model.SUBSECTORS:
+        options = list(model.SUBSECTORS)
+        detected = factory.get_default_subsector(ticker, sector, financial_data, company_info)
+        subsector = detected if detected in options else options[0]
+    return factory, model, sector, subsector
+
+
+def base_valuation(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
+                   key_prefix: str = "val_sector") -> Dict[str, Any]:
+    """
+    The sector model with its own assumptions, as the Valuation tab shows it before any change.
+
+    Shares that tab's session memo, so the model runs once per company. Empty dict when it fails.
+    """
+    factory, model, sector, subsector = base_model(ticker, financial_data, company_info)
+    try:
+        return _run_valuation(factory, ticker, sector, subsector, financial_data,
+                              tuple(model.get_available_methods(subsector)), (),
+                              memo_key=f"{key_prefix}_{ticker}_memo") or {}
+    except Exception:
+        logger.exception(f"Base valuation failed for {ticker}")
+        return {}
 
 
 # ---------------------------------------------------------------------------

@@ -108,9 +108,9 @@ def test_recommendation(upside, label):
 
 @pytest.mark.parametrize("sector, model", [
     ("Financial Services", "FinancialSectorValuation"), ("Technology", "TechnologySectorValuation"),
-    ("Energy", "EnergySectorValuation"), ("Utilities", "EnergySectorValuation"),
+    ("Energy", "EnergySectorValuation"), ("Utilities", "UtilitiesValuation"),
     ("Consumer Cyclical", "RetailSectorValuation"), ("Consumer Defensive", "RetailSectorValuation"),
-    ("Industrials", "ManufacturingSectorValuation"), ("Basic Materials", "ManufacturingSectorValuation"),
+    ("Industrials", "ManufacturingSectorValuation"), ("Basic Materials", "MaterialsValuation"),
     ("Real Estate", "RealEstateValuation"), ("Healthcare", "HealthcareValuation"),
     ("Communication Services", "CommunicationValuation"), ("Unknown", "BaseValuation"),
 ])

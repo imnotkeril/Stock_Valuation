@@ -1,8 +1,7 @@
 # Methodology: how every number is made
 
 This document describes what the Stock Analysis System computes, from which inputs, with which
-defaults and bounds. It describes the code as it is on branch `claude/review-fixes-finish-2bedc3`
-(2026-11-26). Where a choice is a simplification or a known bias, it says so in
+defaults and bounds. It describes the code as of 2026-12-22. Where a choice is a simplification or a known bias, it says so in
 [Known biases and open items](#10-known-biases-and-open-items).
 
 Research and education only. Every output is a model estimate built on public, sometimes delayed
@@ -145,9 +144,11 @@ and listed, so the table below need not sum to 1 for every company. Subsector ta
 | Generic (`base_valuation.DEFAULT_METHOD_WEIGHTS`) | DCF 0.5, relative 0.3, asset-based 0.1, dividend discount 0.1 | - |
 | Technology (`tech_sector.py`) | DCF 0.50, revenue DCF 0.50, Rule of 40 0.20, EV/Revenue 0.10, EV/EBITDA 0.20, P/E 0.20 | SaaS: DCF 0.45, Rule of 40 0.25, EV/Revenue 0.10, EV/EBITDA 0.20. Semiconductors: DCF 0.45, EV/EBITDA 0.30, P/E 0.25 |
 | Financials (`financial_sector.py`) | Excess return 0.35, justified P/B 0.25, P/E 0.20, dividend discount 0.20; FCF DCF and EV/EBITDA 0 | Bank, insurance and diversified use the default; asset managers and payments use FCF DCF and multiples |
-| Energy, Utilities (`energy_sector.py`) | DCF 0.40, relative 0.25, dividend discount 0.15, reserve NAV 0.35, sum of the parts 0.30, contracted DCF 0.35, regulated asset base 0.35, project DCF 0.35 | Downstream: DCF 0.6, relative 0.4. Utilities: DCF 0.25, regulated asset base 0.4, dividend discount 0.2, relative 0.15 |
+| Energy (`energy_sector.py`) | DCF 0.40, relative 0.25, dividend discount 0.15, reserve NAV 0.35, sum of the parts 0.30, contracted DCF 0.35, project DCF 0.35 | Downstream: DCF 0.6, relative 0.4 |
+| Utilities (`utilities.py`) | Regulated asset base 0.5, dividend discount 0.25, relative 0.25 | Independent power producers: DCF 0.6, relative 0.4. Renewables: fleet DCF 0.6, relative 0.4 |
 | Consumer (`retail_sector.py`) | DCF 0.5, relative 0.3, unit economics 0.2, sum of the parts 0.2, dividend discount 0.15 | E-commerce: DCF 0.6, relative 0.4, sum of the parts 0.2. Grocery and staples have their own tables |
-| Industrials, Materials (`manufacturing.py`) | DCF 0.4, relative 0.3, earnings power 0.2, replacement value 0.1, dividend discount 0.1 | Metals and mining: DCF 0.3, relative 0.25, earnings power 0.2, replacement value 0.25. Automotive: DCF 0.3, relative 0.3, earnings power 0.2, replacement value 0.2 |
+| Industrials (`manufacturing.py`) | DCF 0.4, relative 0.3, earnings power 0.2, replacement value 0.1, dividend discount 0.1 | Automotive: DCF 0.3, relative 0.3, earnings power 0.2, replacement value 0.2 |
+| Materials (`materials.py`) | DCF 0.4, relative 0.3, earnings power 0.1, replacement value 0.1, dividend discount 0.1, sum of the parts 0.15 | Commodity chemicals and steel: DCF 0.35, relative 0.3, replacement value 0.2, earnings power 0.15. Miners: mine NAV 0.4, relative 0.3, DCF 0.2, replacement value 0.1 |
 | Real Estate (`real_estate.py`) | NAV 0.35, P/FFO 0.30, DCF 0.20, dividend discount 0.15, relative 0.40 | Real estate services: DCF 0.6, relative 0.4 |
 | Healthcare (`healthcare.py`) | R&D-adjusted DCF 0.5, relative 0.3, pipeline rNPV 0.3, dividend discount 0.1 | Biotechnology: R&D DCF 0.3, relative 0.2, rNPV 0.5 |
 | Communication (`communication_sector.py`) | DCF 0.45, relative 0.3, subscriber 0.25, user-based 0.25, dividend discount 0.15 | Telecom: DCF 0.45, relative 0.25, subscriber 0.15, dividend discount 0.15 |
@@ -159,8 +160,18 @@ Method notes that change the number:
   Dividend discount: Gordon at Ke with stable payout `1 - g/ROE`; near-term g = ROE x retention. Fee
   businesses may use FCF DCF and EV/EBITDA. Distress scores do not apply.
 - **Energy.** Reserve NAV: mid-cycle NOPAT rescaled from the reference price to the mid-cycle oil price
-  (`oil_price` parameter, default $65/bbl) and paid as an annuity over the reserve life at WACC. Regulated utilities: rate base (net PP&E
-  proxy) x equity ratio x `(allowed ROE - g) / (Ke - g)`.
+  (`oil_price` parameter, default $65/bbl) and paid as an annuity over the reserve life at WACC.
+- **Utilities.** Rate base = net PP&E - deferred taxes. Its equity part (authorised equity ratio, default 50.5 %,
+  gas 50 %) earns the authorised ROE (default 9.75 %, gas 9.65 %: US rate case averages, S&P Global RRA, 12 months to
+  September 2026; equity ratios: CPUC cost of capital decision for 2026). Each forecast year pays `(ROE - g) x E`, with g = past growth of net PP&E kept within
+  2-8 %; afterwards E is worth `(ROE - g) / (Ke - g)` at terminal growth. The debt part counts at book value and all debt
+  of the group is deducted, so holding company debt lowers the value. Equity-method stakes and unregulated business
+  lines are not valued separately, which understates companies such as Sempra. Independent power producers have no
+  rate base: they get the price-scenario DCF below (power price +/- 10 %).
+- **Materials.** DCF on the average operating margin of all years; added revenue is paid for with new capital at
+  today's capital / revenue; selling prices low / base / high (weights 25 / 50 / 25 %) with costs unchanged; the
+  tax rate is at least 21 %. Mine NAV: after-tax cash flow over the remaining mine life, no terminal value.
+  Benchmark multiples of Materials and Utilities: Damodaran, US companies, January 2026.
 - **Technology.** SBC is a real expense (deducted in the DCF). Rule of 40 uses the reported FCF margin
   before SBC (the industry convention).
 - **Communication.** Subscriber and user-based values use a cash margin per customer:
@@ -173,7 +184,7 @@ Method notes that change the number:
 - **Healthcare.** R&D is capitalised (amortised over N years) for the adjusted EBIT. rNPV = sum of
   probability-weighted programme cash flows. Remaining development costs are not risk-weighted.
 - **Manufacturing.** Earnings power value = normalised NOPAT / WACC; replacement value = the asset base at
-  replacement cost. Cyclical margins are averaged over all years.
+  replacement cost. Cyclical margins are averaged over all years. Materials companies have their own model.
 - **Retail.** Same-store growth on the mature base plus the NPV of new units (value / (1 + r) minus build cost).
 
 ## 7. Relative valuation, recommendation and confidence
@@ -354,6 +365,77 @@ and prospective liquidity A3 - P3.
   listed but not counted as buying or selling.
 - Responses are cached like the news feed; the key is never part of a cache file name.
 
+### 9.7 Company rating (`scoring/`, `universe/`)
+
+The rating compares companies with each other. It never feeds a fair value or the Buy / Sell label.
+
+- **Universe**: US-listed companies with a market cap of $300M or more and a price of $1 or more (Yahoo screener), one share
+  class per company. Annual fundamentals come from SEC XBRL frames, prices from Yahoo. "Top 1000" and "Top 3000" are ranks by
+  market cap, not an index.
+- **Metrics** are ranked within the sector (market-wide below 20 values) as percentiles, 100 is best. A missing value stays missing.
+- **Seven blocks** average their metrics (at least half must exist) and are ranked again: quality, value, growth, safety,
+  shareholder yield, earnings quality, momentum. Financials and Real Estate use their own metric sets.
+- **Rating** = weighted average of the blocks: quality 25 %, value 20 %, safety 20 %, growth 10 %, shareholder yield 10 %, earnings
+  quality 10 %, momentum 5 %. The weights are a judgement. A company needs four blocks, including quality or safety, and 70 % of
+  its metrics.
+- **Profiles** (long-term quality, value, income, defensive, short-term) use other weights over the same blocks.
+
+### 9.8 Historical test of the rating
+
+`tools/validate_scores.py` recalculates the rating at 54 quarter ends (2013-06 to 2026-09) with SEC facts already filed on that
+date, then compares it with total returns from the next trading day. Returns are capped at the 1st and 99th percentile of each
+date. IC = rank correlation between score and return; t-values are Newey-West. About 1500 companies per date.
+
+| 12-month IC (t) | All | Top 1000 | All, before 2020 | All, from 2020 |
+|---|---|---|---|---|
+| Rating | 0.028 (1.4) | 0.041 (2.2) | 0.038 (2.5) | 0.017 (0.4) |
+| Quality | 0.029 (1.3) | 0.043 (2.0) | 0.051 (1.8) | 0.002 (0.1) |
+| Value | 0.014 (0.5) | 0.010 (0.3) | -0.042 (-1.1) | 0.080 (2.0) |
+| Growth | 0.007 (0.4) | 0.010 (0.5) | 0.034 (1.3) | -0.024 (-2.4) |
+| Safety | 0.003 (0.1) | 0.010 (0.5) | 0.025 (1.2) | -0.023 (-0.6) |
+| Shareholder yield | 0.045 (2.4) | 0.063 (2.9) | 0.036 (1.9) | 0.056 (1.7) |
+| Earnings quality | 0.012 (0.9) | 0.020 (1.4) | 0.030 (2.1) | -0.010 (-0.5) |
+| Momentum | 0.005 (0.2) | 0.013 (0.6) | 0.023 (0.9) | -0.015 (-0.4) |
+
+- **The rating is not a proven return forecast.** The link is weak and faded after 2020. The best-rated fifth did not earn more
+  than the worst-rated fifth: 12-month difference -4.9 points (t -1.3) for all companies, -0.9 (t -0.3) for the top 1000.
+- Many combinations were tested, so a few t-values near 2 are expected by chance.
+- **Survivorship bias**: only companies listed today are included. Failed and acquired ones are missing, which probably flatters
+  the low-rated group. The size of the effect is unknown.
+- Sectors are today's, expected EPS growth is missing, and about 1070 companies lack usable history.
+- The default weights were not changed: the evidence is too weak, and equal weights gave the same result (0.029).
+
+### 9.9 Earnings quality (`models/earnings_quality.py`, `models/bankruptcy_models.py`)
+
+- **Piotroski F-score (2000)**: nine yes / no checks of profitability, funding and efficiency.
+- **Beneish M-score (1999)**, eight variables: `-4.84 + 0.920 DSRI + 0.528 GMI + 0.404 AQI + 0.892 SGI + 0.115 DEPI - 0.172 SGAI +
+  4.679 TATA - 0.327 LVGI`. Above -1.78 the accounts resemble those of known manipulators; many false alarms among fast growers.
+- **Accruals** = (net income - operating cash flow) / average assets.
+- **Taffler (1983)** was estimated on UK industrial companies. It is shown as an extra check outside the overall assessment.
+- None of them applies to banks and insurers.
+
+### 9.10 Macro context (`utils/macro.py`)
+
+Context only: nothing here feeds a fair value, a rating or the Buy / Sell label.
+
+- Recession probability 12 months ahead: `Phi(-0.5333 - 0.6330 x spread)`, spread = monthly average of the 10-year minus 3-month
+  Treasury yield (Estrella and Mishkin 1996, coefficients of the New York Fed).
+- Phase: direction of growth (yearly change of industrial production) and inflation (CPI) over six months, the four phases of
+  the Investment Clock (Merrill Lynch 2004).
+
+### 9.11 Sensitivity and break-even (`models/sensitivity.py`)
+
+One assumption at a time moves down and up: percentages by one point, other inputs by a tenth. For the three strongest ones the
+model also finds the value that gives exactly the market price. Operating break-even = how far revenue can fall before
+operating income reaches zero or no longer covers interest.
+
+### 9.12 Dividends and events (`models/shareholder_returns.py`, `utils/events.py`, `utils/consensus.py`)
+
+- The dividend rate of a year is its last regular payment, so an ex-date that moves across New Year is not read as a raise or a
+  cut. A payment above twice the typical one that does not repeat counts as special.
+- Earnings reactions: share price move on the first trading day after a report minus the sector ETF, and the next five days.
+- Analyst targets and ratings are brokers' opinions collected by Yahoo Finance. They feed nothing.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed
@@ -387,7 +469,10 @@ Open:
 - **K13 Banks: book value includes goodwill.** P/TBV is not offered; justified P/B uses total common book.
 - **K14 Distress scores are not for financial companies,** and the Zmijewski and Altman zones are estimated on
   historical US samples.
-- **K15 Peer and screening universe** is about 130 large US companies; results describe that set.
+- **K15 Peer Comparison, Stock Screener and Valuation Filter** cover about 130 large US companies; results describe that
+  set. The Market Screener covers about 3500.
+- **K16 Model values are well below market prices for many companies** in late 2026, most of all in Utilities, Materials and
+  Energy. The weights and assumptions are not adjusted to close the gap.
 
 Fixed in the review-fix round (2026-11-26; see `CHANGELOG.md` and `research/METHODOLOGY_RESEARCH.md`):
 DCF tab on unlevered FCF (D1); SBC window (W-D9); leases out of debt and one debt period (S-D1);

@@ -12,11 +12,11 @@ SECTOR_MODELS = [k for k in MODEL_CLASSES if k != "Base"]
 DETECTION = {
     "bank": ("FinancialSectorValuation", "bank"),
     "oil_gas": ("EnergySectorValuation", "integrated"),
-    "utility": ("EnergySectorValuation", "utilities"),
+    "utility": ("UtilitiesValuation", "regulated_electric"),
     "retail": ("RetailSectorValuation", "specialty_retail"),
     "staples": ("RetailSectorValuation", "consumer_staples"),
     "industrial": ("ManufacturingSectorValuation", "industrial_machinery"),
-    "materials": ("ManufacturingSectorValuation", "chemicals"),
+    "materials": ("MaterialsValuation", "specialty_chemicals"),
     "reit": ("RealEstateValuation", "industrial"),
     "pharma": ("HealthcareValuation", "pharmaceuticals"),
     "biotech_loss": ("HealthcareValuation", "biotechnology"),
@@ -84,7 +84,7 @@ def test_methods_argument_restricts_output(factory, make_company):
 
 @pytest.mark.parametrize("kind, subsector, method, param, low, high", [
     ("oil_gas", "upstream", "reserve_nav", "oil_price", 50, 90),
-    ("utility", "utilities", "regulated_asset_base", "allowed_roe", 0.08, 0.11),
+    ("utility", "regulated_electric", "regulated_asset_base", "allowed_roe", 0.08, 0.11),
     ("reit", "industrial", "nav", "cap_rate", 0.07, 0.04),           # higher cap rate -> lower NAV
     ("industrial", "industrial_machinery", "dcf", "discount_rate", 0.12, 0.08),
     ("oil_gas", "renewables", "project_dcf", "capacity_factor", 0.25, 0.45),

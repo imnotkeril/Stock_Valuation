@@ -2,6 +2,33 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## [Unreleased]
+
+### Added
+- **Market Screener** over about 3500 US-listed companies: a local snapshot built from bulk sources (ADR-009), a rating from seven
+  factor blocks ranked within the sector, five investor profiles, presets, sector heatmap and map, "What changed", CSV and
+  JSON export. (T28-T32)
+- **Company rating and analyst consensus** on Overview, next to the model's fair value. The rating never feeds the fair value. (T33)
+- **Dividends tab**: history, streaks, payout from earnings and free cash flow, buybacks, effect of the share count on EPS. (T34)
+- **Events**: next earnings and dividend dates, price reaction to past reports against the sector ETF. (T35)
+- **Earnings quality** on Risk: Piotroski checklist, Beneish M-score, accruals, Taffler, productivity. (T36)
+- **Watchlist and recently viewed companies** on Home. (T37)
+- **Macro context**: yield curve, New York Fed recession probability, growth / inflation phase. (T38)
+- **Sensitivity tornado**, the assumption values the market price needs, operating break-even. (T39)
+- **Report builder**: choose and order sections, templates, own conclusions and comments, logo and colour, table of contents;
+  **PowerPoint** reports (ADR-010) and interactive charts in HTML. (T41, T42)
+- **Historical test of the rating** with the data known at the time: `tools/validate_scores.py`, results in METHODOLOGY 9.8. (T45)
+
+### Changed
+- **Materials companies have their own model**: DCF with three price scenarios and paid-for growth, mine NAV for miners, January
+  2026 multiples. Fair values change (for example LIN 144 -> 188, NUE 114 -> 149). Packaging companies moved here. (T43)
+- **Utilities have their own model**: rate base less deferred taxes with authorised ROE and equity ratio; independent power
+  producers are no longer valued as regulated companies. Fair values change (for example AEP 90 -> 104, CEG 57 -> 97). (T44)
+
+### Fixed
+- The 10-year SEC history of companies that re-registered under a new holding company (XOM, SYY) was empty.
+- Download buttons on Reports cut off their labels in narrow windows.
+
 ## [1.0.0] - 2026-11-27
 
 First public release: a local Streamlit app for sector-specific valuation, screening and risk analysis of US large caps, for research and education only.

@@ -55,3 +55,6 @@ docs/REVIEW.md
 docs/HANDOFF*.md
 docs/review/
 docs/checks/
+
+# Wide universe snapshot (rebuilt by tools/refresh_universe.py)
+StockAnalysisSystem/src/data/universe/
