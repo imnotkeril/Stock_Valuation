@@ -103,6 +103,16 @@ def test_company_without_statements_gets_no_rating():
     assert scores["rating"].notna().sum() == 39
 
 
+def test_thin_data_gives_blocks_but_no_rating():
+    market = _market()
+    history = ["revenue_3", "net_income_3", "net_income_2", "net_income_1", "eps_ttm", "diluted_shares_1",
+               "gross_profit_0", "operating_income_0"]
+    market.loc["T0", history] = np.nan
+    row = sc.build_scorecard(market).loc["T0"]
+    assert row[list(sc.BLOCKS)].notna().sum() >= sc.MIN_BLOCKS
+    assert row["coverage"] < sc.MIN_COVERAGE and np.isnan(row["rating"])
+
+
 def test_secondary_classes_are_not_scored():
     market = _market()
     market.loc["T3", "secondary_class"] = True

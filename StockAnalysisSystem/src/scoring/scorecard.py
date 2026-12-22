@@ -17,6 +17,8 @@ from StockAnalysisSystem.src.scoring.metrics import METRIC_INFO, compute_metrics
 SCHEMA_VERSION = "1.0"
 MIN_SECTOR_SIZE = 20
 MIN_BLOCKS = 4
+#: Share of applicable metrics a company needs to be rated (new listings and mergers lack history)
+MIN_COVERAGE = 0.7
 
 BLOCK_LABELS: Dict[str, str] = {
     "quality": "Quality", "value": "Value", "growth": "Growth", "safety": "Safety",
@@ -124,6 +126,7 @@ def build_scorecard(snapshot: pd.DataFrame, weights: Optional[Mapping[str, float
     blocks = blocks.apply(percentile)
 
     rated = (blocks.notna().sum(axis=1) >= MIN_BLOCKS) & (blocks["quality"].notna() | blocks["safety"].notna())
+    rated &= coverage >= MIN_COVERAGE
     composite = _weighted(blocks, weights or DEFAULT_WEIGHTS).where(rated)
     scores = blocks.copy()
     scores["rating"] = percentile(composite)

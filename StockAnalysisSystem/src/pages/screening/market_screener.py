@@ -93,16 +93,15 @@ def filter_companies(cards: pd.DataFrame, universe: str = "All", sectors: Option
 
 def display_table(cards: pd.DataFrame, ranking: str, metrics: List[str]) -> pd.DataFrame:
     """Table for the screen: names instead of keys, percent in points, market cap in $B."""
-    table = pd.DataFrame({
-        "Ticker": cards.index, "Name": cards["name"].to_numpy(), "Sector": cards["sector"].to_numpy(),
-        "Price": pd.to_numeric(cards["price"]).to_numpy(),
-        "Market cap ($B)": pd.to_numeric(cards["market_cap"]).to_numpy() / 1e9,
-    })
+    table = pd.DataFrame({"Ticker": cards.index, "Name": cards["name"].to_numpy()})
     if ranking != OVERALL:
         table[ranking] = cards[rank_column(ranking)].to_numpy()
     table["Rating"] = cards["rating"].to_numpy()
+    table["Sector"] = cards["sector"].to_numpy()
     for block in BLOCKS:
         table[BLOCK_LABELS[block]] = cards[block].to_numpy()
+    table["Price"] = pd.to_numeric(cards["price"]).to_numpy()
+    table["Market cap ($B)"] = pd.to_numeric(cards["market_cap"]).to_numpy() / 1e9
     for metric in metrics:
         label, kind = METRIC_INFO[metric][:2]
         percent = kind == "percent"
@@ -117,6 +116,8 @@ def _column_config(table: pd.DataFrame, ranking: str) -> Dict[str, object]:
     for name in table.columns:
         if name in ("Rating", ranking):
             columns[name] = st.column_config.ProgressColumn(name, format="%.0f", min_value=0, max_value=100)
+        elif name == "Name":
+            columns[name] = st.column_config.TextColumn(name, width="medium")
         elif name in scores or name == "Data (%)":
             columns[name] = st.column_config.NumberColumn(name, format="%.0f")
         elif pd.api.types.is_numeric_dtype(table[name]):
@@ -180,7 +181,7 @@ def _render_method() -> None:
             "**Rating and fair value are separate.** The rating compares companies with each other. Whether the price "
             "is attractive is answered by the valuation in Company Analysis.\n\n"
             "**Limits:** annual reports only, so figures can be up to a year old. Foreign companies that do not report "
-            "under US GAAP are not rated. Top 1000 and Top 3000 are ranks by market cap, not Russell indexes.")
+            "under US GAAP and companies with under 70 % of the data are not rated. Top 1000 and Top 3000 are ranks by market cap, not Russell indexes.")
         st.dataframe(pd.DataFrame([{"Profile": name, "Looks for": text,
                                     "Weights": ", ".join(f"{BLOCK_LABELS[b]} {w:.0%}" for b, w in weights.items())}
                                    for name, (text, weights) in PROFILES.items()]), hide_index=True)
