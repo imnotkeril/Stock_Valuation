@@ -49,11 +49,12 @@ def render_crisis_results(ticker: str, lender: bool = False) -> None:
         st.info("SEC EDGAR has no annual figures that cover the years of a past crisis for this company.")
         return
     items = [item for item in ITEMS if not (lender and item in ("Operating income", "Operating cash flow"))]
-    st.dataframe(pd.DataFrame([{
-        "Crisis": row["crisis"].name, "Compared with": str(row["crisis"].base_year),
-        **{item: effect_text(row["effects"].get(item)) for item in items},
-        "Revenue back at the old level": recovery_text(row["effects"].get("Revenue")),
-    } for row in rows]), hide_index=True, key="risk_crises_table")
+    st.dataframe(pd.DataFrame({
+        "Result": [*items, "Revenue back at the old level"],
+        **{f"{row['crisis'].name} (vs {row['crisis'].base_year})":
+           [*(effect_text(row["effects"].get(item)) for item in items), recovery_text(row["effects"].get("Revenue"))]
+           for row in rows},
+    }), hide_index=True, width="stretch", key="risk_crises_table")
     missing = [crisis.name for crisis in CRISES if crisis not in [row["crisis"] for row in rows]]
     if missing:
         st.caption(f"No figures for: {', '.join(missing)}. Structured SEC data starts with reports for 2009, which "

@@ -155,7 +155,7 @@ market did not. A grey dot or "No clear link" means the past does not separate t
 
 #### Risk tab: results in past crises
 Loads annual reports from SEC EDGAR on request (needs `SEC_EDGAR_USER_AGENT`) and compares the worst year of 2008-2009,
-2020-2021 and 2022-2023 with the year before. The last column says when revenue was back at the old level.
+2020-2021 and 2022-2023 with the year before. The last row says when revenue was back at the old level.
 
 #### Overview: rating, consensus, events
 - **Company rating** compares the company with others (100 is best); it needs a Market Screener update. See
