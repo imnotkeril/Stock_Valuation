@@ -7,7 +7,8 @@ quality (Piotroski, Beneish, accruals, Taffler), productivity,
 liquidity and solvency versus the sector, and market risk from the price
 history (volatility, drawdown, Value at Risk, Sharpe ratio; Sortino, Treynor,
 Calmar, Information ratio and Jensen's alpha vs the S&P 500), plus a simple
-revenue stress test with the break-even point and the sensitivity of the fair value.
+revenue stress test with the break-even point, the sensitivity of the fair value, and how the
+share moved with interest rates, inflation, oil and the dollar.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from StockAnalysisSystem.src.pages.company_analysis.charts import (
     show_chart,
     time_series_chart,
 )
+from StockAnalysisSystem.src.pages.company_analysis.macro_panel import render_macro_sensitivity
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     NEGATIVE,
     NEUTRAL,
@@ -95,6 +97,7 @@ def render_company_risk(ticker: str, financial_data: Dict[str, Any], company_inf
     else:
         st.info("Financial statements are unavailable, so only market risk can be assessed.")
     render_section("Market risk", _render_market_risk, price_data, financial_data)
+    render_section("Sensitivity to the economy", render_macro_sensitivity, ticker)
 
 
 # ---------------------------------------------------------------------------

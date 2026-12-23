@@ -455,6 +455,20 @@ operating income reaches zero or no longer covers interest.
 - Earnings reactions: share price move on the first trading day after a report minus the sector ETF, and the next five days.
 - Analyst targets and ratings are brokers' opinions collected by Yahoo Finance. They feed nothing.
 
+### 9.13 Links with the economy and with peers (`models/market_links.py`)
+
+Context only: nothing here feeds a fair value, a rating or the Buy / Sell label.
+
+- Macro sensitivity: one regression of up to five years of Friday-to-Friday share returns on the S&P 500 (SPY) and four FRED
+  series together: 10-year real yield (`DFII10`), 10-year expected inflation (`T10YIE`), WTI oil (`DCOILWTICO`), broad dollar
+  index (`DTWEXBGS`). Rates enter as differences, prices as percentage changes. At least 104 common weeks.
+- Each effect is therefore on top of the market move and with the other factors unchanged. The 95 % interval uses Newey-West
+  errors with 4 lags; "No clear link" means it includes zero. Weeks that a series does not cover to the end are dropped.
+- With four factors, one falsely "clear" link in about five companies is expected by chance alone.
+- Correlation on Peer Comparison: weekly returns over the selected period, at least 26 common weeks per pair.
+- Dividend projection (`shareholder_returns.project_dividends`): dividend of the last 12 months, growth from the median of the
+  past 3, 5 and 10-year rates (0 to 15 %) fading evenly to 2.5 % in year five. Not shown after a cut within five years.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed

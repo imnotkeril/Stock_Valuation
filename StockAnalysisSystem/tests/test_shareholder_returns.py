@@ -88,3 +88,26 @@ def test_tab(ticker, cash_flow_shown):
     assert any(s.value == "Payout and buybacks" for s in at.subheader)
     assert any(m.label == "Years of increases in a row" for m in at.metric)
     assert any("no meaning for banks" in c.value for c in at.caption) != cash_flow_shown
+
+
+def test_projection_fades_past_growth_and_checks_the_payout():
+    rising = _history({year: 0.20 * 1.08 ** (year - 2015) for year in range(2015, 2027)})
+    found = sr.project_dividends(rising, payout_ratio=0.9)
+    table = found["table"]
+    assert found["start_growth"] == pytest.approx(0.08)
+    assert (table["flat"] == found["base"]).all()
+    growth = (table["growth"] / table["growth"].shift(1).fillna(found["base"]) - 1).tolist()
+    assert growth[0] == pytest.approx(0.08) and growth[-1] == pytest.approx(sr.LONG_RUN_GROWTH)
+    assert growth == sorted(growth, reverse=True)
+    assert table["payout"].iloc[-1] == pytest.approx(0.9 * table["growth"].iloc[-1] / found["base"])
+    assert "payout" not in sr.project_dividends(rising, float("nan"))["table"]
+
+
+def test_projection_limits():
+    fast = _history({year: 0.10 * 1.4 ** (year - 2020) for year in range(2020, 2027)})
+    assert sr.project_dividends(fast)["start_growth"] == sr.MAX_START_GROWTH
+    cut = sr.project_dividends(_history({2020: 0.5, 2021: 0.5, 2022: 0.5, 2023: 0.3, 2024: 0.4, 2025: 0.5, 2026: 0.6}))
+    assert cut["recent_cut"] and "growth" not in cut["table"]
+    young = sr.project_dividends(_history({2025: 0.5, 2026: 0.6}))
+    assert not young["recent_cut"] and "growth" not in young["table"]
+    assert sr.project_dividends(_history({2022: 0.5, 2023: 0.5})) == {}

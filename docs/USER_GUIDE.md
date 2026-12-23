@@ -55,6 +55,7 @@ P/E. Prices are as of the date shown under the header.
 
 ### Home
 Feature overview, company search, quick-start tickers (one per sector) and a sector ETF snapshot.
+- **Market line**: S&P 500, Nasdaq, VIX, 10-year Treasury yield and oil, last close and change.
 - **Watchlist**: click **Watch** next to a company name on Company Analysis to add it. The table shows rating and price from
   the last Market Screener update.
 - **Recently viewed**: the last ten companies you opened.
@@ -69,8 +70,8 @@ Each company has tabs. Each tab loads when you open it.
 | Overview | Price chart with moving averages, key statistics, **company rating**, **analyst consensus**, **events and earnings reactions**, business profile, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators, **SEC filings and long-term history** (button), **Insider transactions** (with `FINNHUB_API_KEY`) |
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, health score, ratios vs. sector benchmarks, and the **A1-A4 / P1-P4 liquidity grouping** |
 | Valuation | **Fair Value Summary** (weighted), **DCF**, **APV**, **Relative** multiples, **Asset-Based** (with **Liquidation value**), **Sector Model**, **Precedents** |
-| Dividends | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS |
-| Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios |
+| Dividends | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
+| Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios, **sensitivity to the economy** |
 | News | Headlines with sentiment, daily sentiment, peers (needs Finnhub or Alpha Vantage key) |
 | Peers | Comparison with sector peers |
 
@@ -145,6 +146,10 @@ N/A when its input is missing. The header caption gives the risk-free rate and i
 - **Run sensitivity** moves one assumption at a time and shows which ones change the fair value most. For the strongest
   ones it also shows the value at which the model gives exactly today's price.
 
+#### Risk tab: sensitivity to the economy
+Shows how the share moved over up to five years when real interest rates, expected inflation, oil or the dollar changed and the
+market did not. A grey dot or "No clear link" means the past does not separate the effect from zero. It is not a forecast.
+
 #### Overview: rating, consensus, events
 - **Company rating** compares the company with others (100 is best); it needs a Market Screener update. See
   [Market Screener](#market-screener). It is separate from the fair value: a good company can be expensive.
@@ -168,6 +173,7 @@ tax withholding and gifts are listed but not counted). Without the key the secti
 ### Peer Comparison
 Compare a company with its sector peers on growth, profitability, valuation and price performance. The page
 opens empty with a hint and a **run** button in the main area; the results stay when you change the view.
+**Correlation** (Performance Comparison) shows which peers move together with the company and which move on their own.
 
 ### Sector Analysis
 - **Single sector**: sector ETF vs. market, leading companies, metric comparison, valuation heatmap, outlook.

@@ -2,6 +2,13 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Links with the economy and peers (2026-12-23)
+- Risk tab: **sensitivity to the economy** - how the share moved with real rates, expected inflation, oil and the dollar.
+- Peer Comparison: **correlation** of weekly returns, the peer that moves most alike and the most independent one.
+- Dividends tab: five-year **dividend projection** with the payout ratio if earnings stay flat.
+- Home: market line with S&P 500, Nasdaq, VIX, 10-year Treasury yield and oil.
+- None of these changes a fair value, a rating or a recommendation.
+
 ## Valuation accuracy (2026-12-23)
 - DCF: the value is as of today instead of the last fiscal year end; cash arrives in the middle of the year.
 - Long-term securities and equity-method stakes count towards the equity value (Apple, Alphabet, Coca-Cola, Sempra).

@@ -17,6 +17,12 @@ SPECIAL_MULTIPLE = 2.0
 TOLERANCE = 0.001
 #: Share-count ratios outside this range come from splits or mergers, not from buybacks
 SHARE_RATIO_LIMITS = (0.55, 1.9)
+#: Projection: years ahead, cap on the starting growth, and the long-run growth it fades to
+PROJECTION_YEARS = 5
+MAX_START_GROWTH = 0.15
+LONG_RUN_GROWTH = 0.025
+#: A cut or suspension within this many years rules out projecting raises
+RECENT_CUT_YEARS = 5
 
 
 def payments_frame(dividends: Optional[Sequence[Sequence[Any]]]) -> pd.DataFrame:
@@ -90,6 +96,38 @@ def dividend_history(payments: pd.DataFrame, today: Optional[pd.Timestamp] = Non
     }
 
 
+def _recent_cut(history: Dict[str, Any]) -> bool:
+    return bool(history["last_cut"] and history["years"].index.max() - history["last_cut"] <= RECENT_CUT_YEARS)
+
+
+def project_dividends(history: Dict[str, Any], payout_ratio: Optional[float] = None) -> Dict[str, Any]:
+    """
+    Regular dividend per share for the next five 12-month periods: two simple paths, not a prediction.
+
+    ``flat`` keeps the dividend of the last 12 months. ``growth`` starts from the median past growth (3, 5 and
+    10 years; between 0 and 15 %) and fades evenly to 2.5 %; it is missing after a recent cut or without three
+    years of growth history. ``payout`` is the payout ratio on the growth path if earnings stay flat.
+    Empty when no regular dividend was paid in the last 12 months.
+    """
+    base = history["ttm"]
+    if not history["pays"] or base <= 0:
+        return {}
+    steps = range(1, PROJECTION_YEARS + 1)
+    table = pd.DataFrame({"flat": base}, index=pd.Index(steps, name="year"), dtype=float)
+    rates = [value for years, value in history["growth"].items() if years >= 3]
+    start = None
+    if rates and not _recent_cut(history):
+        start = min(max(float(pd.Series(rates).median()), 0.0), MAX_START_GROWTH)
+        level, path = base, []
+        for step in steps:
+            level *= 1 + start + (LONG_RUN_GROWTH - start) * (step - 1) / (PROJECTION_YEARS - 1)
+            path.append(level)
+        table["growth"] = path
+        if payout_ratio is not None and pd.notna(payout_ratio) and payout_ratio > 0:
+            table["payout"] = payout_ratio * table["growth"] / base
+    return {"base": base, "start_growth": start, "recent_cut": _recent_cut(history), "table": table}
+
+
 def _paid(series: pd.Series) -> pd.Series:
     """Cash outflow as a positive number."""
     return series.abs()
@@ -158,7 +196,7 @@ def findings(history: Dict[str, Any], payout: pd.DataFrame, effect: Dict[str, An
                     notes.append(("good", f"Free cash flow covers the dividend {1 / last['payout_fcf']:.1f} times."))
     if history["raise_streak"] >= 10:
         notes.append(("good", f"The dividend rose {history['raise_streak']} years in a row."))
-    if history["last_cut"] and history["years"].index.max() - history["last_cut"] <= 5:
+    if _recent_cut(history):
         notes.append(("watch", f"The dividend was cut or suspended in {history['last_cut']}."))
     spent = float(payout["buybacks"].sum()) if not payout.empty else 0.0
     if effect and spent > 0:

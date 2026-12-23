@@ -39,6 +39,7 @@ from StockAnalysisSystem.src.navigation import (
     get_active_ticker,
     go_to,
 )
+from StockAnalysisSystem.src.pages.company_analysis.page_helpers import close_series
 from StockAnalysisSystem.src.pages.comparison.macro_view import render_macro_summary
 from StockAnalysisSystem.src.utils import watchlist
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
@@ -65,6 +66,12 @@ FEATURES = [
 #: Quick-start companies spanning the sector-specific valuation models
 QUICK_START = ["AAPL", "MSFT", "JPM", "JNJ", "XOM", "AMZN", "NEE", "PLD"]
 
+#: Market strip: Yahoo symbol -> (label, value format, change as points instead of percent)
+MARKET_STRIP = {
+    "^GSPC": ("S&P 500", "{:,.0f}", False), "^IXIC": ("Nasdaq Composite", "{:,.0f}", False),
+    "^VIX": ("VIX (expected volatility)", "{:.1f}", True), "^TNX": ("10-year Treasury yield", "{:.2f}%", True),
+    "CL=F": ("Oil (WTI)", "${:,.2f}", False),
+}
 SNAPSHOT_PERIODS = {"1M": "return_1m", "3M": "return_3m", "6M": "return_6m", "1Y": "return_1y"}
 _TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9.\-^=]{0,14}$")
 
@@ -86,6 +93,44 @@ def _search(query: str) -> List[Dict[str, Any]]:
         logger.exception("Ticker search failed for %r", query)
         results = []
     return results or search_universe(query, limit=6)
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def market_strip() -> pd.DataFrame:
+    """Last close, change from the close before and date per :data:`MARKET_STRIP` symbol; raises when all are missing."""
+    loader = _get_data_loader()
+    end = datetime.now()
+    start = (end - timedelta(days=14)).strftime("%Y-%m-%d")
+    rows = {}
+    for symbol, (_, _, points) in MARKET_STRIP.items():
+        try:
+            close = close_series(loader.get_historical_prices(symbol, start, end.strftime("%Y-%m-%d")))
+        except Exception:
+            logger.exception("Could not load %s", symbol)
+            continue
+        if len(close) < 2:
+            continue
+        last, before = float(close.iloc[-1]), float(close.iloc[-2])
+        rows[symbol] = {"last": last, "change": last - before if points else last / before - 1,
+                        "as_of": close.index[-1]}
+    if not rows:
+        raise _NoData("market indicators")
+    return pd.DataFrame.from_dict(rows, orient="index")
+
+
+def _render_market_strip() -> None:
+    """Index levels, volatility, yield and oil; nothing at all when they are unavailable."""
+    try:
+        data = market_strip()
+    except _NoData:
+        return
+    for column, (symbol, row) in zip(st.columns(len(data)), data.iterrows()):
+        label, style, points = MARKET_STRIP[symbol]
+        column.metric(label, style.format(row["last"]),
+                      f"{row['change']:+.2f}" if points else f"{row['change']:+.2%}",
+                      delta_color="off" if points else "normal", help=f"Yahoo Finance {symbol}, {row['as_of']:%Y-%m-%d}.")
+    st.caption(f"Last close and change from the close before, {data['as_of'].min():%Y-%m-%d}"
+               + (f" to {data['as_of'].max():%Y-%m-%d}." if data["as_of"].nunique() > 1 else "."))
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -274,6 +319,7 @@ def render_home_page() -> None:
     """Render the landing page."""
     st.title("Stock Analysis System")
     st.markdown("Sector-aware fundamental analysis, valuation, forecasting and reporting for US equities.")
+    _safe(_render_market_strip)
     _safe(_render_watchlist)
     left, right = st.columns([3, 2], gap="large")
     sections = ((left, _render_features), (right, _render_search), (right, _render_recent),
