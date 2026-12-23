@@ -21,6 +21,7 @@ import streamlit as st
 
 from StockAnalysisSystem.src.config import COLORS, VIZ_SETTINGS, normalize_sector
 from StockAnalysisSystem.src.utils.financial_data import format_large_number, to_float
+from StockAnalysisSystem.src.valuation.accuracy import accuracy_note
 from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
 
 logger = logging.getLogger('sector_valuation')
@@ -307,6 +308,8 @@ def _render_headline(result: Dict[str, Any]) -> None:
             f"{recommendation.get('label', 'N/A')}</div></div>", unsafe_allow_html=True)
     if recommendation.get("rationale"):
         st.caption(recommendation["rationale"])
+    if note := accuracy_note(fair_value, result.get("sector")):
+        st.caption(note)
 
 
 def _methods_table(result: Dict[str, Any]) -> pd.DataFrame:

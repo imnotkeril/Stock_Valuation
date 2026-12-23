@@ -153,5 +153,5 @@ def test_overview_section_loads_on_click(edgar):
     assert not edgar  # nothing fetched before the click
     at.button(key="ov_edgar_AAPL").click().run()
     assert not at.exception, [e.value for e in at.exception]
-    assert len(at.tabs) == 2
+    assert len(at.tabs) == 3
     assert any("CAGR" in m.value for m in at.markdown)

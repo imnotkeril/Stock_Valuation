@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"
+OLDER_FILINGS_URL = "https://data.sec.gov/submissions/{name}"
+MAX_OLDER_PAGES = 12
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 ARCHIVE_URL = "https://www.sec.gov/Archives/edgar/data/{cik_int}/{accession}/{document}"
 CACHE_TTL_SECONDS = 24 * 3600
@@ -129,10 +131,46 @@ def get_recent_filings(ticker: str, forms: Optional[Sequence[str]] = ("10-K", "1
     """Most recent filings (newest first): form, filed, report_date, description, url."""
     columns = ["form", "filed", "report_date", "description", "url"]
     cik = get_cik(ticker)
+    return _registrant_filings(cik, forms).head(limit)[columns].reset_index(drop=True) if cik \
+        else pd.DataFrame(columns=columns)
+
+
+def get_annual_reports(ticker: str, limit: int = 2) -> pd.DataFrame:
+    """
+    Latest 10-K filings, newest first.
+
+    Unlike :func:`get_recent_filings` it follows the predecessor registrant (Exxon Mobil) and the older pages of
+    the filing list (banks file so much that last year's 10-K is not on the first page).
+    """
+    cik = get_cik(ticker)
+    if not cik:
+        return _registrant_filings("", ("10-K",))
+    found = _registrant_filings(cik, ("10-K",), wanted=limit)
+    if len(found) < limit and int(cik) in PREDECESSOR_CIKS:
+        older = _registrant_filings(f"{PREDECESSOR_CIKS[int(cik)]:010d}", ("10-K",), wanted=limit - len(found))
+        found = older if found.empty else pd.concat([found, older], ignore_index=True)
+    return found.head(limit).reset_index(drop=True)
+
+
+def _registrant_filings(cik: str, forms: Optional[Sequence[str]], wanted: int = 0) -> pd.DataFrame:
+    """Filings of one registrant, newest first; older pages are read until ``wanted`` filings are found."""
     data = _cached_json(f"submissions_{cik}", SUBMISSIONS_URL.format(cik=cik)) if cik else None
-    recent = (data or {}).get("filings", {}).get("recent", {}) if isinstance(data, dict) else {}
-    if not recent or not recent.get("form"):
-        return pd.DataFrame(columns=columns)
+    filings = (data or {}).get("filings", {}) if isinstance(data, dict) else {}
+    frame = _filing_frame(filings.get("recent") or {}, cik, forms)
+    for page in (filings.get("files") or [])[:MAX_OLDER_PAGES]:
+        if len(frame) >= wanted:
+            break
+        name = str(page.get("name") or "")
+        older = _cached_json(name.removesuffix(".json"), OLDER_FILINGS_URL.format(name=name)) if name else None
+        if isinstance(older, dict):
+            more = _filing_frame(older, cik, forms)
+            frame = more if frame.empty else frame if more.empty else pd.concat([frame, more], ignore_index=True)
+    return frame.sort_values("filed", ascending=False).reset_index(drop=True)
+
+
+def _filing_frame(recent: Dict[str, Any], cik: str, forms: Optional[Sequence[str]]) -> pd.DataFrame:
+    if not recent.get("form"):
+        return pd.DataFrame(columns=["form", "filed", "report_date", "description", "url"])
     frame = pd.DataFrame({
         "form": recent.get("form", []),
         "filed": recent.get("filingDate", []),
@@ -147,7 +185,7 @@ def get_recent_filings(ticker: str, forms: Optional[Sequence[str]] = ("10-K", "1
     frame["url"] = [ARCHIVE_URL.format(cik_int=cik_int, accession=a.replace("-", ""), document=d)
                     for a, d in zip(frame["accession"], frame["document"])]
     frame["description"] = frame["description"].replace("", None).fillna(frame["form"])
-    return frame.sort_values("filed", ascending=False).head(limit)[columns].reset_index(drop=True)
+    return frame[["form", "filed", "report_date", "description", "url"]]
 
 
 def _annual_series(facts: Dict[str, Any], concepts: Sequence[str]) -> pd.Series:

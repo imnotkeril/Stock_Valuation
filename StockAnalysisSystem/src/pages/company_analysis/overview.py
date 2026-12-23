@@ -27,6 +27,7 @@ from StockAnalysisSystem.src.pages.company_analysis.charts import (
     show_chart,
 )
 from StockAnalysisSystem.src.pages.company_analysis.events_panel import render_events
+from StockAnalysisSystem.src.pages.company_analysis.filing_panel import render_filing_facts, render_stability
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     NEGATIVE,
     NEUTRAL,
@@ -159,18 +160,20 @@ def _render_sec_edgar(ticker: str) -> None:
         return
     flag = f"ov_edgar_loaded_{ticker}"
     if not st.session_state.get(flag):
-        if st.button("Load from SEC EDGAR", key=f"ov_edgar_{ticker}", icon=":material/description:"):
-            st.session_state[flag] = True
-        else:
-            st.caption("US-listed companies only; foreign filers may report under IFRS and show fewer items.")
-            return
+        # A callback hides the button in the same run: if it went one run later, the tabs below would reset
+        st.button("Load from SEC EDGAR", key=f"ov_edgar_{ticker}", icon=":material/description:",
+                  on_click=st.session_state.update, args=({flag: True},))
+        st.caption("US-listed companies only; foreign filers may report under IFRS and show fewer items.")
+        return
     with st.spinner("Loading SEC EDGAR data..."):
         filings = sec_edgar.get_recent_filings(ticker)
         history = sec_edgar.get_annual_history(ticker)
     if filings.empty and history.empty:
         st.warning(f"No SEC EDGAR data found for {ticker}.")
         return
-    tab_history, tab_filings = st.tabs(["Annual history", "Recent filings"])
+    tab_history, tab_filings, tab_report = st.tabs(["Annual history", "Recent filings", "Segments and risks"])
+    with tab_report:
+        render_section("Annual report facts", render_filing_facts, ticker)
     with tab_history:
         if history.empty:
             st.info("No XBRL financial facts available.")
@@ -188,6 +191,7 @@ def _render_sec_edgar(ticker: str) -> None:
                       and r["item"] in ("Revenue", "Net income", "Diluted EPS", "Free cash flow")]
             if growth:
                 st.markdown("**CAGR** - " + " · ".join(growth))
+            render_stability(history)
     with tab_filings:
         if filings.empty:
             st.info("No recent filings found.")

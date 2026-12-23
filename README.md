@@ -58,7 +58,7 @@ Pages call the valuation factory and the analysis models; all market data goes t
 |---|---|
 | **Company analysis** | Price chart with moving averages and volume, key statistics, business profile, performance vs. the sector ETF, technical indicators |
 | **Rating and events** | Company rating with percentiles per metric, analyst consensus next to the model value, next earnings and dividend dates, price reaction to past reports, dividend and buyback history |
-| **Overview** | SEC EDGAR filings and 10-year XBRL history (needs `SEC_EDGAR_USER_AGENT`); insider transactions with a 90-day open-market buy/sell summary (needs `FINNHUB_API_KEY`) |
+| **Overview** | SEC EDGAR filings, 10-year XBRL history, segments and risk-factor changes from the last two 10-K reports (needs `SEC_EDGAR_USER_AGENT`); insider transactions with a 90-day open-market buy/sell summary (needs `FINNHUB_API_KEY`) |
 | **Financials** | Income statement, balance sheet, cash flow, margins, growth/CAGR, common-size statements, financial health score, ratios with sector benchmarks, A1-A4 / P1-P4 liquidity grouping |
 | **Valuation** | Weighted fair value with a recommendation and confidence level; DCF tab on unlevered FCF with growth fade and SBC; APV; relative multiples on live sector medians; asset-based value and liquidation value; sector model; precedent transactions (cross-check) |
 | **Sector models** | A dedicated model for every GICS sector, with subsector methods and adjustable assumptions (see below) |
@@ -183,6 +183,7 @@ StockAnalysisSystem/
 │   ├── utils/
 │   │   ├── data_loader.py         # yfinance / Alpha Vantage / FRED access with caching
 │   │   ├── rates.py               # Risk-free rate (override -> FRED DGS10 -> fallback)
+│   │   ├── filing_facts.py        # Segments and risk-factor changes from 10-K reports
 │   │   ├── financial_data.py      # Robust statement line-item lookup, canonical data bundle
 │   │   ├── insider.py             # Finnhub insider transactions (optional key)
 │   │   ├── news_sentiment.py      # Finnhub and Alpha Vantage news

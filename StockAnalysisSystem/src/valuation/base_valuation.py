@@ -78,11 +78,11 @@ MULTIPLE_LABELS = {
 
 RECOMMENDATION_THRESHOLDS = (
     # (minimum upside in %, label, colour, rationale)
-    (25.0, "Strong Buy", "#74f174", "Significant undervaluation suggests strong upside potential."),
-    (10.0, "Buy", "#a5d6a7", "Material undervaluation suggests an attractive entry point."),
-    (-10.0, "Hold", "#fff59d", "Current valuation appears reasonable relative to intrinsic value."),
-    (-25.0, "Reduce", "#ffab91", "Overvaluation suggests reducing position size."),
-    (float("-inf"), "Sell", "#faa1a4", "Significant overvaluation indicates potential for material downside."),
+    (25.0, "Strong Buy", "#74f174", "The price is far below the model value (by the 25 % rule)."),
+    (10.0, "Buy", "#a5d6a7", "The price is below the model value."),
+    (-10.0, "Hold", "#fff59d", "The price is close to the model value."),
+    (-25.0, "Reduce", "#ffab91", "The price is above the model value."),
+    (float("-inf"), "Sell", "#faa1a4", "The price is far above the model value (by the 25 % rule)."),
 )
 
 
