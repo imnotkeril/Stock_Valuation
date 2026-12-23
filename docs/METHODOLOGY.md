@@ -94,6 +94,8 @@ the current rate.
   requires WACC > g.
 - **Discounting.** Year-end convention. Equity value = EV - debt + cash - minority interest - preferred
   stock. Value per share = equity / shares outstanding.
+  Shares cover all classes: market cap / price when that is more than 2 % above the reported count, unless the
+  balance-sheet count is nearer to the reported one (partnership units, as at Charter and Simon Property).
 - **Variants** (`dcf_models.py`): multi-stage DCF (growth fades in stages), forecast-driven DCF (revenue,
   margin and reinvestment drivers: NOPAT, sales-to-capital), Monte Carlo DCF (distribution of the inputs),
   scenario DCF, and the sector DCF used by the tech and retail models.

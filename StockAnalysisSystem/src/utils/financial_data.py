@@ -397,6 +397,30 @@ def normalize_dividend_yield(value: Any) -> Optional[float]:
     return value / 100 if value > 0.2 else value
 
 
+def company_share_count(company_info: Dict[str, Any], balance_sheet: Optional[pd.DataFrame] = None) -> Optional[float]:
+    """
+    Shares of the whole company, all classes, in units of the quoted share.
+
+    Providers report ``shares_outstanding`` for the quoted class only (Alphabet, Berkshire, Meta, Visa), while
+    ``market_cap`` covers every class, so market cap / price of the same quote gives the full count.
+    Market cap can also include partnership units that are not shares (Charter, Simon Property). There the
+    balance-sheet count stays near the reported number, and the reported number is kept.
+    """
+    reported = to_float(company_info.get("shares_outstanding"))
+    market_cap = to_float(company_info.get("market_cap"))
+    price = to_float(company_info.get("current_price"))
+    if not (reported and reported > 0 and market_cap and price and price > 0):
+        return reported
+    implied = market_cap / price
+    if implied <= reported * 1.02:
+        return reported
+    on_balance = get_latest(balance_sheet, "shares_outstanding")
+    # Below half of the quoted class the balance counts in another unit (Berkshire: class A equivalents).
+    if on_balance and on_balance >= reported / 2 and abs(on_balance - reported) < abs(on_balance - implied):
+        return reported
+    return implied
+
+
 def build_financial_data(income_statement: Optional[pd.DataFrame] = None,
                          balance_sheet: Optional[pd.DataFrame] = None,
                          cash_flow: Optional[pd.DataFrame] = None,
@@ -420,7 +444,7 @@ def build_financial_data(income_statement: Optional[pd.DataFrame] = None,
         share_price = to_float(company_info.get("current_price") or company_info.get("regular_market_price"))
 
     market_cap = to_float(company_info.get("market_cap"))
-    shares_outstanding = to_float(company_info.get("shares_outstanding"))
+    shares_outstanding = company_share_count(company_info, balance_sheet)
     if shares_outstanding is None:
         shares_outstanding = get_latest(balance_sheet, "shares_outstanding")
     if shares_outstanding is None:
