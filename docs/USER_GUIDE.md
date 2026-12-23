@@ -71,7 +71,7 @@ Each company has tabs. Each tab loads when you open it.
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, health score, ratios vs. sector benchmarks, and the **A1-A4 / P1-P4 liquidity grouping** |
 | Valuation | **Fair Value Summary** (weighted), **DCF**, **APV**, **Relative** multiples, **Asset-Based** (with **Liquidation value**), **Sector Model**, **Precedents** |
 | Dividends | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
-| Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios, **sensitivity to the economy** |
+| Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios, **results in past crises**, **sensitivity to the economy** |
 | News | Headlines with sentiment, daily sentiment, peers (needs Finnhub or Alpha Vantage key) |
 | Peers | Comparison with sector peers |
 
@@ -99,6 +99,9 @@ Each company has tabs. Each tab loads when you open it.
 - Terminal growth above the risk-free rate is flagged; stable growth cannot exceed the economy's nominal growth.
 - The WACC on the slider starts from the shared cost of capital (same rate as the Sector Model and APV). Its
   components (risk-free rate with date, ERP, beta, cost of debt, tax) are in the assumptions.
+
+- **Download as Excel with formulas** saves the model with your current inputs. Blue cells are inputs: change one in Excel and
+  the value and the sensitivity grid recalculate. The number of forecast years is fixed in the file.
 
 #### APV, Relative, Asset-Based
 - **APV** values the company without debt and adds the tax shield of its debt. It does not apply to banks and
@@ -149,6 +152,10 @@ N/A when its input is missing. The header caption gives the risk-free rate and i
 #### Risk tab: sensitivity to the economy
 Shows how the share moved over up to five years when real interest rates, expected inflation, oil or the dollar changed and the
 market did not. A grey dot or "No clear link" means the past does not separate the effect from zero. It is not a forecast.
+
+#### Risk tab: results in past crises
+Loads annual reports from SEC EDGAR on request (needs `SEC_EDGAR_USER_AGENT`) and compares the worst year of 2008-2009,
+2020-2021 and 2022-2023 with the year before. The last column says when revenue was back at the old level.
 
 #### Overview: rating, consensus, events
 - **Company rating** compares the company with others (100 is best); it needs a Market Screener update. See

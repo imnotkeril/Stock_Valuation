@@ -32,6 +32,7 @@ from StockAnalysisSystem.src.pages.company_analysis.charts import (
     show_chart,
     time_series_chart,
 )
+from StockAnalysisSystem.src.pages.company_analysis.crisis_panel import render_crisis_results
 from StockAnalysisSystem.src.pages.company_analysis.macro_panel import render_macro_sensitivity
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     NEGATIVE,
@@ -97,6 +98,7 @@ def render_company_risk(ticker: str, financial_data: Dict[str, Any], company_inf
     else:
         st.info("Financial statements are unavailable, so only market risk can be assessed.")
     render_section("Market risk", _render_market_risk, price_data, financial_data)
+    render_section("Results in past crises", render_crisis_results, ticker, lender)
     render_section("Sensitivity to the economy", render_macro_sensitivity, ticker)
 
 

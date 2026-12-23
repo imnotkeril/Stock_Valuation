@@ -188,9 +188,10 @@ def _filing_frame(recent: Dict[str, Any], cik: str, forms: Optional[Sequence[str
     return frame[["form", "filed", "report_date", "description", "url"]]
 
 
-def _annual_series(facts: Dict[str, Any], concepts: Sequence[str]) -> pd.Series:
-    """Annual values by fiscal year end (from the first concept with data); duplicates keep the latest filing."""
+def _concept_series(facts: Dict[str, Any], concepts: Sequence[str]) -> List[pd.Series]:
+    """Annual values by fiscal year end for each concept with data; duplicates keep the latest filing."""
     gaap = facts.get("facts", {}).get("us-gaap", {})
+    found = []
     for concept in concepts:
         units = gaap.get(concept, {}).get("units", {})
         entries = units.get("USD") or units.get("USD/shares") or []
@@ -203,8 +204,13 @@ def _annual_series(facts: Dict[str, Any], concepts: Sequence[str]) -> pd.Series:
         frame = pd.DataFrame(rows).sort_values("filed")
         series = frame.drop_duplicates("end", keep="last").set_index("end")["val"].astype(float)
         series.index = pd.to_datetime(series.index)
-        return series.sort_index()
-    return pd.Series(dtype=float)
+        found.append(series.sort_index())
+    return found
+
+
+def _annual_series(facts: Dict[str, Any], concepts: Sequence[str]) -> pd.Series:
+    """Annual values from the first concept with data."""
+    return next(iter(_concept_series(facts, concepts)), pd.Series(dtype=float))
 
 
 def _annual_rows(cik: str) -> Dict[str, pd.Series]:
@@ -229,6 +235,28 @@ def get_annual_history(ticker: str, years: int = 10) -> pd.DataFrame:
     if "Operating cash flow" in table.index and "Capital expenditure" in table.index:
         table.loc["Free cash flow"] = table.loc["Operating cash flow"] - table.loc["Capital expenditure"]
     return table
+
+
+def get_concept_history(ticker: str) -> Dict[str, List[pd.Series]]:
+    """
+    Line item -> one annual series per reporting concept, all years.
+
+    Companies change concepts over time (revenue in 2018); keeping them apart lets the caller compare
+    years within one definition.
+    """
+    cik = get_cik(ticker)
+    if not cik:
+        return {}
+    ciks = [cik] + ([f"{PREDECESSOR_CIKS[int(cik)]:010d}"] if int(cik) in PREDECESSOR_CIKS else [])
+    for number in ciks:
+        facts = _cached_json(f"facts_{number}", FACTS_URL.format(cik=number))
+        if not isinstance(facts, dict):
+            continue
+        history = {item: _concept_series(facts, concepts) for item, concepts in ANNUAL_CONCEPTS.items()}
+        history = {item: series for item, series in history.items() if series}
+        if history:
+            return history
+    return {}
 
 
 def cagr(series: pd.Series) -> Optional[float]:

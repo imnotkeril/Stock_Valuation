@@ -2,6 +2,11 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Excel model and past crises (2026-12-23)
+- DCF tab: **download as Excel with formulas** - your current inputs, the forecast and the sensitivity grid recalculate in Excel.
+- Risk tab: **results in past crises** - revenue, profit, cash flow and dividends in 2008-2009, 2020-2021 and 2022-2023
+  against the year before, from SEC annual reports.
+
 ## Links with the economy and peers (2026-12-23)
 - Risk tab: **sensitivity to the economy** - how the share moved with real rates, expected inflation, oil and the dollar.
 - Peer Comparison: **correlation** of weekly returns, the peer that moves most alike and the most independent one.

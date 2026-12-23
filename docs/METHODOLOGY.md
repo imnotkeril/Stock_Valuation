@@ -469,6 +469,16 @@ Context only: nothing here feeds a fair value, a rating or the Buy / Sell label.
 - Dividend projection (`shareholder_returns.project_dividends`): dividend of the last 12 months, growth from the median of the
   past 3, 5 and 10-year rates (0 to 15 %) fading evenly to 2.5 % in year five. Not shown after a cut within five years.
 
+### 9.14 Results in past crises (`models/crisis_resilience.py`)
+
+Context only, from SEC EDGAR annual figures. Each crisis compares its worst fiscal year with the year before it: 2008-2009
+with 2007, 2020-2021 with 2019, 2022-2023 with 2021. A fiscal year that ends in January to May counts as the year before.
+
+- One reporting concept is used for all years of a comparison, so the change of revenue definition in 2018 cannot look like a
+  fall. Without one concept that covers every year the table says "No data".
+- No percentage is given when the worst year is negative or the base year is not positive.
+- Banks and insurers show no operating income or operating cash flow.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed

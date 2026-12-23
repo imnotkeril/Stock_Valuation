@@ -34,6 +34,7 @@ from StockAnalysisSystem.src.pages.company_analysis.charts import (
     show_chart,
     value_comparison_chart,
 )
+from StockAnalysisSystem.src.pages.company_analysis.dcf_workbook import dcf_workbook
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     canonical_sector,
     dcf_projection,
@@ -309,6 +310,14 @@ def _render_dcf(ticker: str, financial_data: Dict[str, Any], company_info: Dict[
     show_chart(sensitivity_heatmap(z, discount_grid, terminal_grid, "Sensitivity: value per share",
                                    "Discount rate", "Terminal growth", current_price=price),
                key=f"{KEY}dcf_sensitivity")
+    st.download_button(
+        "Download as Excel with formulas",
+        lambda: dcf_workbook(ticker, base_fcf=base_fcf, growth=growth, discount_rate=discount, terminal_growth=terminal,
+                             years=years, fade=fade, elapsed=elapsed, net_debt=snapshot.get("net_debt") or 0.0,
+                             other_claims=other_claims, shares=shares, price=price),
+        file_name=f"{ticker}_dcf.xlsx", key=f"{KEY}dcf_excel", icon=":material/table_view:",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", on_click="ignore",
+        help="The same model with your current inputs. Change an input in Excel and the value recalculates.")
 
 
 # ---------------------------------------------------------------------------
