@@ -35,6 +35,8 @@ COST_OF_EQUITY_BOUNDS = (0.045, 0.25)
 DEBT_SPREAD_BOUNDS = (0.005, 0.08)
 DEFAULT_DEBT_SPREAD = 0.02
 WACC_BOUNDS = (0.06, 0.20)
+#: Interest saves tax at the marginal rate: 21 % federal plus about 4 % state (Damodaran)
+MARGINAL_TAX_RATE = 0.25
 DEFAULT_TAX_RATE = 0.21
 MAX_TAX_RATE = 0.35
 #: Long-run nominal growth used for the stress-test multiple sensitivity.
@@ -130,7 +132,7 @@ def cost_of_capital(*, raw_beta: Optional[float], debt: float, interest_expense:
         kd = rf.rate + DEFAULT_DEBT_SPREAD
     if equity_value and equity_value > 0:
         equity_weight = equity_value / (equity_value + debt)
-        raw_wacc = equity_weight * ke + (1 - equity_weight) * kd * (1 - tax_rate)
+        raw_wacc = equity_weight * ke + (1 - equity_weight) * kd * (1 - MARGINAL_TAX_RATE)
     else:
         equity_weight, raw_wacc, equity_basis = None, fallback_wacc, "sector default"
     return {
@@ -138,7 +140,7 @@ def cost_of_capital(*, raw_beta: Optional[float], debt: float, interest_expense:
         "unbounded_wacc": float(raw_wacc),
         "cost_of_equity": ke,
         "pre_tax_cost_of_debt": float(kd),
-        "after_tax_cost_of_debt": float(kd * (1 - tax_rate)),
+        "after_tax_cost_of_debt": float(kd * (1 - MARGINAL_TAX_RATE)),
         "tax_rate": float(tax_rate),
         "raw_beta": raw_beta,
         "beta": beta,

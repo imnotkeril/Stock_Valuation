@@ -18,6 +18,7 @@ from StockAnalysisSystem.src.utils.financial_data import get_latest, get_series,
 from StockAnalysisSystem.src.valuation.base_valuation import clamp, growth_path
 from StockAnalysisSystem.src.valuation.dcf_models import SectorSpecificDCF
 from StockAnalysisSystem.src.valuation.sector_specific.common import blended_sotp, enable_blended_sotp
+from StockAnalysisSystem.src.valuation.timing import elapsed_since_report, non_operating_investments
 
 logger = logging.getLogger(__name__)
 
@@ -275,6 +276,10 @@ class TechnologySectorValuation(SectorSpecificDCF):
                 financial_data = self._load_financial_data(ticker)
             series = self._sbc_adjusted_fcf(financial_data, sbc_haircut)
             if average_years > 1:
+                if growth_rate is None:
+                    # A downturn in the few years on record is a phase of the cycle, not a trend.
+                    params = self._get_dcf_parameters(self.SECTOR)
+                    growth_rate = max(self._estimate_company_growth(financial_data), params['terminal_growth_rate'])
                 series = series.copy()
                 series.iloc[0] = float(series.head(average_years).mean())
             result = self.multi_stage_dcf_valuation(ticker, financial_data, self.SECTOR, discount_rate,
@@ -328,10 +333,12 @@ class TechnologySectorValuation(SectorSpecificDCF):
             terminal_nopat = previous * (1 + g_terminal) * target_margin * (1 - tax_rate)
             terminal_cash_flow = terminal_nopat * (1 - g_terminal / terminal_roic)
             dcf = self._discount_cash_flows(flows, rate, g_terminal, growth_rates=rates,
-                                            terminal_cash_flow=terminal_cash_flow)
+                                            terminal_cash_flow=terminal_cash_flow,
+                                            elapsed=elapsed_since_report(self._statements(financial_data)[0]))
             for projection, row in zip(dcf['projections'], rows):
                 projection.update(row)
-            bridge = self._equity_bridge(dcf['enterprise_value'], financial_data)
+            bridge = self._equity_bridge(dcf['enterprise_value'], financial_data, non_operating_investments(
+                self._statements(financial_data)[1], self.SECTOR))
             return {'company': ticker, 'method': label, **dcf, **bridge, 'discount_rate': rate,
                     'growth_rate': growth, 'terminal_growth': g_terminal, 'forecast_years': years,
                     'current_operating_margin': margin_now, 'target_operating_margin': target_margin,

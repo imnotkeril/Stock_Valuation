@@ -47,6 +47,12 @@ from StockAnalysisSystem.src.valuation.capital import (  # noqa: F401 - effectiv
     rate_summary,
     total_debt,
 )
+from StockAnalysisSystem.src.valuation.timing import (
+    elapsed_since_report,
+    flow_timing,
+    non_operating_investments,
+    terminal_time,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -220,14 +226,18 @@ def capital_structure(balance: Optional[pd.DataFrame]) -> Dict[str, float]:
     }
 
 
-def equity_bridge(enterprise_value: float, capital: Dict[str, float]) -> Dict[str, float]:
-    """Equity value = EV - debt + cash - minority interest - preferred stock."""
+def equity_bridge(enterprise_value: float, capital: Dict[str, float], investments: float = 0.0) -> Dict[str, float]:
+    """
+    Equity value = EV - debt + cash + non-operating investments - minority interest - preferred stock.
+    Pass ``investments`` only when the enterprise value comes from operating profit: EBITDA and
+    reported multiples already contain the income of such stakes.
+    """
     net_debt = capital["total_debt"] - capital["cash"]
-    equity = enterprise_value - net_debt - capital["minority_interest"] - capital["preferred_stock"]
+    equity = enterprise_value - net_debt - capital["minority_interest"] - capital["preferred_stock"] + investments
     return {"enterprise_value": float(enterprise_value), "total_debt": capital["total_debt"],
             "cash": capital["cash"], "net_debt": float(net_debt),
             "minority_interest": capital["minority_interest"], "preferred_stock": capital["preferred_stock"],
-            "equity_value": float(equity)}
+            "investments": float(investments), "equity_value": float(equity)}
 
 
 def operating_history(income: pd.DataFrame, cash_flow: pd.DataFrame, tax_rate: float) -> pd.DataFrame:
@@ -270,10 +280,11 @@ def operating_history(income: pd.DataFrame, cash_flow: pd.DataFrame, tax_rate: f
 
 
 def run_revenue_dcf(base_revenue: float, growth_rates: Sequence[float], margins: Sequence[float],
-                    discount_rate: float, terminal_growth: float) -> Dict[str, Any]:
+                    discount_rate: float, terminal_growth: float, elapsed: Optional[float] = None) -> Dict[str, Any]:
     """
     Revenue-driven DCF: revenue grows along ``growth_rates``; FCF = revenue x margin.
-    Terminal value uses the Gordon growth model on year n+1 cash flow.
+    Terminal value uses the Gordon growth model on year n+1 cash flow. ``elapsed``: see
+    ``timing.flow_timing`` (None = year-end flows seen from the fiscal year end).
 
     Raises:
         ValueError: when the discount rate does not exceed the terminal growth rate.
@@ -282,16 +293,17 @@ def run_revenue_dcf(base_revenue: float, growth_rates: Sequence[float], margins:
         raise ValueError(f"Discount rate ({discount_rate:.2%}) must exceed terminal growth "
                          f"({terminal_growth:.2%}) for a Gordon growth terminal value")
     revenue, projections, pv_total = float(base_revenue), [], 0.0
-    for year, (growth, margin) in enumerate(zip(growth_rates, margins), start=1):
+    timing = flow_timing(len(growth_rates), elapsed)
+    for year, (growth, margin, (share, time)) in enumerate(zip(growth_rates, margins, timing), start=1):
         revenue *= 1 + growth
         fcf = revenue * margin
-        factor = (1 + discount_rate) ** -year
+        factor = share * (1 + discount_rate) ** -time
         pv_total += fcf * factor
         projections.append({"year": year, "revenue": revenue, "growth": growth, "fcf_margin": margin,
                             "fcf": fcf, "discount_factor": factor, "present_value": fcf * factor})
     last = projections[-1]
     terminal_value = last["fcf"] * (1 + terminal_growth) / (discount_rate - terminal_growth)
-    pv_terminal = terminal_value * last["discount_factor"]
+    pv_terminal = terminal_value * (1 + discount_rate) ** -terminal_time(len(projections), elapsed)
     enterprise_value = pv_total + pv_terminal
     return {
         "projections": projections,
@@ -379,6 +391,16 @@ class ValuationContext:
         return capital_structure(self.balance)
 
     @cached_property
+    def investments(self) -> float:
+        """Stakes and securities outside operating profit (timing.non_operating_investments)."""
+        return non_operating_investments(self.balance, self.sector)
+
+    @cached_property
+    def elapsed(self) -> float:
+        """Part of the first forecast year that has passed since the last annual report."""
+        return elapsed_since_report(self.income)
+
+    @cached_property
     def tax_rate(self) -> float:
         return effective_tax_rate(self.income)
 
@@ -452,14 +474,15 @@ def fcff_dcf(ctx: ValuationContext, margin_years: Optional[int] = 3, margin_labe
                               "a DCF would not be meaningful.", fcf_margin=margin, historical_fcf=historical_fcf)
     rate, terminal, years = ctx.params["discount_rate"], ctx.params["terminal_growth"], ctx.params["forecast_years"]
     growth = ctx.params["revenue_growth"]
-    dcf = run_revenue_dcf(base_revenue, growth_path(growth, terminal, years), [margin] * years, rate, terminal)
-    bridge = equity_bridge(dcf["enterprise_value"], ctx.capital)
+    dcf = run_revenue_dcf(base_revenue, growth_path(growth, terminal, years),
+                          [margin] * years, rate, terminal, ctx.elapsed)
+    bridge = equity_bridge(dcf["enterprise_value"], ctx.capital, ctx.investments)
     return {
         **dcf, **bridge,
         "value_per_share": ctx.per_share(bridge["equity_value"]),
         "discount_rate": rate, "terminal_growth": terminal, "revenue_growth": growth, "forecast_years": years,
         "base_revenue": base_revenue, "fcf_margin": margin, "margin_years": int(len(window)),
-        "historical_fcf": historical_fcf,
+        "historical_fcf": historical_fcf, "elapsed_year": ctx.elapsed,
     }
 
 
@@ -499,8 +522,8 @@ def price_scenario_dcf(ctx: ValuationContext) -> Dict[str, Any]:
         ebit_margin = (margin + direction * swing) / price  # costs do not move with the price
         after_tax = ebit_margin * (1 - ctx.tax_rate) if ebit_margin > 0 else ebit_margin
         margins = [after_tax - max(g, 0.0) / (1 + g) * capital / sales for g in path]
-        dcf = run_revenue_dcf(sales, path, margins, rate, terminal)
-        bridge = equity_bridge(dcf["enterprise_value"], ctx.capital)
+        dcf = run_revenue_dcf(sales, path, margins, rate, terminal, ctx.elapsed)
+        bridge = equity_bridge(dcf["enterprise_value"], ctx.capital, ctx.investments)
         # Shareholders cannot lose more than the shares: the value of a scenario is at least zero.
         equity = max(bridge["equity_value"], 0.0)
         scenarios.append({"scenario": name, "price_change": direction * swing, "weight": weight,

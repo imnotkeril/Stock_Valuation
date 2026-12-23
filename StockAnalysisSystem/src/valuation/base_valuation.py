@@ -45,6 +45,12 @@ from StockAnalysisSystem.src.valuation.capital import (  # noqa: F401 - bounds r
     rate_summary,
     total_debt,
 )
+from StockAnalysisSystem.src.valuation.timing import (
+    elapsed_since_report,
+    flow_timing,
+    non_operating_investments,
+    terminal_time,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -755,11 +761,13 @@ class BaseValuation:
             return 0.0
         return self._total_debt(balance_sheet) - self._cash(balance_sheet)
 
-    def _equity_bridge(self, enterprise_value: float, financial_data: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    def _equity_bridge(self, enterprise_value: float, financial_data: Optional[Dict[str, Any]],
+                       investments: float = 0.0) -> Dict[str, Any]:
         """
         Enterprise value -> equity value -> value per share.
 
-        Equity = EV - total debt + cash - minority interest - preferred stock.
+        Equity = EV - total debt + cash + non-operating investments - minority interest - preferred stock
+        (``investments`` only for values built on operating profit).
         ``value_per_share`` is None (with ``error``) for a non-positive equity
         value or unknown share count.
         """
@@ -767,12 +775,12 @@ class BaseValuation:
         debt, cash = self._total_debt(balance), self._cash(balance)
         minority = max(get_latest(balance, 'minority_interest') or 0.0, 0.0)
         preferred = max(get_latest(balance, 'preferred_stock') or 0.0, 0.0)
-        equity = float(enterprise_value) - debt + cash - minority - preferred
+        equity = float(enterprise_value) - debt + cash + investments - minority - preferred
         shares = self._shares_outstanding(financial_data)
         result = {
             'enterprise_value': float(enterprise_value), 'total_debt': debt, 'cash': cash,
             'net_debt': debt - cash, 'minority_interest': minority, 'preferred_stock': preferred,
-            'equity_value': equity, 'shares_outstanding': shares,
+            'investments': float(investments), 'equity_value': equity, 'shares_outstanding': shares,
             'value_per_share': equity / shares if shares and equity > 0 else None,
         }
         if equity <= 0:
@@ -957,9 +965,11 @@ class BaseValuation:
 
     def _discount_cash_flows(self, cash_flows: Sequence[float], discount_rate: float, terminal_growth: float,
                              growth_rates: Optional[Sequence[float]] = None,
-                             terminal_cash_flow: Optional[float] = None) -> Dict[str, Any]:
+                             terminal_cash_flow: Optional[float] = None,
+                             elapsed: Optional[float] = None) -> Dict[str, Any]:
         """
-        Present value of explicit year-end cash flows plus a Gordon terminal value.
+        Present value of explicit cash flows plus a Gordon terminal value. ``elapsed``: see
+        ``timing.flow_timing`` (None = year-end flows seen from the fiscal year end).
 
         ``terminal_cash_flow`` (the first post-forecast cash flow) defaults to
         the final explicit cash flow grown at ``terminal_growth``.
@@ -977,14 +987,14 @@ class BaseValuation:
             terminal_value = terminal_cash_flow / (discount_rate - terminal_growth)
 
         projections = []
-        for year, cash_flow in enumerate(cash_flows, 1):
-            factor = (1 + discount_rate) ** -year
+        for year, (cash_flow, (share, time)) in enumerate(zip(cash_flows, flow_timing(len(cash_flows), elapsed)), 1):
+            factor = share * (1 + discount_rate) ** -time
             projections.append({
                 'year': year, 'growth': growth_rates[year - 1] if growth_rates else None,
                 'fcf': float(cash_flow), 'discount_factor': factor, 'present_value': float(cash_flow) * factor,
             })
         pv_fcf = sum(p['present_value'] for p in projections)
-        pv_terminal = terminal_value * (1 + discount_rate) ** -len(cash_flows)
+        pv_terminal = terminal_value * (1 + discount_rate) ** -terminal_time(len(cash_flows), elapsed)
         enterprise_value = pv_fcf + pv_terminal
         return {
             'forecast_fcf': [float(c) for c in cash_flows],
@@ -1003,13 +1013,16 @@ class BaseValuation:
         """Resolve DCF inputs: base cash flow, discount rate, growth, terminal growth and horizon."""
         params = self._get_dcf_parameters(sector)
         series = self._unlevered_fcf_series(financial_data) if cash_flows is None else cash_flows
-        base = self._base_cash_flow(series, average_years)
         wacc = self._wacc_components(financial_data, sector)
         growth_cap = cap_terminal_growth(
             terminal_growth if terminal_growth is not None else params['terminal_growth_rate'],
             wacc.get('risk_free_rate'))
+        base = self._base_cash_flow(series, average_years)
         return {
             'base_fcf': base,
+            'elapsed_year': elapsed_since_report(self._statements(financial_data)[0]),
+            'investments': non_operating_investments(self._statements(financial_data)[1],
+                                                     sector or self._company_info(financial_data).get('sector')),
             'historical_fcf': series,
             'discount_rate': discount_rate if discount_rate is not None else wacc['wacc'],
             'terminal_growth': growth_cap['terminal_growth'],
@@ -1025,13 +1038,15 @@ class BaseValuation:
                     financial_data: Dict[str, Any], **extra) -> Dict[str, Any]:
         """Run the DCF engine and the equity bridge for resolved ``inputs`` and growth ``rates``."""
         flows = compound(inputs['base_fcf'], rates)
-        dcf = self._discount_cash_flows(flows, inputs['discount_rate'], inputs['terminal_growth'], growth_rates=rates)
-        bridge = self._equity_bridge(dcf['enterprise_value'], financial_data)
+        dcf = self._discount_cash_flows(flows, inputs['discount_rate'], inputs['terminal_growth'],
+                                        growth_rates=rates, elapsed=inputs['elapsed_year'])
+        bridge = self._equity_bridge(dcf['enterprise_value'], financial_data, inputs['investments'])
         value = bridge['value_per_share']
         result = {
             'company': ticker, 'method': label, **dcf, **bridge,
             'discount_rate': inputs['discount_rate'], 'growth_rate': inputs['growth_rate'],
             'terminal_growth': inputs['terminal_growth'], 'forecast_years': len(rates),
+            'elapsed_year': inputs['elapsed_year'],
             'base_fcf': inputs['base_fcf'], 'historical_fcf': clean_result(inputs['historical_fcf']),
             'wacc_components': inputs['wacc_components'], 'safety_margin': inputs['safety_margin'],
             'conservative_value': value * (1 - inputs['safety_margin']) if value else None,

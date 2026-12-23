@@ -120,6 +120,8 @@ LINE_ITEM_ALIASES: Dict[str, List[str]] = {
     "invested_capital": ["Invested Capital"],
     "shares_outstanding": ["Ordinary Shares Number", "Share Issued", "Common Stock Shares Outstanding"],
     "minority_interest": ["Minority Interest"],
+    "equity_method_investments": ["Long Term Equity Investment"],
+    "long_term_securities": ["Investmentin Financial Assets"],
     "deferred_tax_liabilities": ["Non Current Deferred Taxes Liabilities"],
     "preferred_stock": ["Preferred Stock"],
 

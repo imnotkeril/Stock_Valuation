@@ -24,6 +24,7 @@ from StockAnalysisSystem.src.valuation.base_valuation import (
     clean_result,
     growth_path,
 )
+from StockAnalysisSystem.src.valuation.timing import flow_timing, terminal_time
 
 logger = logging.getLogger(__name__)
 
@@ -278,11 +279,13 @@ class AdvancedDCFValuation(BaseValuation):
             steps = np.arange(years) / max(years - 1, 1)
             path = growth[:, None] + (terminal - growth)[:, None] * steps[None, :]
             flows = inputs['base_fcf'] * np.cumprod(1 + path, axis=1)
-            discount = (1 + rates)[:, None] ** -np.arange(1, years + 1)[None, :]
+            shares_left, times = np.array(flow_timing(years, inputs['elapsed_year'])).T
+            discount = shares_left[None, :] * (1 + rates)[:, None] ** -times[None, :]
             terminal_value = flows[:, -1] * (1 + terminal) / (rates - terminal)
-            enterprise = (flows * discount).sum(axis=1) + terminal_value * discount[:, -1]
+            enterprise = (flows * discount).sum(axis=1) + terminal_value * (
+                1 + rates) ** -terminal_time(years, inputs['elapsed_year'])
 
-            bridge = self._equity_bridge(0.0, financial_data)
+            bridge = self._equity_bridge(0.0, financial_data, inputs['investments'])
             claims = -bridge['equity_value']  # debt - cash + minorities + preferred
             shares = bridge['shares_outstanding']
             if not shares:

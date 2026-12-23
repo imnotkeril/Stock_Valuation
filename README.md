@@ -134,7 +134,7 @@ Copy `.env.example` to `.env` (repository root or `StockAnalysisSystem/`). Every
 
 | Variable | Purpose |
 |---|---|
-| `ALPHA_VANTAGE_API_KEY` | Fallback for prices, company overview and symbol search; news sentiment with a premium key |
+| `ALPHA_VANTAGE_API_KEY` | Fallback for prices and symbol search; company overview and news sentiment only with a premium key |
 | `FINNHUB_API_KEY` | Company news and peers (News tab); insider transactions (Overview tab) |
 | `FINANCIAL_MODELING_PREP_API_KEY` | Recent M&A announcements on Valuation > Precedents |
 | `SEC_EDGAR_USER_AGENT` | Your name and e-mail (SEC requirement) for filings and 10-year XBRL history; required for the Market Screener ratings |

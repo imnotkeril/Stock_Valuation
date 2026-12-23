@@ -57,11 +57,11 @@ Sharpe-type ratios read their rates from this module, so one company has one dis
 | Adjusted beta | Blume: `0.67 x raw + 0.33`, clamped to 0.3-3.0. 1.0 when the raw beta is unknown | `BETA_BOUNDS` |
 | Cost of equity (Ke) | CAPM: `rf + beta x ERP`, clamped to 4.5-25 % | `COST_OF_EQUITY_BOUNDS` |
 | Pre-tax cost of debt (Kd) | Interest expense / total debt, clamped to `[rf + 0.5 %, rf + 8 %]`. Without the inputs: `rf + 2 %` | `DEBT_SPREAD_BOUNDS`, `DEFAULT_DEBT_SPREAD` |
-| After-tax Kd | `Kd x (1 - t)` | - |
+| After-tax Kd | `Kd x (1 - 25 %)`: interest saves tax at the marginal rate, 21 % federal plus about 4 % state | `MARGINAL_TAX_RATE` |
 | Tax rate (t) | Latest reported effective rate (`tax_rate` row; else tax provision / pretax income). 21 % when the rate is not between 0 and 50 %. Capped at 35 % | `DEFAULT_TAX_RATE`, `MAX_TAX_RATE` |
 | Debt (D) | Borrowings from one balance-sheet period: long-term plus current borrowings; else Total Debt minus Capital Lease Obligations. Lease liabilities are excluded (see below) | `utils/financial_data.debt_excluding_leases` |
 | Equity (E) | Market cap; else shares x price; else book equity; else no market value (sector default WACC) | - |
-| WACC | `E/(D+E) x Ke + D/(D+E) x Kd x (1 - t)`, clamped to 6-20 %. The unclamped value is kept as `unbounded_wacc` | `WACC_BOUNDS` |
+| WACC | `E/(D+E) x Ke + D/(D+E) x after-tax Kd`, clamped to 6-20 %. The unclamped value is kept as `unbounded_wacc` | `WACC_BOUNDS` |
 
 Rules that matter for reading the output:
 
@@ -92,8 +92,11 @@ the current rate.
   defaults 1-3 % (`config.py`), all capped at rf.
 - **Terminal value.** Gordon growth on the final cash flow: `CF(n) x (1 + g) / (WACC - g)`. The model
   requires WACC > g.
-- **Discounting.** Year-end convention. Equity value = EV - debt + cash - minority interest - preferred
-  stock. Value per share = equity / shares outstanding.
+- **Discounting.** The value is as of today: cash arrives in the middle of each year, and the part of the first
+  forecast year that has already passed is left out. Equity value = EV - debt + cash + non-operating investments -
+  minority interest - preferred stock. Investments are equity-method stakes and long-term securities at book value;
+  securities are left out for Industrials and Utilities (they back insurance or decommissioning), and both for
+  Financials and Real Estate. Multiples do not add them. Value per share = equity / shares outstanding.
   Shares cover all classes: market cap / price when that is more than 2 % above the reported count, unless the
   balance-sheet count is nearer to the reported one (partnership units, as at Charter and Simon Property).
 - **Variants** (`dcf_models.py`): multi-stage DCF (growth fades in stages), forecast-driven DCF (revenue,
@@ -112,8 +115,7 @@ The tab is an interactive DCF with a sensitivity grid. Its defaults:
   deducted (same window).
 - **Growth fades** to the terminal rate by default (switchable).
 - **Terminal growth** above rf shows a warning; the slider value is kept.
-- **Equity bridge:** EV minus net debt (see known bias K4: minority interest and preferred stock are not
-  deducted on this tab).
+- **Equity bridge and dates:** the same as in the engine (4.1).
 
 ### 4.3 Sector cash-flow variants
 
@@ -235,7 +237,7 @@ Hold is unchanged. The reasons are listed next to the badge.
 
 **Past accuracy** (`valuation/accuracy.py`): miss = exp(median |ln(fair value / price 12 months later)|) - 1, by sector, from a
 test on 24 dates (2015-2026) with SEC data as filed; range = fair value / (1 + miss) to fair value x (1 + miss). All sectors:
-56 %, against 21 % for "the price stays". Only companies still listed were tested, so the true miss is probably larger.
+55 %, against 21 % for "the price stays". Only companies still listed were tested, so the true miss is probably larger.
 The table is fixed; repeat the test after a change to a valuation model.
 
 ### 7.4 Precedent transactions (not weighted)
@@ -460,16 +462,12 @@ for traceability.
 
 Open:
 
-- **K1 Terminal value and reinvestment (W-D4).** The forecast-driven DCF grows the last cash flow instead of
-  tying reinvestment to growth (`g / RONIC`). Growth-based DCFs share this simplification. Low impact on the
-  checked companies.
-- **K2 Debt tax shield uses the effective tax rate (W-D5a).** The marginal rate (about 21-25 % US federal
-  plus state) would be more correct for Kd (1 - t), Hamada and the APV shield. Effective rates are lower
-  (AAPL about 16 % effective), so debt shields are understated slightly.
-- **K3 Discounting is year-end.** Mid-year discounting would raise EV by roughly 4-5 %. The convention is
-  consistent across models and conservative.
-- **K4 DCF tab bridge omits minority interest and preferred stock (W-D6).** The engine subtracts them; the tab
-  does not. Small for most of the universe.
+- **K1 Terminal value and reinvestment (W-D4).** The DCF grows the last cash flow instead of tying reinvestment to growth
+  (`g / RONIC`), so a year of heavy investment is carried on for ever. A steady-state margin was built and tested on
+  2015-2026 data: it moved values further from later prices, most in Industrials and Technology, and was left out (ADR-011).
+- **K3 Dates differ between methods.** FCFF DCFs value the company as of today; dividend discount, residual income, the
+  regulated asset base, APV and the energy project models still discount year-end flows from the fiscal year end.
+- **K4 Investments are at book value.** Stakes worth more on the market (Coca-Cola's bottlers) are understated.
 - **K5 Telecom default assumptions.** VZ's DCF tab (about 235 per share against a price near 47 on the
   research date) is driven by the 6 % WACC floor and the telecom default growth. Backlog: review the telecom
   default growth and the WACC floor.

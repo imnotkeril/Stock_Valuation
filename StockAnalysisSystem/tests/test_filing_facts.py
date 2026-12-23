@@ -177,8 +177,8 @@ def test_panel_loads_on_click(edgar):
 # Past accuracy
 # ---------------------------------------------------------------------------
 def test_typical_range_is_a_factor_up_and_down():
-    found = accuracy.typical_range(156.0, "Unknown sector")
-    assert found["low"] == pytest.approx(100.0) and found["high"] == pytest.approx(243.36)
+    found = accuracy.typical_range(155.0, "Unknown sector")
+    assert found["low"] == pytest.approx(100.0) and found["high"] == pytest.approx(240.25)
     assert accuracy.typical_range(143.0, "Financial Services")["low"] == pytest.approx(100.0)
     assert accuracy.typical_range(None, "Energy") is None and accuracy.typical_range(-5, "Energy") is None
 

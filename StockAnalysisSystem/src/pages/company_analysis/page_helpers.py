@@ -32,6 +32,7 @@ from StockAnalysisSystem.src.utils.financial_data import (
     safe_divide,
     to_float,
 )
+from StockAnalysisSystem.src.valuation.timing import flow_timing, terminal_time
 
 logger = logging.getLogger("company_analysis")
 
@@ -674,11 +675,12 @@ def benchmark_table(ratios: Dict[str, Dict[str, float]], benchmarks: Dict[str, D
 # ---------------------------------------------------------------------------
 def dcf_projection(base_fcf: Optional[float], growth: float, discount_rate: float, terminal_growth: float,
                    years: int, net_debt: Optional[float], shares: Optional[float],
-                   fade: bool = False) -> Optional[Dict[str, Any]]:
+                   fade: bool = False, elapsed: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """
     Two-stage DCF: ``years`` of FCF growing at ``growth`` then a Gordon terminal value.
     With ``fade`` the growth rate declines linearly from ``growth`` (year 1) to
     ``terminal_growth`` (final year), so there is no jump into the terminal stage.
+    ``elapsed``: part of the first forecast year already passed (``timing.flow_timing``).
 
     Returns None when the inputs are not meaningful (no FCF, discount rate not
     above terminal growth, no share count).
@@ -696,10 +698,10 @@ def dcf_projection(base_fcf: Optional[float], growth: float, discount_rate: floa
     for rate in rates:
         value *= 1 + rate
         forecast.append(value)
-    discount_factors = [(1 + discount_rate) ** year for year in range(1, years + 1)]
-    present_values = [fcf / factor for fcf, factor in zip(forecast, discount_factors)]
+    present_values = [fcf * share * (1 + discount_rate) ** -time
+                      for fcf, (share, time) in zip(forecast, flow_timing(years, elapsed))]
     terminal_value = forecast[-1] * (1 + terminal_growth) / (discount_rate - terminal_growth)
-    pv_terminal = terminal_value / discount_factors[-1]
+    pv_terminal = terminal_value * (1 + discount_rate) ** -terminal_time(years, elapsed)
     enterprise_value = sum(present_values) + pv_terminal
     equity_value = enterprise_value - (to_float(net_debt) or 0.0)
     return {
