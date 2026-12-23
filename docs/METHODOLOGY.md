@@ -233,6 +233,11 @@ Each condition adds penalty points. 0 points = High, 1 = Medium, 2 or more = Low
 With Low confidence the Buy and Sell labels are softened to "Below model value" and "Above model value";
 Hold is unchanged. The reasons are listed next to the badge.
 
+**Past accuracy** (`valuation/accuracy.py`): miss = exp(median |ln(fair value / price 12 months later)|) - 1, by sector, from a
+test on 24 dates (2015-2026) with SEC data as filed; range = fair value / (1 + miss) to fair value x (1 + miss). All sectors:
+56 %, against 21 % for "the price stays". Only companies still listed were tested, so the true miss is probably larger.
+The table is fixed; repeat the test after a change to a valuation model.
+
 ### 7.4 Precedent transactions (not weighted)
 
 Valuation > Precedents applies the median and interquartile range of deal EV/Revenue and EV/EBITDA to the
@@ -366,6 +371,16 @@ and prospective liquidity A3 - P3.
   shares x transaction price. Grants (A), option exercises (M, X), tax withholding (F) and gifts (G) are
   listed but not counted as buying or selling.
 - Responses are cached like the news feed; the key is never part of a cache file name.
+
+### 9.6a Annual report facts (`utils/filing_facts.py`)
+
+- Source: the last two 10-K documents on SEC EDGAR. A parsed report is cached for good, because a filed report never changes.
+- Segments: inline XBRL facts of a full year (330-400 days) tagged with exactly one axis (segment, product or region). Facts
+  with two axes are skipped, so a segment is not mixed with its split by product. Some reports then show a part only.
+- Risk factors: paragraphs of Item 1A with at least 12 words. A paragraph is new when no paragraph of the other year shares
+  half of its distinct words, or 80 % of them in one longer paragraph.
+- Stability: median, worst, best and latest year of operating margin, return on assets, return on equity and free cash flow
+  margin, with five or more years. Nothing here is scored or feeds the fair value or the rating.
 
 ### 9.7 Company rating (`scoring/`, `universe/`)
 

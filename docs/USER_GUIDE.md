@@ -84,6 +84,9 @@ Each company has tabs. Each tab loads when you open it.
   terminal value above 80 % of a DCF, few usable methods, short statement history, or an implausible upside.
   With Low confidence the label is softened to "Below model value" or "Above model value", and the reasons are
   listed. An upside above +-100 % is marked as implausible: check the inputs before using it.
+- **Past accuracy** says how far the fair value usually was from the price 12 months later, by sector. In the historical
+  test half of the values were further away than the range shown. The label compares price and model value; it is not
+  a forecast.
 
 #### DCF tab
 - The cash flow is **unlevered** (interest added back after tax). This is a change from earlier versions, which
@@ -148,6 +151,14 @@ N/A when its input is missing. The header caption gives the risk-free rate and i
 - **Analyst consensus** shows brokers' targets next to the model's fair value. It is an outside opinion and feeds nothing.
 - **Events and earnings reactions**: next earnings and dividend dates, and how the share moved after past reports compared
   with its sector ETF.
+
+#### Overview: SEC filings, segments and risks
+Needs `SEC_EDGAR_USER_AGENT`; click **Load from SEC EDGAR**.
+- **Annual history**: ten years of reported figures, growth, and how stable the returns were (median, worst and best year).
+- **Segments and risks**: click **Read the last two annual reports**. You get revenue by segment, product and region, and
+  the paragraphs added to or removed from the risk factors since last year. Numbers come from the report's own tags and
+  names from its tag names, so a line can be a subtotal of others; the caption says when lines do not add up.
+  A company that rewrites the section (JPMorgan in 2025) gives long lists without new risks.
 
 #### Overview: insider transactions
 With `FINNHUB_API_KEY`, the Overview tab lists recent Form 4 transactions (date, name, type, shares, price,

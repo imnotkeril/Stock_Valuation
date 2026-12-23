@@ -2,6 +2,14 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Past accuracy and annual report facts (2026-12-23)
+- The fair value shows how far it usually was from the price 12 months later (historical test, by sector), on the page and in
+  the reports. The texts under the label no longer read like a forecast.
+- Overview > SEC filings: **Segments and risks** reads the last two 10-K reports: revenue by segment, product and region, and
+  paragraphs added to or removed from the risk factors. No AI. **Annual history** adds the level and spread of returns.
+- The latest 10-K is also found for Exxon Mobil (new registrant) and for banks with long filing lists.
+- Clicking "Load from SEC EDGAR" no longer makes the tabs below jump back to the first one.
+
 ## Share classes fix (2026-12-23)
 - Value per share counts every share class: Alphabet, Berkshire, Meta, Visa, Nike, UPS and Estée Lauder were overstated.
 

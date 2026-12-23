@@ -57,6 +57,7 @@ from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import (
 from StockAnalysisSystem.src.utils.financial_data import cagr, get_latest, safe_divide, to_float
 from StockAnalysisSystem.src.valuation import capital
 from StockAnalysisSystem.src.valuation import liquidation as liq
+from StockAnalysisSystem.src.valuation.accuracy import accuracy_note
 
 logger = logging.getLogger("company_valuation")
 
@@ -133,6 +134,9 @@ def _render_summary(ticker: str, financial_data: Dict[str, Any], company_info: D
     if recommendation.get("confidence_reasons") and recommendation.get("confidence") != "Low":
         st.caption(f"Confidence {recommendation['confidence'].lower()}: "
                    f"{'; '.join(recommendation['confidence_reasons'])}.")
+
+    if note := accuracy_note(fair, sector):
+        st.caption(note)
 
     methods = result.get("valuation_methods") or {}
     weights = (result.get("valuation_summary") or {}).get("weights") or {}

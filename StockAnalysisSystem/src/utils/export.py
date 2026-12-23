@@ -65,6 +65,7 @@ from StockAnalysisSystem.src.utils.financial_data import (
     safe_divide,
     to_float,
 )
+from StockAnalysisSystem.src.valuation.accuracy import accuracy_note
 
 logger = logging.getLogger(__name__)
 
@@ -1912,6 +1913,8 @@ class ReportGenerator:
                 summary.metric_formats[label] = kind
         if rec.get("rationale"):
             summary.text.append(str(rec["rationale"]))
+        if note := accuracy_note(valuation.get("value_per_share"), valuation.get("sector")):
+            summary.text.append(note)
         if valuation.get("error"):
             summary.text.append(f"Valuation could not be completed: {valuation['error']}")
         summary.text += [str(n) for n in valuation.get("notes") or []]
