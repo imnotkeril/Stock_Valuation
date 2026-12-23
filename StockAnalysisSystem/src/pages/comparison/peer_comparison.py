@@ -12,6 +12,7 @@ from StockAnalysisSystem.src.config import SECTOR_SPECIFIC_RATIOS
 from StockAnalysisSystem.src.industry.sector_mapping import get_sector_peers
 from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
+from StockAnalysisSystem.src.utils.financial_data import company_share_count
 from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
 from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
 
@@ -195,7 +196,7 @@ def run_peer_comparison_page():
                         'market_data': {
                             'share_price': price_data['Close'].iloc[-1] if not price_data.empty else None,
                             'market_cap': info.get('market_cap'),
-                            'shares_outstanding': info.get('shares_outstanding')
+                            'shares_outstanding': company_share_count(info, balance_sheet)
                         }
                     }
 

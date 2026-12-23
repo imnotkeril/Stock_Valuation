@@ -2,6 +2,9 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Share classes fix (2026-12-23)
+- Value per share counts every share class: Alphabet, Berkshire, Meta, Visa, Nike, UPS and Estée Lauder were overstated.
+
 ## [Unreleased]
 
 ### Added
