@@ -55,7 +55,7 @@ P/E. Prices are as of the date shown under the header.
 
 ### Home
 Feature overview, company search, quick-start tickers (one per sector) and a sector ETF snapshot.
-- **Market line**: S&P 500, Nasdaq, VIX, 10-year Treasury yield and oil, last close and change.
+- **Market line**: S&P 500, Nasdaq, VIX, 10-year Treasury yield and oil, latest price and change.
 - **Watchlist**: click **Watch** next to a company name on Company Analysis to add it. The table shows rating and price from
   the last Market Screener update.
 - **Recently viewed**: the last ten companies you opened.

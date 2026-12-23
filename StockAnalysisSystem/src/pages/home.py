@@ -68,8 +68,8 @@ QUICK_START = ["AAPL", "MSFT", "JPM", "JNJ", "XOM", "AMZN", "NEE", "PLD"]
 
 #: Market strip: Yahoo symbol -> (label, value format, change as points instead of percent)
 MARKET_STRIP = {
-    "^GSPC": ("S&P 500", "{:,.0f}", False), "^IXIC": ("Nasdaq Composite", "{:,.0f}", False),
-    "^VIX": ("VIX (expected volatility)", "{:.1f}", True), "^TNX": ("10-year Treasury yield", "{:.2f}%", True),
+    "^GSPC": ("S&P 500", "{:,.0f}", False), "^IXIC": ("Nasdaq", "{:,.0f}", False),
+    "^VIX": ("VIX", "{:.1f}", True), "^TNX": ("10-year yield", "{:.2f}%", True),
     "CL=F": ("Oil (WTI)", "${:,.2f}", False),
 }
 SNAPSHOT_PERIODS = {"1M": "return_1m", "3M": "return_3m", "6M": "return_6m", "1Y": "return_1y"}
@@ -97,7 +97,7 @@ def _search(query: str) -> List[Dict[str, Any]]:
 
 @st.cache_data(ttl=900, show_spinner=False)
 def market_strip() -> pd.DataFrame:
-    """Last close, change from the close before and date per :data:`MARKET_STRIP` symbol; raises when all are missing."""
+    """Latest price, change from the close before and date per :data:`MARKET_STRIP` symbol; raises when all are missing."""
     loader = _get_data_loader()
     end = datetime.now()
     start = (end - timedelta(days=14)).strftime("%Y-%m-%d")
@@ -124,12 +124,13 @@ def _render_market_strip() -> None:
         data = market_strip()
     except _NoData:
         return
-    for column, (symbol, row) in zip(st.columns(len(data)), data.iterrows()):
+    line = st.container(horizontal=True, gap="large")  # wraps on a narrow screen instead of cutting the numbers
+    for symbol, row in data.iterrows():
         label, style, points = MARKET_STRIP[symbol]
-        column.metric(label, style.format(row["last"]),
-                      f"{row['change']:+.2f}" if points else f"{row['change']:+.2%}",
-                      delta_color="off" if points else "normal", help=f"Yahoo Finance {symbol}, {row['as_of']:%Y-%m-%d}.")
-    st.caption(f"Last close and change from the close before, {data['as_of'].min():%Y-%m-%d}"
+        line.metric(label, style.format(row["last"]),
+                    f"{row['change']:+.2f}" if points else f"{row['change']:+.2%}",
+                    delta_color="off" if points else "normal", width="content", help=f"Yahoo Finance {symbol}, {row['as_of']:%Y-%m-%d}.")
+    st.caption(f"Latest price and change from the close before, {data['as_of'].min():%Y-%m-%d}"
                + (f" to {data['as_of'].max():%Y-%m-%d}." if data["as_of"].nunique() > 1 else "."))
 
 
