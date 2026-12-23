@@ -11,6 +11,8 @@ from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.config import SECTOR_SPECIFIC_RATIOS
 from StockAnalysisSystem.src.industry.sector_mapping import get_sector_peers
 from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
+from StockAnalysisSystem.src.pages.company_analysis.page_helpers import close_series
+from StockAnalysisSystem.src.pages.comparison.correlation_view import render_correlations
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import company_share_count
 from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
@@ -240,12 +242,14 @@ def run_peer_comparison_page():
 
                     # Load price data for chart
                     price_series = {}
+                    closes = {}
                     for ticker in all_tickers:
                         if ticker in company_data:
                             # Get price data
                             price_data = data_loader.get_historical_prices(ticker, start_date, end_date)
                             if not price_data.empty:
                                 # Normalize to percentage change from start
+                                closes[ticker] = close_series(price_data)
                                 first_price = price_data['Close'].iloc[0]
                                 price_series[ticker] = (price_data['Close'] / first_price - 1) * 100
 
@@ -303,6 +307,8 @@ def run_peer_comparison_page():
                         )
                     else:
                         st.warning("No performance data available.")
+
+                    render_correlations(closes, primary_ticker)
 
                 # Tab 2: Valuation Metrics
                 with tabs[1]:

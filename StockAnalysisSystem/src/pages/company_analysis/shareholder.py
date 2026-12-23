@@ -74,6 +74,35 @@ def _render_dividends(ticker: str, history: Dict[str, Any], price: float) -> Non
                "year; a payment more than twice the usual one counts as special.")
 
 
+def _render_projection(history: Dict[str, Any], payout: pd.DataFrame, price: float, annual: bool) -> None:
+    ratio = payout["payout_earnings"].iloc[-1] if annual and not payout.empty else None
+    projection = sr.project_dividends(history, ratio)
+    if not projection:
+        return
+    st.subheader("Dividend projection")
+    table = projection["table"]
+    if "growth" not in table:
+        why = (f"the dividend was cut or suspended in {history['last_cut']}" if projection["recent_cut"]
+               else "there are fewer than three full years of growth history")
+        st.caption(f"No growth path is shown: {why}. The last 12 months paid {fmt_price(projection['base'])} per share.")
+        return
+    shown = pd.DataFrame({
+        "Year ahead": table.index, "Dividend stays flat": table["flat"].map(fmt_price),
+        "Past growth fades out": table["growth"].map(fmt_price)})
+    if price:
+        shown["Yield on today's price"] = (table["growth"] / price).map(fmt_pct)
+    if "payout" in table:
+        shown["Payout if earnings stay flat"] = table["payout"].map(fmt_pct)
+    st.dataframe(shown, hide_index=True, key=f"{KEY}projection")
+    if "payout" in table and (table["payout"] > 1).any():
+        year = int(table.index[table["payout"] > 1][0])
+        st.markdown(f"{ICONS['watch']} On this path the dividend exceeds today's earnings "
+                    + (f"from year {year}" if year > 1 else "at once") + ": it needs profit growth.")
+    st.caption(f"Arithmetic, not a forecast: growth starts at {fmt_pct(projection['start_growth'])} (median of the past "
+               f"3, 5 and 10 years, at most {fmt_pct(sr.MAX_START_GROWTH, 0)}) and fades to "
+               f"{fmt_pct(sr.LONG_RUN_GROWTH)} in year {sr.PROJECTION_YEARS}. Special dividends are left out.")
+
+
 def _render_payout(payout: pd.DataFrame, use_cash_flow: bool, currency: str) -> None:
     st.subheader("Payout and buybacks")
     if payout.empty:
@@ -143,6 +172,7 @@ def render_company_shareholder(ticker: str, financial_data: Dict[str, Any], comp
     if is_quarterly(list(income.columns)):
         st.caption("Quarterly statements are selected: payout ratios of single quarters swing a lot.")
     _render_dividends(ticker, history, latest_close(price_data) or 0.0)
+    _render_projection(history, payout, latest_close(price_data) or 0.0, not is_quarterly(list(income.columns)))
     _render_payout(payout, use_cash_flow, (company_info or {}).get("currency") or "USD")
     _render_share_count(shares, diluted, payout, effect)
     st.caption("Sources: Yahoo Finance (dividend history, financial statements). Not investment advice.")
