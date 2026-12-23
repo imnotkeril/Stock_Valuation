@@ -2,7 +2,8 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
-## Excel model and past crises (2026-12-23)
+## Excel model, past crises, report library (2026-12-23)
+- Reports: **Save to library** keeps the finished files on this computer; saved reports can be downloaded again or deleted.
 - DCF tab: **download as Excel with formulas** - your current inputs, the forecast and the sensitivity grid recalculate in Excel.
 - Risk tab: **results in past crises** - revenue, profit, cash flow and dividends in 2008-2009, 2020-2021 and 2022-2023
   against the year before, from SEC annual reports.

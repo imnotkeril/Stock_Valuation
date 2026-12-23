@@ -222,6 +222,9 @@ Price forecasts (ARIMA, exponential smoothing, linear trend, random walk, machin
 FRED (free, no key); Prophet (needs `prophet`).
 
 ### Reports
+**Save to library** keeps a finished report with its date. **Saved reports** at the bottom of the page downloads the original
+files again or deletes them.
+
 Company, valuation, comparison and sector reports as **PDF, PowerPoint, Excel, CSV, JSON** or **HTML** downloads. PDF,
 PowerPoint and Excel are offered when their packages are installed (`fpdf2`, `python-pptx`, `openpyxl`). The HTML file is
 self-contained and opens in any browser. Every report carries the research-only disclaimer.

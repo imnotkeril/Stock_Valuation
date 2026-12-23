@@ -30,7 +30,7 @@ from StockAnalysisSystem.src.industry.universe import (
 )
 from StockAnalysisSystem.src.navigation import get_active_ticker
 from StockAnalysisSystem.src.pages import report_builder
-from StockAnalysisSystem.src.utils import report_layout
+from StockAnalysisSystem.src.utils import report_layout, report_library
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.export import (
     EXPORT_FORMATS,
@@ -435,6 +435,11 @@ def _render_result(report_type: str, current_params: Mapping[str, Any]) -> None:
         buttons.download_button(spec.label, data=files[fmt], file_name=generator.file_name(report, fmt),
                                 mime=spec.mime, key=f"{prefix}_download_{fmt}", on_click="ignore",
                                 icon=":material/download:")
+    if files and buttons.button("Save to library", key=f"{prefix}_save", icon=":material/bookmark_add:",
+                                help="Keeps these files on this computer, as they are now."):
+        report_library.save(report_type, report.title, files,
+                            {fmt: generator.file_name(report, fmt) for fmt in files})
+        st.toast("Report saved to the library.")
     if buttons.button("Clear", key=f"{prefix}_clear"):
         _results().pop(report_type, None)
         st.rerun()
@@ -470,6 +475,29 @@ def _preview(report: Report, prefix: str) -> None:
     st.caption(report.disclaimer)
 
 
+def _render_library() -> None:
+    """Saved reports: download the original files or delete them."""
+    saved = report_library.saved_reports()
+    if not saved:
+        return
+    with st.expander(f"Saved reports ({len(saved)})", icon=":material/bookmarks:"):
+        by_id = {item.folder.name: item for item in saved}
+        chosen = st.selectbox("Saved report", list(by_id), key="reports_library_pick",
+                              format_func=lambda key: f"{by_id[key].saved:%Y-%m-%d %H:%M} · {by_id[key].title}")
+        item = by_id[chosen]
+        st.caption(f"{item.report_type} report. The files are as they were on that day and are not updated.")
+        buttons = st.container(horizontal=True)
+        for fmt in (f for f in FORMAT_ORDER if f in item.files):
+            spec = EXPORT_FORMATS[fmt]
+            buttons.download_button(spec.label, data=item.read(fmt), file_name=item.files[fmt], mime=spec.mime,
+                                    key=f"reports_library_{fmt}", on_click="ignore", icon=":material/download:")
+        with buttons.popover("Delete", icon=":material/delete:"):
+            st.markdown("Delete this saved report for good?")
+            if st.button("Yes, delete", key="reports_library_delete", type="primary"):
+                report_library.delete(item)
+                st.rerun()
+
+
 def run_reports_page() -> None:
     """Render the reports page."""
     st.title("Reports")
@@ -480,6 +508,7 @@ def run_reports_page() -> None:
              "Sector": _sector_form}
     try:
         forms[report_type]()
+        _render_library()
     except Exception:  # never show a traceback to users
         logger.exception("Reports page failed")
         st.error("The reports page encountered an unexpected error. Please try different settings.")
