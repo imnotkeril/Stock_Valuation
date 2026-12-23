@@ -186,7 +186,7 @@ class UtilitiesValuation(EnergySectorValuation):
             opening *= 1 + g
         terminal_value = opening * (roe - terminal) / (ke - terminal)
         equity_part = present_value + terminal_value / (1 + ke) ** years
-        bridge = equity_bridge(rate_base * (1 - ratio) + equity_part, ctx.capital)
+        bridge = equity_bridge(rate_base * (1 - ratio) + equity_part, ctx.capital, ctx.investments)
         return {
             **bridge, "value_per_share": ctx.per_share(bridge["equity_value"]), "net_ppe": net_ppe,
             "deferred_tax_liabilities": deferred_tax, "rate_base": rate_base, "authorized_equity_ratio": ratio,

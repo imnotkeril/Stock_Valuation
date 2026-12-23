@@ -151,7 +151,7 @@ class MaterialsValuation(ManufacturingSectorValuation):
             return not_applicable("Operating profit is not positive at this metal price.")
         annual = ebit * (1 - ctx.tax_rate)
         annuity = (1 - (1 + rate) ** -life) / rate
-        bridge = equity_bridge(annual * annuity, ctx.capital)
+        bridge = equity_bridge(annual * annuity, ctx.capital, ctx.investments)
         return {
             **bridge, "value_per_share": ctx.per_share(bridge["equity_value"]), "annual_cash_flow": annual,
             "normalized_margin": margin, "commodity_price_change": change, "mine_life": life, "discount_rate": rate,

@@ -2,8 +2,8 @@
 How far the fair value was from later prices in the historical test (SPEC F37).
 
 Test of 2026-12-23: 24 dates from 2015 to 2026, the 50 largest companies of each sector, SEC data as filed.
-The number is the median distance to the price 12 months later, as a factor: 0.56 means that half of the values were
-within 1.56 times of that price, up or down, and half were further away. For comparison, "the price stays as it is"
+The number is the median distance to the price 12 months later, as a factor: 0.55 means that half of the values were
+within 1.55 times of that price, up or down, and half were further away. For comparison, "the price stays as it is"
 missed by 0.21. Only companies still listed today were tested.
 """
 
@@ -15,11 +15,11 @@ from StockAnalysisSystem.src.config import normalize_sector
 from StockAnalysisSystem.src.utils.financial_data import to_float
 
 TYPICAL_MISS: Dict[str, float] = {
-    "Communication Services": 0.87, "Consumer Discretionary": 0.68, "Consumer Staples": 0.52, "Energy": 0.78,
-    "Financials": 0.43, "Healthcare": 0.56, "Industrials": 0.79, "Materials": 0.66, "Real Estate": 0.35,
+    "Communication Services": 0.88, "Consumer Discretionary": 0.64, "Consumer Staples": 0.49, "Energy": 0.78,
+    "Financials": 0.43, "Healthcare": 0.56, "Industrials": 0.74, "Materials": 0.65, "Real Estate": 0.35,
     "Technology": 0.53, "Utilities": 0.40,
 }
-ALL_SECTORS_MISS = 0.56
+ALL_SECTORS_MISS = 0.55
 PRICE_STAYS_MISS = 0.21
 
 

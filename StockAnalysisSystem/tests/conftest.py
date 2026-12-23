@@ -48,6 +48,11 @@ def _offline(monkeypatch, tmp_path):
 
     monkeypatch.setattr(store, "DB_FILE", tmp_path / "universe" / "universe.db")
 
+    # Values must not change with the calendar: tests see the day the latest fiscal year ended.
+    from StockAnalysisSystem.src.valuation import timing
+
+    monkeypatch.setattr(timing, "years_since", lambda period_end: 0.0)
+
     def _no_network(*args, **kwargs):
         raise RuntimeError("Network access is disabled in tests")
 

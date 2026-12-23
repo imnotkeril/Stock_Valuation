@@ -26,7 +26,7 @@ def test_hand_computed_wacc():
     assert result["adjusted_beta"] == pytest.approx(beta)
     assert result["cost_of_equity"] == pytest.approx(ke)
     assert result["pre_tax_cost_of_debt"] == pytest.approx(0.06)
-    assert result["wacc"] == pytest.approx(0.75 * ke + 0.25 * 0.06 * 0.79)
+    assert result["wacc"] == pytest.approx(0.75 * ke + 0.25 * 0.06 * (1 - 0.25))  # marginal tax rate
     assert result["equity_basis"] == "market" and result["debt_weight"] == pytest.approx(0.25)
 
 

@@ -2,6 +2,11 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Valuation accuracy (2026-12-23)
+- DCF: the value is as of today instead of the last fiscal year end; cash arrives in the middle of the year.
+- Long-term securities and equity-method stakes count towards the equity value (Apple, Alphabet, Coca-Cola, Sempra).
+- Interest tax saving at the marginal rate of 25 %; the DCF tab deducts minority interest and preferred stock.
+
 ## Past accuracy and annual report facts (2026-12-23)
 - The fair value shows how far it usually was from the price 12 months later (historical test, by sector), on the page and in
   the reports. The texts under the label no longer read like a forecast.

@@ -135,7 +135,7 @@ class ManufacturingSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
         operating_wc = working_capital - cash  # cash is added back separately in the bridge
         intangibles = ctx.latest("balance_sheet", "goodwill_and_intangibles") or 0.0
         asset_value = ppe * factor + operating_wc + intangibles * 0.5
-        bridge = equity_bridge(asset_value, ctx.capital)
+        bridge = equity_bridge(asset_value, ctx.capital, ctx.investments)
         return {**bridge, "value_per_share": ctx.per_share(bridge["equity_value"]), "net_ppe": ppe,
                 "replacement_cost_factor": factor, "replacement_cost": ppe * factor,
                 "operating_working_capital": operating_wc, "intangibles_at_50pct": intangibles * 0.5,
@@ -150,7 +150,7 @@ class ManufacturingSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
             return not_applicable("Normalised operating margin is not positive.")
         nopat = revenue * margin * (1 - ctx.tax_rate)
         wacc = ctx.params["discount_rate"]
-        bridge = equity_bridge(nopat / wacc, ctx.capital)
+        bridge = equity_bridge(nopat / wacc, ctx.capital, ctx.investments)
         return {**bridge, "value_per_share": ctx.per_share(bridge["equity_value"]), "revenue": revenue,
                 "normalized_margin": margin, "normalized_nopat": nopat, "discount_rate": wacc,
                 "note": "Assumes no growth: value of current, mid-cycle earnings power only."}

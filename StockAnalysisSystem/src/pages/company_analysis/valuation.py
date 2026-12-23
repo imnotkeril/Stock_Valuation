@@ -58,6 +58,8 @@ from StockAnalysisSystem.src.utils.financial_data import cagr, get_latest, safe_
 from StockAnalysisSystem.src.valuation import capital
 from StockAnalysisSystem.src.valuation import liquidation as liq
 from StockAnalysisSystem.src.valuation.accuracy import accuracy_note
+from StockAnalysisSystem.src.valuation.capital import MARGINAL_TAX_RATE
+from StockAnalysisSystem.src.valuation.timing import elapsed_since_report, non_operating_investments
 
 logger = logging.getLogger("company_valuation")
 
@@ -252,7 +254,12 @@ def _render_dcf(ticker: str, financial_data: Dict[str, Any], company_info: Dict[
         st.warning(f"Terminal growth {terminal:.2%} is above the risk-free rate "
                    f"{components['risk_free_rate']:.2%}: stable growth should not exceed nominal economic "
                    "growth (the models cap it at the risk-free rate).")
-    net_debt = snapshot.get("net_debt")
+    balance = get_statement(financial_data, "balance_sheet")
+    other_claims = (max(get_latest(balance, "minority_interest") or 0.0, 0.0)
+                    + max(get_latest(balance, "preferred_stock") or 0.0, 0.0)
+                    - non_operating_investments(balance, sector))
+    net_debt = (snapshot.get("net_debt") or 0.0) + other_claims
+    elapsed = elapsed_since_report(get_statement(financial_data, "income_statement"))
     shares = snapshot.get("shares")
     if base_fcf <= 0:
         if sector == "Financials":  # already explained above; bank FCF is routinely negative
@@ -263,7 +270,7 @@ def _render_dcf(ticker: str, financial_data: Dict[str, Any], company_info: Dict[
     if discount <= terminal:
         st.warning("The discount rate must be higher than the terminal growth rate.")
         return
-    dcf = dcf_projection(base_fcf, growth, discount, terminal, years, net_debt, shares, fade=fade)
+    dcf = dcf_projection(base_fcf, growth, discount, terminal, years, net_debt, shares, fade=fade, elapsed=elapsed)
     if dcf is None:
         st.info("Shares outstanding are unavailable, so per-share value cannot be computed.")
         return
@@ -296,7 +303,7 @@ def _render_dcf(ticker: str, financial_data: Dict[str, Any], company_info: Dict[
     for g in terminal_grid:
         row = []
         for r in discount_grid:
-            point = dcf_projection(base_fcf, growth, r, g, years, net_debt, shares, fade=fade) if r > g else None
+            point = dcf_projection(base_fcf, growth, r, g, years, net_debt, shares, fade=fade, elapsed=elapsed) if r > g else None
             row.append(point["value_per_share"] if point else None)
         z.append(row)
     show_chart(sensitivity_heatmap(z, discount_grid, terminal_grid, "Sensitivity: value per share",
@@ -311,7 +318,7 @@ def _apv_inputs(financial_data: Dict[str, Any], snapshot: Dict[str, Optional[flo
                 components: Dict[str, Any]) -> Dict[str, Any]:
     """Default APV inputs: tax rate, cost of debt and beta from the shared cost of capital; debt and cash."""
     income = get_statement(financial_data, "income_statement")
-    return {"tax_rate": components["tax_rate"], "interest": abs(get_latest(income, "interest_expense") or 0.0),
+    return {"tax_rate": MARGINAL_TAX_RATE, "interest": abs(get_latest(income, "interest_expense") or 0.0),
             "debt": snapshot.get("total_debt") or 0.0, "cash": snapshot.get("cash") or 0.0,
             "cost_of_debt": components["pre_tax_cost_of_debt"], "beta": components["raw_beta"],
             "risk_free_rate": components["risk_free_rate"]}
@@ -396,7 +403,8 @@ def _render_method_differences(components: Dict[str, Any]) -> None:
             f"WACC {components['wacc']:.2%}. They differ in what they discount:\n\n"
             "- **DCF tab**: unlevered free cash flow (FCF + after-tax interest, latest year or a multi-year "
             "average, less stock-based compensation of the same years unless unticked) grown at one rate, "
-            "then a terminal value, discounted at the WACC.\n"
+            "then a terminal value, discounted at the WACC. Today's cash flow is carried forward as it is, so a "
+            "year of heavy investment lowers this value.\n"
             "- **APV tab**: unlevered free cash flow (3-year average FCF + after-tax interest) at the "
             "*unlevered* cost of equity, plus the present value of interest tax shields at the cost of debt "
             "(debt held constant, so the shields after the forecast are a level perpetuity).\n"

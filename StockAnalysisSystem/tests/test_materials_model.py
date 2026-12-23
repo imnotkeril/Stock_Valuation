@@ -67,12 +67,13 @@ def _dcf(model, data=None, **options):
 
 
 def test_scenario_dcf_by_hand(model):
-    # No growth: 225 a year for ever at 10 % = 2250; less debt 100 = 2150; 215 per share.
-    assert _dcf(model)["value_per_share"] == pytest.approx(215.0)
+    # No growth: 225 a year for ever at 10 % = 2250. Cash arrives in the middle of each year: x 1.1 ^ 0.5
+    # = 2359.82; less debt 100 = 2259.82; 225.98 per share.
+    assert _dcf(model)["value_per_share"] == pytest.approx(225.982, abs=1e-3)
     # Swing 10 %: EBIT 200 / 300 / 400 -> 150 / 225 / 300 after tax; the average is the base again.
     dcf = _dcf(model, price_swing=0.10)
-    assert [s["value_per_share"] for s in dcf["scenarios"]] == pytest.approx([140.0, 215.0, 290.0])
-    assert dcf["value_per_share"] == pytest.approx(215.0)
+    assert [s["value_per_share"] for s in dcf["scenarios"]] == pytest.approx([147.321, 225.982, 304.643], abs=1e-3)
+    assert dcf["value_per_share"] == pytest.approx(225.982, abs=1e-3)
 
 
 def test_growth_needs_capital(model):
@@ -80,14 +81,14 @@ def test_growth_needs_capital(model):
     # FCFF margin = 22.5 % - 0.02 / 1.02 x 1.0 = 20.5392 %; EV = 1000 x 1.02 x 0.205392 / 0.08 = 2618.75.
     dcf = _dcf(model, revenue_growth=0.02, terminal_growth=0.02)
     assert dcf["capital_per_revenue"] == pytest.approx(1.0)
-    assert dcf["value_per_share"] == pytest.approx((2618.75 - 100) / 10)
+    assert dcf["value_per_share"] == pytest.approx((2618.75 * 1.1 ** 0.5 - 100) / 10)
 
 
 def test_scenario_value_is_never_below_zero(model):
-    # Debt 1600: low scenario 1500 - 1600 < 0 counts as zero, not as a loss.
+    # Debt 1600: the low scenario, 1573.2 - 1600 < 0, counts as zero, not as a loss.
     dcf = _dcf(model, _company(debt=1600.0), price_swing=0.10)
-    assert [s["value_per_share"] for s in dcf["scenarios"]] == pytest.approx([0.0, 65.0, 140.0])
-    assert dcf["value_per_share"] == pytest.approx(0.5 * 65 + 0.25 * 140)
+    assert [s["value_per_share"] for s in dcf["scenarios"]] == pytest.approx([0.0, 75.982, 154.643], abs=1e-3)
+    assert dcf["value_per_share"] == pytest.approx(0.5 * 75.982 + 0.25 * 154.643, abs=1e-3)
     assert _dcf(model, _company(debt=9000.0))["value_per_share"] is None
 
 
