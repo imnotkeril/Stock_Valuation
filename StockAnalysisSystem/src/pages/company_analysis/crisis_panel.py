@@ -51,7 +51,7 @@ def render_crisis_results(ticker: str, lender: bool = False) -> None:
     items = [item for item in ITEMS if not (lender and item in ("Operating income", "Operating cash flow"))]
     st.dataframe(pd.DataFrame({
         "Result": [*items, "Revenue back at the old level"],
-        **{f"{row['crisis'].name} (vs {row['crisis'].base_year})":
+        **{f"{row['crisis'].years[0]}-{row['crisis'].years[-1]} vs {row['crisis'].base_year}":
            [*(effect_text(row["effects"].get(item)) for item in items), recovery_text(row["effects"].get("Revenue"))]
            for row in rows},
     }), hide_index=True, width="stretch", key="risk_crises_table")
@@ -59,6 +59,8 @@ def render_crisis_results(ticker: str, lender: bool = False) -> None:
     if missing:
         st.caption(f"No figures for: {', '.join(missing)}. Structured SEC data starts with reports for 2009, which "
                    "for most companies do not reach back to 2007.")
-    st.caption("Worst fiscal year of the crisis against the year before it, in reported dollars without inflation. "
+    st.caption("Financial crisis, COVID-19, and the 2022 rise of prices and rates: worst fiscal year against the year "
+               "before, in reported dollars without inflation. "
                "Dividends paid are the total, so fewer shares also lower them. Acquisitions and sales of businesses are "
-               "included. 2021 was itself a weak year for companies that COVID-19 hit hard. It describes the past and does not change the fair value. Source: SEC EDGAR annual reports.")
+               "included. 2021 was itself a weak year for companies that COVID-19 hit hard. It describes the past and does "
+               "not change the fair value. Source: SEC EDGAR annual reports.")
