@@ -8,6 +8,7 @@ import pytest
 from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
 from StockAnalysisSystem.src.pages.screening import stock_screener as ss
 from StockAnalysisSystem.src.pages.screening import valuation_filter as vf
+from StockAnalysisSystem.src.utils import parallel
 from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
 
 TICKERS = ["AAPL", "MSFT", "JPM", "XOM", "NEE", "PLD", "JNJ", "CAT"]
@@ -20,9 +21,9 @@ def test_parallel_map_keeps_input_order_and_reports_every_item():
         time.sleep(0.02 * (5 - x))  # later items finish first
         return x * x
 
-    out = ss.parallel_map(slow_square, [1, 2, 3, 4], workers=4,
+    out = parallel.parallel_map(slow_square, [1, 2, 3, 4], workers=4,
                           progress_callback=lambda done, total, label: seen.append((done, total)),
-                          limiter=ss.RateLimiter(0))
+                          limiter=parallel.RateLimiter(0))
     assert out == [1, 4, 9, 16]
     assert seen == [(1, 4), (2, 4), (3, 4), (4, 4)]
 
@@ -33,8 +34,8 @@ def test_parallel_map_turns_a_failure_into_none():
             raise ValueError("bad ticker")
         return x
 
-    assert ss.parallel_map(boom, [1, 2, 3], workers=3) == [1, None, 3]
-    assert ss.parallel_map(boom, [1, 2, 3], workers=1) == [1, None, 3]
+    assert parallel.parallel_map(boom, [1, 2, 3], workers=3) == [1, None, 3]
+    assert parallel.parallel_map(boom, [1, 2, 3], workers=1) == [1, None, 3]
 
 
 def test_parallel_map_uses_several_threads():
@@ -44,14 +45,14 @@ def test_parallel_map_uses_several_threads():
         names.add(threading.current_thread().name)
         time.sleep(0.05)
 
-    ss.parallel_map(record, range(6), workers=3, limiter=ss.RateLimiter(0))
+    parallel.parallel_map(record, range(6), workers=3, limiter=parallel.RateLimiter(0))
     assert len(names) > 1
 
 
 def test_rate_limiter_spaces_task_starts():
     # Six starts 20 ms apart cannot all happen in less than 5 x 20 ms, however many workers run.
     begin = time.monotonic()
-    ss.parallel_map(lambda _: None, range(6), workers=6, limiter=ss.RateLimiter(0.02))
+    parallel.parallel_map(lambda _: None, range(6), workers=6, limiter=parallel.RateLimiter(0.02))
     assert time.monotonic() - begin >= 0.08  # 5 gaps x 20 ms, minus Windows clock resolution (~15 ms)
 
 

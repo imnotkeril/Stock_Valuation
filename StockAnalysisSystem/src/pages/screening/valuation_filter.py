@@ -15,15 +15,14 @@ from StockAnalysisSystem.src.config import (
 )
 from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
 from StockAnalysisSystem.src.pages.screening.stock_screener import (
-    DEFAULT_WORKERS,
     get_stock_universe,
     get_stocks_by_sector,
     get_stocks_by_sector_and_subsector,
-    parallel_map,
     progress_reporter,
 )
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import build_financial_data, cagr, get_series
+from StockAnalysisSystem.src.utils.parallel import DEFAULT_WORKERS, parallel_map
 from StockAnalysisSystem.src.utils.rates import risk_free_rate
 from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
 from StockAnalysisSystem.src.valuation import capital

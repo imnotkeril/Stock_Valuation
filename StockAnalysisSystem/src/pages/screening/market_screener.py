@@ -33,9 +33,11 @@ from StockAnalysisSystem.src.scoring.scorecard import (
     PROFILES,
     build_scorecard,
 )
+from StockAnalysisSystem.src.universe import value_run
 from StockAnalysisSystem.src.universe.build import RefreshError, refresh_universe
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils import user_store
+from StockAnalysisSystem.src.utils.data_loader import DataLoader
 
 logger = logging.getLogger(__name__)
 
@@ -316,6 +318,42 @@ def _refresh_button(label: str) -> None:
     st.rerun()
 
 
+def _render_value_run() -> None:
+    """Fair values of the S&P 500 for today, stored in the value history (SPEC F52)."""
+    symbols = value_run.members()
+    if not symbols:
+        return
+    with st.expander("Value the S&P 500"):
+        st.markdown("Runs the sector model of every member and adds price and fair value of today to its history "
+                    "(Company Analysis, Valuation, History). A run takes 3 to 4 minutes.")
+        todo = value_run.pending(symbols)
+        st.write(f"Valued today: {len(symbols) - len(todo)} of {len(symbols)}.")
+        if failed := st.session_state.pop("ms_value_failed", None):
+            st.warning(f"No value for {len(failed)}: {', '.join(failed[:20])}{' ...' if len(failed) > 20 else ''}. "
+                       "Start again to retry them.")
+        if refused := st.session_state.pop("ms_value_refused", None):
+            st.warning(refused)
+        if config.OFFLINE_MODE:
+            st.caption("Offline mode is on: only cached companies can be valued.")
+        if not todo:
+            return
+        start, stop = st.columns(2)
+        started = start.button("Value the S&P 500" if len(todo) == len(symbols) else f"Continue with {len(todo)}",
+                               key="ms_value_run", icon=":material/play_arrow:")
+        if not started:
+            return
+        # Any click reruns the page, which ends the run at its next progress step; finished companies are stored
+        stop.button("Stop", key="ms_value_stop", icon=":material/stop:")
+        bar = st.progress(0.0, text="Starting ...")
+        try:
+            st.session_state["ms_value_failed"] = value_run.run(
+                todo, DataLoader(),
+                lambda done, total, symbol: bar.progress(done / total, f"{symbol}: {done} of {total}"))
+        except value_run.ProviderRefuses as exc:
+            st.session_state["ms_value_refused"] = str(exc)
+    st.rerun()
+
+
 def _render_empty() -> None:
     st.info("The company universe has not been downloaded yet. The first download covers about 3,500 US-listed "
             "companies and takes around 6 minutes; later updates take 2 to 3. If it is interrupted, start it again: "
@@ -486,5 +524,6 @@ def run_market_screener_page() -> None:
         _render_changes(cards)
     _render_method()
     _refresh_button("Update data")
+    _render_value_run()
     st.caption("Sources: Yahoo Finance (quotes, prices), SEC EDGAR (annual reports), Wikipedia, CC BY-SA "
                "(S&P 500 members). For research and education only, not investment advice.")

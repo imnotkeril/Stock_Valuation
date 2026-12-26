@@ -2,11 +2,15 @@
 
 import sqlite3
 
+import pandas as pd
 import pytest
+import streamlit as st
 
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils import history_store as hs
+from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.tests.app_driver import open_company
+from StockAnalysisSystem.tests.offline import OfflineDataLoader
 
 RESULT = {"current_price": 100.0, "value_per_share": 80.0, "model": "M", "assumptions": {"risk_free_rate": 0.05},
           "valuation_summary": {"min": 60.0, "max": 95.0},
@@ -86,6 +90,16 @@ def test_opening_a_company_records_the_value_shown():
     assert len(found) == 1 and hs.symbols() == {"AAPL"}
     shown = next(m.value for m in at.metric if m.label == "Weighted fair value")
     assert shown == f"${found['fair_value'].iloc[0]:,.2f}"
+
+
+def test_value_from_incomplete_data_is_not_recorded(monkeypatch):
+    real = OfflineDataLoader.get_financial_statements
+    monkeypatch.setattr(DataLoader, "get_financial_statements", lambda self, ticker, kind, period="annual":
+                        pd.DataFrame() if kind == "balance" else real(self, ticker, kind, period))
+    st.cache_data.clear()  # another test may have loaded this company
+    at = open_company("AAPL")
+    st.cache_data.clear()
+    assert not at.exception and hs.symbols() == set()
 
 
 def test_quarterly_statements_are_not_recorded():

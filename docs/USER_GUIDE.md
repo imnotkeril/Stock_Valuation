@@ -71,7 +71,7 @@ tables) stay while you look at another section. A new company starts from its ow
 | Overview | Price chart with moving averages, key statistics, **company rating**, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators |
 | Business | What the company does; **products and regions**: revenue by segment, product and region from the last annual report (button) |
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, ratios vs. sector benchmarks with the **A1-A4 / P1-P4 liquidity grouping**, **10-year history** from SEC EDGAR (button) |
-| Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Adjustments** (what-if) |
+| Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Adjustments** (what-if), **History** (what the app showed on earlier days) |
 | Opinions | What others think: **Brokers** (analyst consensus), **Insiders** (with `FINNHUB_API_KEY`) |
 | Management | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
 | Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios, **results in past crises**, **sensitivity to the economy** |
@@ -92,6 +92,13 @@ tables) stay while you look at another section. A new company starts from its ow
 - **Past accuracy** says how far the fair value usually was from the price 12 months later, by sector. In the historical
   test half of the values were further away than the range shown. The label compares price and model value; it is not
   a forecast.
+
+#### History tab
+- Price, fair value, range, label and confidence are stored once a day when you open a company with complete annual
+  statements. Days you did not open it stay empty: nothing is filled in afterwards.
+- A dotted line marks the day the valuation method changed, so a jump there is ours and not the company's.
+- **Delete history** removes one company or all of them, for good. The data is in
+  `StockAnalysisSystem/src/data/user/history.db`; "Clear cached data" does not touch it.
 
 #### DCF tab
 - The cash flow is **unlevered** (interest added back after tax). This is a change from earlier versions, which
@@ -214,6 +221,8 @@ yield, earnings quality and momentum. Each score is a percentile: 90 means bette
 - **Similar companies**: groups of companies with similar size, margin, growth, valuation, debt, volatility and dividend inside
   one sector, and the ten closest companies to the one you choose. Similar numbers do not mean the same business.
 - **What changed**: differences between any two update dates (needs at least two).
+- **Value the S&P 500** adds today's price and fair value of every member to its history (3 to 4 minutes). **Stop** keeps what is
+  finished, and the next start continues with the rest. When Yahoo Finance refuses requests, the run stops by itself.
 - Companies with too little data are listed without a rating. How well the rating worked in the past is in
   [METHODOLOGY.md section 9.8](METHODOLOGY.md#98-historical-test-of-the-rating).
 

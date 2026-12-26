@@ -9,6 +9,7 @@ schema version.
 from __future__ import annotations
 
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -34,6 +35,9 @@ MIGRATIONS = (
 )
 
 
+_MIGRATION_LOCK = threading.Lock()
+
+
 class NewerHistoryFile(RuntimeError):
     """The file was written by a later version of the application."""
 
@@ -47,15 +51,24 @@ def _connect() -> Iterator[sqlite3.Connection]:
     path().parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path(), timeout=10)
     try:
-        version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version > len(MIGRATIONS):
-            raise NewerHistoryFile("The value history was written by a newer version of this application.")
-        for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
-            connection.executescript(f"BEGIN; {script} PRAGMA user_version = {number}; COMMIT;")
+        with _MIGRATION_LOCK:  # the S&P 500 run writes from several threads
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version > len(MIGRATIONS):
+                raise NewerHistoryFile("The value history was written by a newer version of this application.")
+            for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
+                connection.executescript(f"BEGIN; {script} PRAGMA user_version = {number}; COMMIT;")
         with connection:  # commit or roll back
             yield connection
     finally:
         connection.close()
+
+
+def missing_data(financial_data: Mapping[str, Any], prices: Any) -> List[str]:
+    """
+    Inputs that did not arrive. Such a value must not be stored: it would look like any other day in the history.
+    """
+    inputs = {name: financial_data.get(name) for name in ("income_statement", "balance_sheet", "cash_flow")}
+    return [name for name, data in {**inputs, "prices": prices}.items() if data is None or data.empty]
 
 
 def value_row(symbol: str, result: Mapping[str, Any], day: Optional[str] = None) -> Optional[dict]:

@@ -61,6 +61,7 @@ from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import (
     get_valuation_factory,
     render_sector_valuation,
 )
+from StockAnalysisSystem.src.pages.company_analysis.value_history_panel import render_value_history
 from StockAnalysisSystem.src.utils.financial_data import cagr, get_latest, safe_divide, to_float
 from StockAnalysisSystem.src.valuation import capital
 from StockAnalysisSystem.src.valuation import liquidation as liq
@@ -119,6 +120,7 @@ def render_company_valuation(ticker: str, financial_data: Dict[str, Any], compan
         ("Models", models),
         ("Adjustments", partial(render_adjustments, ticker, financial_data,
                                 canonical_sector(company_info, financial_data), snapshot)),
+        ("History", partial(render_value_history, ticker)),
     ], VALUATION_TABS)
 
 

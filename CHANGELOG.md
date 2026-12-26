@@ -2,6 +2,11 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Value history (2026-12-26)
+- The app stores price, fair value, range, label and confidence of a company once a day when you open it. New tab **Valuation,
+  History** shows them as a chart and a table and marks the day the method changed.
+- Market Screener: **Value the S&P 500** does the same for every member, with stop and resume; **What changed** compares any two dates.
+
 ## Price against the model (2026-12-26)
 - The label of a valuation now says where the price stands: **Far below, Below, Close to, Above, Far above model value**. The bands,
   the colours and the values did not change. Buy, Hold and Sell are shown only as words of brokers.

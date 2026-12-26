@@ -276,7 +276,7 @@ def _record_view(bundle: Dict[str, Any]) -> None:
         watchlist.record_view(bundle['ticker'], bundle['company_info'].get('name'))
     except OSError as e:
         logger.warning(f"Recent companies not saved: {e}")
-    if bundle['period'] == 'annual' and not bundle['warnings']:  # values are based on complete annual statements
+    if bundle['period'] == 'annual' and not bundle['warnings']:
         _record_value(bundle)
 
 
@@ -285,6 +285,8 @@ def _record_value(bundle: Dict[str, Any]) -> None:
     from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import base_valuation
     from StockAnalysisSystem.src.utils import history_store
     try:
+        if history_store.missing_data(bundle['financial_data'], bundle['price_data']):
+            return
         history_store.record(bundle['ticker'], base_valuation(bundle['ticker'], bundle['financial_data'],
                                                               bundle['company_info']))
     except Exception as e:  # noqa: BLE001 - unreadable file, full disk, newer version
