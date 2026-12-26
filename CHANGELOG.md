@@ -2,6 +2,12 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## What brokers think (2026-12-27)
+- **Opinions** starts with **Overall Picture**: price, our value with its usual miss and every current broker target on one scale,
+  and "Where we differ and why" with the parts that can be calculated (time, growth).
+- **Brokers** lists the last target of every firm with its change, the distance to the price and to our value, and how far earlier
+  targets of that firm on this company missed. Below: targets and price over five years, changes of the estimates.
+
 ## Price forecasts in the background (2026-12-26)
 - **Forecasting** is the last page of the menu, and its price models are the last tab, **Experimental: price models**.
 - After a run the page says whether the models were closer to the real price than "the price does not change" on past periods they

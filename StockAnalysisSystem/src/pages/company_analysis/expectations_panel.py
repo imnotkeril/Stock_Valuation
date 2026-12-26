@@ -123,7 +123,7 @@ def ladder_figure(rows: List[Dict[str, Any]], title: str, axis: str) -> go.Figur
 # ---------------------------------------------------------------------------
 # Page
 # ---------------------------------------------------------------------------
-def _answers(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any]) -> List[Implied]:
+def price_answers(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any]) -> List[Implied]:
     signature = (ticker, _fingerprint(financial_data))
     stored = st.session_state.get(f"{KEY}memo") or {}
     if stored.get("signature") != signature:
@@ -237,7 +237,7 @@ def render_expectations(ticker: str, financial_data: Dict[str, Any], company_inf
     if is_quarterly(get_statement(financial_data, "income_statement").columns):
         st.info("Choose annual financial statements in the sidebar: this page needs full years.")
         return
-    answers = _answers(ticker, financial_data, company_info)
+    answers = price_answers(ticker, financial_data, company_info)
     if not answers:
         st.info("No market price, or no method of this company depends on growth, margin or return on equity.")
         return

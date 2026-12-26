@@ -52,7 +52,7 @@ COMPANY_SECTIONS: Dict[str, Tuple[str, str]] = {
     "Business": (_PACKAGE + "sections", "render_business"),
     "Financials": (_PACKAGE + "financials", "render_company_financials"),
     "Valuation": (_PACKAGE + "valuation", "render_company_valuation"),
-    "Opinions": (_PACKAGE + "sections", "render_opinions"),
+    "Opinions": (_PACKAGE + "opinions", "render_opinions"),
     "Management": (_PACKAGE + "sections", "render_management"),
     "Risk": (_PACKAGE + "risk", "render_company_risk"),
     "Reports and News": (_PACKAGE + "sections", "render_reports_and_news"),

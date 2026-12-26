@@ -542,6 +542,27 @@ valuation. It never changes the fair value.
 - Free cash flow margin: the value of the business is proportional to it, so the answer is exact; searched up to 70 % of revenue.
 - Growth is compared with other companies (9.17) as an average over 5 and 10 years, not by the first year.
 
+### 9.19 Price targets of brokers (`utils/broker_targets.py`, `pages/company_analysis/opinions/`)
+Outside opinion: it never enters the fair value, the rating or the label.
+- **Source:** Yahoo Finance (`upgrades_downgrades`), from 2012 on for most large companies. Names of one house are joined (for
+  example "JPMorgan" and "JP Morgan"). A target of zero means that none was given.
+- **Splits:** Yahoo keeps some targets as they were given and has restated others. A target within 60 days of a split takes the basis
+  that fits the price; one that is unclear and lies 60 to 400 days before a split is dropped.
+- **Middle target:** median of the last target per firm, not older than 12 months. Older ones are shown as such.
+- **Record:** each target older than a year against the price 12 months later (last close within the window), `|price / target - 1|`,
+  next to the same distance for "the price does not change"; and how often the price touched the target within the year. Medians.
+  At least 5 targets, else "Little history". Targets mostly lie above the price, so rising years make them look good.
+- **Checked on 2026-12-27** on 17 large companies with a year of data: closer than "the price does not change" on 11. Apple 16 %
+  against 27 %, JPMorgan 15 % against 25 %, but Exxon 16 % against 14 %.
+
+**Where we differ.** The distance between the middle target and our value is taken apart only where it can be calculated:
+- *Time:* the target is a price in 12 months. `target - target / (1 + our cost of equity)`.
+- *Growth:* the analysts' revenue growth of this and next fiscal year replaces ours in the cash flow method, later years keep our
+  growth. Every later cash flow and the terminal value move with the revenue level; margins, discount rate and the other methods stay.
+  Not for banks, insurers and regulated utilities, whose main method does not start from revenue.
+- *The rest* (later growth, margins, discount rate, multiples) is not split, because brokers do not publish these figures here. The
+  two parts are calculated one at a time, so they need not add up exactly.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed

@@ -281,6 +281,43 @@ def _margin(key: str, methods: Mapping[str, Any], parameters: Mapping[str, Any],
 
 
 # ---------------------------------------------------------------------------
+# Growth of somebody else in our model
+# ---------------------------------------------------------------------------
+def value_with_growth(base: Mapping[str, Any], rates: Sequence[float]) -> Optional[Dict[str, Any]]:
+    """
+    The weighted fair value when revenue grows by ``rates`` in the first years and by our own rates afterwards.
+
+    Margins, discount rate and the other methods stay. Cash flows are proportional to revenue, so every later flow and the
+    terminal value move with the revenue level reached. None when no weighted method depends on revenue growth (banks,
+    insurers, regulated utilities) or the cash flow method gives no value.
+    """
+    methods = base.get("valuation_methods") or {}
+    weights = (base.get("valuation_summary") or {}).get("weights") or {}
+    key = next((k for k in CASH_FLOW_METHODS if k in methods and weights.get(k)), None)
+    fair = to_float(base.get("value_per_share"))
+    if key is None or fair is None or not rates or "regulated_asset_base" in methods:
+        return None
+    used = methods[key]
+    flows = used.get("projections") or []
+    business, equity, value = (to_float(used.get(k)) for k in ("enterprise_value", "equity_value", "value_per_share"))
+    if len(flows) <= len(rates) or not business or not equity or not value:
+        return None
+    level, new_business, counted = 1.0, 0.0, 0.0
+    ours = [to_float(flow.get("growth")) for flow in flows[:len(rates)]]
+    if None in ours:
+        return None
+    for flow, theirs, own in zip(flows, rates, ours):
+        level *= (1 + theirs) / (1 + own)
+        present = to_float(flow.get("present_value"), 0.0)
+        new_business += present * level
+        counted += present
+    new_business += (business - counted) * level
+    changed = value * (equity + new_business - business) / equity
+    return {"value": fair + weights[key] * (changed - value), "ours": ours, "method": used.get("method") or key,
+            "method_value": changed}
+
+
+# ---------------------------------------------------------------------------
 # The company's own record
 # ---------------------------------------------------------------------------
 def latest_revenue(financial_data: Mapping[str, Any]) -> Optional[float]:

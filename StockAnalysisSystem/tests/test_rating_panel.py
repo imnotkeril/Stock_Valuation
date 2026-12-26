@@ -63,7 +63,7 @@ def test_second_share_class_uses_the_rated_one(snapshot):  # noqa: F811
 def test_overview_without_snapshot_explains_the_download():
     at = open_company("AAPL")
     assert any("Ratings need the company universe" in i.value for i in at.info)
-    open_section(at, "Opinions")
+    open_section(at, "Opinions", "Brokers")
     labels = {m.label: m.value for m in at.metric}
     assert labels["Analysts"] == "24" and labels["Mean rating"] == "Buy" and labels["Our fair value"].startswith("$")
 

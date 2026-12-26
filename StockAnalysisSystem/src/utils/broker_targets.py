@@ -189,6 +189,20 @@ def target_summary(current: pd.DataFrame) -> Dict[str, Any]:
     return {"count": len(fresh), "median": float(fresh.median()), "low": float(fresh.min()), "high": float(fresh.max())}
 
 
+def median_path(history: pd.DataFrame, start: pd.Timestamp) -> pd.Series:
+    """Middle target at every month end since ``start``: the last target per firm of the twelve months before."""
+    given = history[history["target"].notna()]
+    if given.empty:
+        return pd.Series(dtype=float)
+    months = pd.date_range(start, given["date"].max(), freq="ME").union([given["date"].max()])
+    values = {}
+    for month in months:
+        known = given[(given["date"] <= month) & (given["date"] >= month - pd.DateOffset(months=STALE_MONTHS))]
+        if not known.empty:
+            values[month] = float(known.drop_duplicates("firm")["target"].median())  # newest first
+    return pd.Series(values, dtype=float)
+
+
 # ---------------------------------------------------------------------------
 # Record
 # ---------------------------------------------------------------------------

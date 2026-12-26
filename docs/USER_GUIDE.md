@@ -72,7 +72,7 @@ tables) stay while you look at another section. A new company starts from its ow
 | Business | What the company does; **products and regions**: revenue by segment, product and region from the last annual report (button) |
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, ratios vs. sector benchmarks with the **A1-A4 / P1-P4 liquidity grouping**, **10-year history** from SEC EDGAR (button) |
 | Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Expectations** (what the price needs), **Adjustments** (what-if), **History** (what the app showed on earlier days) |
-| Opinions | What others think: **Brokers** (analyst consensus), **Insiders** (with `FINNHUB_API_KEY`) |
+| Opinions | What others think: **Overall Picture** (everyone on one price scale, where we differ), **Brokers** (targets firm by firm with their record), **Insiders** (with `FINNHUB_API_KEY`) |
 | Management | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
 | Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios, **results in past crises**, **sensitivity to the economy** |
 | Reports and News | **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
@@ -188,7 +188,7 @@ Loads annual reports from SEC EDGAR on request (needs `SEC_EDGAR_USER_AGENT`) an
 #### Rating, consensus, events
 - **Company rating** compares the company with others (100 is best); it needs a Market Screener update. See
   [Market Screener](#market-screener). It is separate from the fair value: a good company can be expensive.
-- **Analyst consensus** shows brokers' targets next to the model's fair value. It is an outside opinion and feeds nothing.
+- **Opinions, Brokers** shows brokers' targets next to the model's fair value and how far earlier targets missed. It is an outside opinion and feeds nothing.
 - **Events and earnings reactions**: next earnings and dividend dates, and how the share moved after past reports compared
   with its sector ETF.
 
