@@ -29,3 +29,23 @@ The software was built from textbook methods, not from these notes; this file ma
 
 Out of scope by SPEC §6: portfolio optimisation (Markowitz, Black-Litterman, Kelly), GARCH family,
 microstructure / HFT, stat-arb, macro (Notion Macro folder; owner dropped MacroLens ideas).
+
+## Update 2026-12-26: Notion guides and GitHub stars
+Read in Notion: "Finance clerk guide" and its main pages on company valuation, red flags, factor investing, S&P 500 sectors and the list of models. Not read: the university notes, "Оценка бизнеса", "Практические рекомендации по оценке бизнеса" and "Top 60 Quantitative Trading Research Ideas".
+Closed since the table above: insider transactions, value adjustments, liquidation value, A1-A4 / P1-P4 grouping.
+Already present: Rule of 40, bank efficiency ratio, EV/FCF, labour productivity, Beneish, Piotroski, the factor blocks (quality, value, growth, safety, momentum).
+
+| Still missing | Guide | Data |
+|---|---|---|
+| One red-flag checklist with trends (receivables or inventory growing faster than sales, profit up while cash flow falls, goodwill share, short interest, auditor change, restatement) | Красные флаги | statements, yfinance, SEC 8-K item codes |
+| Multiples against the company's own past | Финансовые мультипликаторы | prices and SEC history |
+| ROIC minus WACC over years | Акции в секторах | statements |
+| Order backlog | Секторы S&P 500 | SEC `RevenueRemainingPerformanceObligation`, found for BA, LMT, CRM |
+| P/TBV and ROTCE for banks | Специфика оценки по типам бизнеса | statements |
+| Own models for Materials and Utilities | Секторы S&P 500, the original brief | statements; changes fair values |
+
+Blocked: CET1 / Tier 1 is not in the SEC company facts of JPM and BAC either. Same-store sales, churn, ARPU and drug pipelines have no free structured source.
+
+GitHub stars (`imnotkeril/awesome-stars`, 425 repositories, judged by category and description only):
+- this app: FinanceDatabase, fja05680/sp500, alphalens-reloaded, FinceptTerminal, Financial-Modeling-Prep-API, anthropics/financial-services, TradingAgents, FinGPT, lightweight-charts, awesome-quant;
+- Portfolio app: quantstats, ffn, FinQuant, gs-quant; MacroLens: fredapi.
