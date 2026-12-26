@@ -139,7 +139,7 @@ APV is not shown for banks and insurers (the tab says so).
 ## 6. Sector models and blending weights
 
 Every sector model returns the same result: one value per method, a weighted fair value, upside versus the
-price, and a recommendation (section 7). **Weights are normalised over the methods that actually ran**
+price, and a label (section 7). **Weights are normalised over the methods that actually ran**
 (`base_valuation.summarize_valuations`). A method that cannot be computed (missing inputs) is excluded
 and listed, so the table below need not sum to 1 for every company. Subsector tables override the default.
 
@@ -191,7 +191,7 @@ Method notes that change the number:
   replacement cost. Cyclical margins are averaged over all years. Materials companies have their own model.
 - **Retail.** Same-store growth on the mature base plus the NPV of new units (value / (1 + r) minus build cost).
 
-## 7. Relative valuation, recommendation and confidence
+## 7. Relative valuation, label and confidence
 
 ### 7.1 Multiples used for the relative leg
 
@@ -207,17 +207,20 @@ Method notes that change the number:
   dropped. The "Used" column shows what was applied; averages use only the multiples used.
 - **Implausible values** outside 0.01x-20x of the share price are treated as failed inputs, not as valuations.
 
-### 7.2 Recommendation thresholds (`base_valuation.RECOMMENDATION_THRESHOLDS`)
+### 7.2 Price against the model: thresholds (`base_valuation.RECOMMENDATION_THRESHOLDS`)
 
 Upside = fair value / price - 1 (weighted fair value).
 
 | Upside | Label |
 |---|---|
-| at least +25 % | Strong Buy |
-| at least +10 % | Buy |
-| at least -10 % | Hold |
-| at least -25 % | Reduce |
-| below -25 % | Sell |
+| above +25 % | Far below model value |
+| above +10 % | Below model value |
+| above -10 % | Close to model value |
+| above -25 % | Above model value |
+| the rest | Far above model value |
+
+The label describes the price, not an action: Buy, Hold and Sell are words of brokers and appear only for them. When
+|ln(fair value / price)| is smaller than ln(1 + miss) of the sector (section 7.3), the note says that the gap says little.
 
 Upside above +-100 % is reported as implausible and asks the user to check the inputs.
 
@@ -232,8 +235,8 @@ Each condition adds penalty points. 0 points = High, 1 = Medium, 2 or more = Low
 - Fewer than three annual statements: 1 point.
 - Upside beyond +-100 %: 2 points.
 
-With Low confidence the Buy and Sell labels are softened to "Below model value" and "Above model value";
-Hold is unchanged. The reasons are listed next to the badge.
+With Low confidence "Far below" and "Far above" are softened to "Below model value" and "Above model value" with a neutral
+colour; "Close to model value" is unchanged. The reasons are listed next to the badge.
 
 **Past accuracy** (`valuation/accuracy.py`): miss = exp(median |ln(fair value / price 12 months later)|) - 1, by sector, from a
 test on 24 dates (2015-2026) with SEC data as filed; range = fair value / (1 + miss) to fair value x (1 + miss). All sectors:
@@ -386,7 +389,7 @@ and prospective liquidity A3 - P3.
 
 ### 9.7 Company rating (`scoring/`, `universe/`)
 
-The rating compares companies with each other. It never feeds a fair value or the Buy / Sell label.
+The rating compares companies with each other. It never feeds a fair value or the label.
 
 - **Universe**: US-listed companies with a market cap of $300M or more and a price of $1 or more (Yahoo screener), one share
   class per company. Annual fundamentals come from SEC XBRL frames, prices from Yahoo. "Top 1000" and "Top 3000" are ranks by
@@ -435,7 +438,7 @@ date. IC = rank correlation between score and return; t-values are Newey-West. A
 
 ### 9.10 Macro context (`utils/macro.py`)
 
-Context only: nothing here feeds a fair value, a rating or the Buy / Sell label.
+Context only: nothing here feeds a fair value, a rating or the label.
 
 - Recession probability 12 months ahead: `Phi(-0.5333 - 0.6330 x spread)`, spread = monthly average of the 10-year minus 3-month
   Treasury yield (Estrella and Mishkin 1996, coefficients of the New York Fed).
@@ -457,7 +460,7 @@ operating income reaches zero or no longer covers interest.
 
 ### 9.13 Links with the economy and with peers (`models/market_links.py`)
 
-Context only: nothing here feeds a fair value, a rating or the Buy / Sell label.
+Context only: nothing here feeds a fair value, a rating or the label.
 
 - Macro sensitivity: one regression of up to five years of Friday-to-Friday share returns on the S&P 500 (SPY) and four FRED
   series together: 10-year real yield (`DFII10`), 10-year expected inflation (`T10YIE`), WTI oil (`DCOILWTICO`), broad dollar

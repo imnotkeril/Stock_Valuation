@@ -2,6 +2,12 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Price against the model (2026-12-26)
+- The label of a valuation now says where the price stands: **Far below, Below, Close to, Above, Far above model value**. The bands,
+  the colours and the values did not change. Buy, Hold and Sell are shown only as words of brokers.
+- Next to it: a guide for 3-5 years, and a note when the gap is smaller than the usual miss of the model in the sector.
+- Reports and exports: the column "Recommendation" is now "Price vs model".
+
 ## Sections of Company Analysis (2026-12-26)
 - New layout: **Overview, Business, Financials, Valuation, Opinions, Management, Risk, Reports and News, Peers**. Nothing was removed.
 - Only the open section is calculated: a click takes about 0.4 seconds instead of 4. Inputs survive a visit to another section.

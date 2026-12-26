@@ -6,7 +6,7 @@ How a share moves with the economy and with its peers (SPEC F41, F42).
   errors allow for uneven and serially correlated noise (Newey-West, 4 lags).
 * **Correlation**: weekly returns over the weeks every pair of companies has in common.
 
-Both describe the past. Nothing here feeds a fair value, a rating or the Buy/Sell badge.
+Both describe the past. Nothing here feeds a fair value, a rating or the label.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """
 Macro context: yield curve, recession probability, growth/inflation regime (SPEC F29).
 
-Context only. Nothing here feeds a fair value, a rating or the Buy/Sell badge.
+Context only. Nothing here feeds a fair value, a rating or the label.
 
 * Recession probability: the New York Fed probit (Estrella and Mishkin 1996), 12 months ahead,
   from the monthly average of the 10-year minus 3-month Treasury spread.

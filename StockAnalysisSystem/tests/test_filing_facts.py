@@ -186,5 +186,5 @@ def test_typical_range_is_a_factor_up_and_down():
 
 def test_note_names_the_range_and_is_not_a_forecast():
     note = accuracy.accuracy_note(143.0, "Financials")
-    assert "1.43 times" in note and "USD 100.00" in note and "not a forecast" in note
+    assert "1.43 times" in note and "USD 100.00" in note and "not a one-year forecast" in note
     assert accuracy.accuracy_note(None, "Financials") == ""

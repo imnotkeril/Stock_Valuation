@@ -13,7 +13,7 @@ from StockAnalysisSystem.src.industry.universe import SECTOR_ETFS
 from StockAnalysisSystem.src.utils import macro
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 
-NOT_AN_INPUT = "Context only: it does not change any fair value, rating or recommendation in this app."
+NOT_AN_INPUT = "Context only: it does not change any fair value, rating or label in this app."
 UNAVAILABLE = "Macro data (FRED) is not available right now."
 
 

@@ -26,7 +26,7 @@ A dedicated valuation model per GICS sector blends DCF, APV, multiples and asset
 > **For research and education only. This is not investment advice.** Every value the app shows is a model estimate built from public data (Yahoo Finance, FRED, SEC EDGAR). No output is a recommendation to buy or sell a security, and the app never trades. There is no hosted demo: it runs locally in a minute (see [Quickstart](#quickstart)).
 
 ## Highlights
-- **One fair value per company, built for its sector.** 10 sector models (banks get residual income and justified P/B, REITs get NAV and P/FFO, tech gets SBC-adjusted DCF) blended by documented weights, with a recommendation and a High / Medium / Low confidence.
+- **One fair value per company, built for its sector.** 10 sector models (banks get residual income and justified P/B, REITs get NAV and P/FFO, tech gets SBC-adjusted DCF) blended by documented weights, with a label for the price against the model and a High / Medium / Low confidence.
 - **One cost of capital everywhere.** Risk-free rate from FRED `DGS10`, ERP 4.4 %, Blume beta, clamped WACC (ADR-007); the DCF tab fades growth to terminal and deducts stock-based compensation.
 - **Distress and risk in one tab.** Altman Z (variant by sector), Springate, Zmijewski probit, liquidity vs sector, stress tests, VaR / CVaR, Sharpe, Sortino, Treynor, Calmar, information ratio and Jensen's alpha vs the S&P 500.
 - **Universe-wide tools.** Screener and valuation filter over 132 US large caps (the full universe is valued in about 33 s with parallel fetching), peer and sector comparison, ensemble price forecasts.
@@ -60,7 +60,7 @@ Pages call the valuation factory and the analysis models; all market data goes t
 | **Rating and events** | Company rating with percentiles per metric, analyst consensus next to the model value, next earnings and dividend dates, price reaction to past reports, dividend and buyback history |
 | **Company sections** | SEC EDGAR filings, 10-year XBRL history, segments and risk-factor changes from the last two 10-K reports (needs `SEC_EDGAR_USER_AGENT`); insider transactions with a 90-day open-market buy/sell summary (needs `FINNHUB_API_KEY`) |
 | **Financials** | Income statement, balance sheet, cash flow, margins, growth/CAGR, common-size statements, financial health score, ratios with sector benchmarks, A1-A4 / P1-P4 liquidity grouping |
-| **Valuation** | Weighted fair value with a recommendation and confidence level; DCF tab on unlevered FCF with growth fade and SBC; APV; relative multiples on live sector medians; asset-based value and liquidation value; sector model; precedent transactions (cross-check) |
+| **Valuation** | Weighted fair value, where the price stands against it, and a confidence level; DCF tab on unlevered FCF with growth fade and SBC; APV; relative multiples on live sector medians; asset-based value and liquidation value; sector model; precedent transactions (cross-check) |
 | **Sector models** | A dedicated model for every GICS sector, with subsector methods and adjustable assumptions (see below) |
 | **Risk** | Altman Z (variant chosen by sector), Springate, Zmijewski (probit), Piotroski F, Beneish M, Taffler, sensitivity tornado with the values the market price needs, liquidity and solvency, scenario and revenue stress tests, volatility, VaR / CVaR, max drawdown, Sharpe, Sortino, Treynor, Calmar, information ratio and Jensen's alpha vs. the S&P 500 |
 | **News** | Headlines with sentiment, daily sentiment chart, peers (Finnhub; Alpha Vantage with a premium key) |
@@ -87,7 +87,7 @@ Pages call the valuation factory and the analysis models; all market data goes t
 | Healthcare | `HealthcareValuation` | R&D-capitalised DCF, healthcare multiples, pipeline rNPV |
 | Communication Services | `CommunicationValuation` | DCF, multiples, subscriber/user-based valuation on cash margin, content library value |
 
-All models return the same result schema (`BaseValuation.build_valuation_result`): per-method values, a weighted fair value, upside versus the current price, a recommendation and a confidence level. Method weights and subsector overrides are listed in [docs/METHODOLOGY.md §6](docs/METHODOLOGY.md#6-sector-models-and-blending-weights).
+All models return the same result schema (`BaseValuation.build_valuation_result`): per-method values, a weighted fair value, upside versus the current price, a label and a confidence level. Method weights and subsector overrides are listed in [docs/METHODOLOGY.md §6](docs/METHODOLOGY.md#6-sector-models-and-blending-weights).
 
 ## Screenshots
 All shots are 1920x1080 from a local run on live data (prices through 2026-11-25).

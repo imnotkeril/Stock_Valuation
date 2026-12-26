@@ -1666,7 +1666,7 @@ class ReportGenerator:
             if valuation:
                 row["Fair Value"] = to_float(valuation.get("value_per_share"))
                 row["Upside (%)"] = to_float(valuation.get("potential_upside"))
-                row["Recommendation"] = (valuation.get("recommendation") or {}).get("label", "N/A")
+                row["Price vs model"] = (valuation.get("recommendation") or {}).get("label", "N/A")
             rows[symbol] = row
         if rows:
             table = pd.DataFrame.from_dict(rows, orient="index").rename_axis("Ticker")
@@ -1675,7 +1675,7 @@ class ReportGenerator:
             formats = {"Name": "text", "Subsector": "text", "Market Cap": "money", "Price": "price",
                        "1Y Return": "pct", "Revenue": "money", "Net Margin": "pct", "ROE": "pct",
                        "P/E": "multiple", "EV/EBITDA": "multiple", "Fair Value": "price",
-                       "Upside (%)": "pct_points", "Recommendation": "text"}
+                       "Upside (%)": "pct_points", "Price vs model": "text"}
             chart = None
             if charts and table["1Y Return"].notna().any():
                 chart = ChartSpec("bar", table["1Y Return"].dropna().to_dict(), "1-year price return", percent=True)
@@ -1904,7 +1904,7 @@ class ReportGenerator:
                 ("Current Price", to_float(valuation.get("current_price")), "price"),
                 ("Fair Value (weighted)", to_float(valuation.get("value_per_share")), "price"),
                 ("Potential Upside", to_float(valuation.get("potential_upside")), "pct_points"),
-                ("Recommendation", rec.get("label"), "text"),
+                ("Price vs Model", rec.get("label"), "text"),
                 ("Fair Value Low", to_float(values.get("min")), "price"),
                 ("Fair Value High", to_float(values.get("max")), "price"),
                 ("Methods Used", ", ".join(humanize(m) for m in values.get("methods_used") or []) or None, "text")):
@@ -1913,7 +1913,8 @@ class ReportGenerator:
                 summary.metric_formats[label] = kind
         if rec.get("rationale"):
             summary.text.append(str(rec["rationale"]))
-        if note := accuracy_note(valuation.get("value_per_share"), valuation.get("sector")):
+        if note := accuracy_note(valuation.get("value_per_share"), valuation.get("sector"),
+                                 valuation.get("current_price")):
             summary.text.append(note)
         if valuation.get("error"):
             summary.text.append(f"Valuation could not be completed: {valuation['error']}")
@@ -1993,7 +1994,7 @@ _COMPARISON_KEYS = ("price", "market_cap", "revenue", "revenue_growth", "gross_m
                     "dividend_yield")
 _PERF_KEYS = ("return_1m", "return_3m", "return_6m", "return_1y", "volatility", "max_drawdown")
 _VALUATION_ROW_FORMATS = {"Model": "text", "Current Price": "price", "Fair Value": "price",
-                          "Upside (%)": "pct_points", "Recommendation": "text"}
+                          "Upside (%)": "pct_points", "Price vs model": "text"}
 
 
 def _valuation_row(valuation: Mapping[str, Any]) -> Dict[str, Any]:
@@ -2001,7 +2002,7 @@ def _valuation_row(valuation: Mapping[str, Any]) -> Dict[str, Any]:
             "Current Price": to_float(valuation.get("current_price")),
             "Fair Value": to_float(valuation.get("value_per_share")),
             "Upside (%)": to_float(valuation.get("potential_upside")),
-            "Recommendation": (valuation.get("recommendation") or {}).get("label", "N/A")}
+            "Price vs model": (valuation.get("recommendation") or {}).get("label", "N/A")}
 
 
 def _valuation_payload(valuation: Optional[Mapping[str, Any]]) -> Dict[str, Any]:

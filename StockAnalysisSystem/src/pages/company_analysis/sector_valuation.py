@@ -26,7 +26,7 @@ from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
 
 logger = logging.getLogger('sector_valuation')
 
-#: Qualitative considerations shown next to the recommendation.
+#: Qualitative considerations shown next to the fair value.
 SECTOR_CONSIDERATIONS: Dict[str, List[str]] = {
     "Technology": [
         "Growth durability and reinvestment needs drive most of the value — small changes in long-term growth move the result a lot.",
@@ -303,12 +303,12 @@ def _render_headline(result: Dict[str, Any]) -> None:
                 delta=f"{upside:+.1f}%" if upside is not None else None)
     with col4:
         st.markdown(
-            f"<div class='metric-card'><div class='metric-label'>Recommendation</div>"
+            f"<div class='metric-card'><div class='metric-label'>Price against the model</div>"
             f"<div class='metric-value' style='color:{recommendation.get('color', '#9e9e9e')}'>"
             f"{recommendation.get('label', 'N/A')}</div></div>", unsafe_allow_html=True)
     if recommendation.get("rationale"):
         st.caption(recommendation["rationale"])
-    if note := accuracy_note(fair_value, result.get("sector")):
+    if note := accuracy_note(fair_value, result.get("sector"), price):
         st.caption(note)
 
 

@@ -36,8 +36,8 @@ def draft_conclusions(report: Report) -> str:
             side = "below" if value < price else "above"
             lines.append(f"The model fair value is {format_value(value, 'price')} per share, "
                          f"{abs(value / price - 1):.0%} {side} the price of {format_value(price, 'price')}.")
-        if summary.metrics.get("Recommendation"):
-            lines.append(f"Model recommendation: {summary.metrics['Recommendation']}.")
+        if summary.metrics.get("Price vs Model"):
+            lines.append(f"Price against the model: {summary.metrics['Price vs Model'].lower()}.")
     risk = report.section("Financial Risk")
     if risk and risk.metrics.get("Overall Assessment"):
         lines.append(f"Financial distress risk: {risk.metrics['Overall Assessment']}.")

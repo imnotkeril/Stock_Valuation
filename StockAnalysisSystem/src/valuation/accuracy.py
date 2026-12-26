@@ -9,6 +9,7 @@ missed by 0.21. Only companies still listed today were tested.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, Optional
 
 from StockAnalysisSystem.src.config import normalize_sector
@@ -21,6 +22,7 @@ TYPICAL_MISS: Dict[str, float] = {
 }
 ALL_SECTORS_MISS = 0.55
 PRICE_STAYS_MISS = 0.21
+HORIZON_NOTE = "The label compares price and model value: a guide for 3-5 years, not a one-year forecast."
 
 
 def typical_range(fair_value: Any, sector: Optional[str]) -> Optional[Dict[str, float]]:
@@ -32,11 +34,20 @@ def typical_range(fair_value: Any, sector: Optional[str]) -> Optional[Dict[str, 
     return {"miss": miss, "low": fair / (1 + miss), "high": fair * (1 + miss)}
 
 
-def accuracy_note(fair_value: Any, sector: Optional[str]) -> str:
-    """One plain sentence for the page and the reports; empty without a fair value."""
+def gap_is_small(fair_value: Any, price: Any, sector: Optional[str]) -> bool:
+    """True when price and fair value are closer to each other than the values of this sector usually miss."""
+    found, price = typical_range(fair_value, sector), to_float(price)
+    return bool(found and price and price > 0
+                and abs(math.log(to_float(fair_value) / price)) < math.log(1 + found["miss"]))
+
+
+def accuracy_note(fair_value: Any, sector: Optional[str], price: Any = None) -> str:
+    """How to read the label, for the page and the reports; empty without a fair value."""
     found = typical_range(fair_value, sector)
     if not found:
         return ""
-    return (f"Past accuracy: in this sector half of the fair values missed the price 12 months later by more than "
-            f"{1 + found['miss']:.2f} times, up or down. Here that is a range of USD {found['low']:,.2f} to "
-            f"{found['high']:,.2f}. The label compares price and model value; it is not a forecast.")
+    small = (" The gap between price and value here is smaller than that miss, so it says little on its own."
+             if gap_is_small(fair_value, price, sector) else "")
+    return (f"{HORIZON_NOTE} Past accuracy: in this sector half of the fair values missed the price 12 months later by "
+            f"more than {1 + found['miss']:.2f} times, up or down. Here that is a range of USD {found['low']:,.2f} to "
+            f"{found['high']:,.2f}.{small}")

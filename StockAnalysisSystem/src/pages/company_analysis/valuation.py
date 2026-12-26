@@ -4,7 +4,7 @@ Company valuation tab.
 Tabs: Summary, Models (DCF to Precedents below) and Adjustments; only the open one runs.
 
 * Summary - the sector model's blended fair value, per-method
-  values versus the current price and the recommendation.
+  values versus the current price and where the price stands.
 * DCF - interactive two-stage DCF on free cash flow with a discount-rate x
   terminal-growth sensitivity grid.
 * Relative - current multiples versus sector benchmarks and the prices they imply.
@@ -141,7 +141,7 @@ def _render_summary(ticker: str, financial_data: Dict[str, Any], company_info: D
     cols[1].metric("Current price", fmt_price(price))
     cols[2].metric("Upside / downside", fmt_pct(upside / 100 if upside is not None else None, signed=True))
     cols[3].markdown(
-        f"<div class='metric-card'><div class='metric-label'>Recommendation</div>"
+        f"<div class='metric-card'><div class='metric-label'>Price against the model</div>"
         f"<div class='metric-value' style='color:{recommendation.get('color', '#9e9e9e')}'>"
         f"{recommendation.get('label', 'N/A')}</div>"
         f"{_confidence_line(recommendation)}</div>", unsafe_allow_html=True)
@@ -151,7 +151,7 @@ def _render_summary(ticker: str, financial_data: Dict[str, Any], company_info: D
         st.caption(f"Confidence {recommendation['confidence'].lower()}: "
                    f"{'; '.join(recommendation['confidence_reasons'])}.")
 
-    if note := accuracy_note(fair, sector):
+    if note := accuracy_note(fair, sector, price):
         st.caption(note)
 
     methods = result.get("valuation_methods") or {}
@@ -177,7 +177,7 @@ def _render_summary(ticker: str, financial_data: Dict[str, Any], company_info: D
 
 
 def _confidence_line(recommendation: Dict[str, Any]) -> str:
-    """Small 'Confidence: X' line under the recommendation badge (empty when unknown)."""
+    """Small 'Confidence: X' line under the badge (empty when unknown)."""
     level = recommendation.get("confidence")
     if not level:
         return ""

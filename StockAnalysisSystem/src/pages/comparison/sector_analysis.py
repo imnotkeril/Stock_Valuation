@@ -624,7 +624,7 @@ def run_sector_analysis_page():
                             for risk in sector_benchmark['risks']:
                                 st.markdown(f"- **{risk['name']}**: {risk['description']}")
 
-                        # Show sector recommendations
+                        # Show sector outlook
                         if 'outlook' in sector_benchmark:
                             st.markdown("### Editorial view (static)")
                             outlook = sector_benchmark['outlook']
@@ -647,12 +647,6 @@ def run_sector_analysis_page():
                             # Display outlook details
                             if 'details' in outlook:
                                 st.markdown(outlook['details'])
-
-                            # Display investment recommendations
-                            if 'recommendations' in outlook:
-                                st.markdown("#### Investment Recommendations")
-                                for rec in outlook['recommendations']:
-                                    st.markdown(f"- {rec}")
                     else:
                         st.info(
                             f"Sector information for {selected_sector} is not available. Please select another sector.")
@@ -668,7 +662,6 @@ def run_sector_analysis_page():
                         3. Regulatory environment and potential changes
                         4. Competitive landscape analysis
                         5. Technology disruption potential
-                        6. Investment recommendations based on sector outlook
 
                         For a complete sector analysis, please check financial research platforms or analyst reports that specialize in this sector.
                         """)

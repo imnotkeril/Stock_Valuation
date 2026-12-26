@@ -82,8 +82,9 @@ tables) stay while you look at another section. A new company starts from its ow
 - **Fair value** is the weighted average of the methods that ran, for the default method weights of the
   company's sector. Methods that cannot be computed are left out and listed.
 - **Upside / downside** is the fair value against the current price.
-- **Recommendation** is a label from the upside: Strong Buy (at least +25 %), Buy (at least +10 %), Hold
-  (at least -10 %), Reduce (at least -25 %), Sell (below -25 %).
+- **Price against the model** says where the price stands: Far below model value (upside above +25 %), Below (above +10 %),
+  Close to (above -10 %), Above (above -25 %), Far above model value (the rest). It is a guide for 3-5 years, not a
+  one-year forecast and not advice. When the gap is smaller than the usual miss in the sector, the page says so.
 - **Confidence** (High, Medium, Low) counts the reasons the value may be less reliable: methods disagreeing, a
   terminal value above 80 % of a DCF, few usable methods, short statement history, or an implausible upside.
   With Low confidence the label is softened to "Below model value" or "Above model value", and the reasons are
