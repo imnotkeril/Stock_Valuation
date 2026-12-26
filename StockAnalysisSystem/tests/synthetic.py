@@ -272,5 +272,6 @@ def make_extras(prices: pd.DataFrame) -> dict:
         "dividends": [[f"{day:%Y-%m-%d}", round(price * 0.004 * (1 + 0.05 * (day.year - quarters[0].year)), 4)]
                       for day in quarters],
         "splits": [], "earnings": earnings,
+        "revenue_estimate": {"0y": {"growth": 0.08, "analysts": 20.0}, "+1y": {"growth": 0.06, "analysts": 18.0}},
         "calendar": {"earnings": f"{upcoming:%Y-%m-%d}", "ex_dividend": f"{now - pd.Timedelta(days=20):%Y-%m-%d}"},
     }

@@ -2,6 +2,13 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## What the price expects (2026-12-26)
+- New tab **Valuation, Expectations**: the revenue growth and margin at which our model gives exactly the market price; for banks and
+  insurers the return on equity, for regulated utilities the growth of their assets. The fair value does not change.
+- Next to it: the growth of the company so far, the estimate of analysts, and how many companies of the same size grew that fast.
+- Fixed: the ten-year history from SEC filings lost years when a company changed the tag of its revenue (Apple and Microsoft among
+  others, 20 of 30 large companies checked, now 4 with a gap in the earliest years).
+
 ## Value history (2026-12-26)
 - The app stores price, fair value, range, label and confidence of a company once a day when you open it. New tab **Valuation,
   History** shows them as a chart and a table and marks the day the method changed.

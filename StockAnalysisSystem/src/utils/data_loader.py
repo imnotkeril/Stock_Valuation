@@ -315,7 +315,8 @@ class DataLoader:
         Keys (each may be missing when Yahoo has no data): ``analyst`` (targets, rating, number of analysts,
         ``counts``), ``employees``, ``dividends`` and ``splits`` (``[date, value]``, oldest first), ``earnings``
         (``[ISO time, estimate, reported, surprise %]``, newest first) and ``calendar`` (``earnings``,
-        ``ex_dividend``, ``dividend_payment``). Empty dict when nothing is known.
+        ``ex_dividend``, ``dividend_payment``) and ``revenue_estimate`` (``growth`` and ``analysts`` of the fiscal years
+        ``0y`` and ``+1y``). Empty dict when nothing is known.
         """
         ticker = ticker.strip().upper()
         return self._cached(self._cache_path(f"{ticker}_extras.json"), self.cache_expiry_days,
@@ -361,9 +362,18 @@ class DataLoader:
                      'dividend_payment': raw.get('Dividend Date')}
             return {k: str(v)[:10] for k, v in found.items() if v}
 
+        def revenue_estimate() -> Dict:
+            table = stock.revenue_estimate
+            if table is None or table.empty:
+                return {}
+            found = {p: {'growth': to_float(table.loc[p].get('growth')),
+                         'analysts': to_float(table.loc[p].get('numberOfAnalysts'))}
+                     for p in ('0y', '+1y') if p in table.index}
+            return {p: v for p, v in found.items() if v['growth'] is not None}
+
         parts = {'analyst': analyst, 'employees': lambda: to_float((stock.info or {}).get('fullTimeEmployees')),
                  'dividends': lambda: history('dividends'), 'splits': lambda: history('splits'),
-                 'earnings': earnings, 'calendar': calendar}
+                 'earnings': earnings, 'calendar': calendar, 'revenue_estimate': revenue_estimate}
         extras = {}
         for name, fetch in parts.items():
             try:

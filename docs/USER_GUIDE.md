@@ -71,7 +71,7 @@ tables) stay while you look at another section. A new company starts from its ow
 | Overview | Price chart with moving averages, key statistics, **company rating**, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators |
 | Business | What the company does; **products and regions**: revenue by segment, product and region from the last annual report (button) |
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, ratios vs. sector benchmarks with the **A1-A4 / P1-P4 liquidity grouping**, **10-year history** from SEC EDGAR (button) |
-| Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Adjustments** (what-if), **History** (what the app showed on earlier days) |
+| Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Expectations** (what the price needs), **Adjustments** (what-if), **History** (what the app showed on earlier days) |
 | Opinions | What others think: **Brokers** (analyst consensus), **Insiders** (with `FINNHUB_API_KEY`) |
 | Management | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
 | Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios, **results in past crises**, **sensitivity to the economy** |
@@ -139,6 +139,17 @@ share 0 the method is not run and does not affect the fair value.
   and it is not saved until you save it. A warning appears whenever sample rows feed the numbers.
 - Precedents are a **cross-check only and not part of the weighted fair value.** Deal multiples include a control
   premium, so they are usually above trading multiples.
+
+#### Expectations
+
+What you would have to believe to pay the market price. The app changes one assumption until the model gives exactly that price:
+revenue growth and margin for most companies, return on equity for banks and insurers, growth of the assets for regulated utilities.
+
+- The chart puts the needed growth next to our assumption, the past of the company and the estimate of analysts. "2% of companies" means:
+  so many US companies with revenue of the same size grew at least that fast over the same number of years.
+- Growth over 5 and 10 years appears after **Load from SEC EDGAR**.
+- "The model does not reach the price" means that no value in the allowed range explains the price with this method.
+- The page needs annual statements. It never changes the fair value.
 
 #### Adjustments
 - A **what-if**: the fair value, the label and the reports do not change.

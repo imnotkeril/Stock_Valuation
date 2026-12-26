@@ -524,6 +524,24 @@ annual revenue in SEC filings, fiscal years 2006 to 2026, 1,442 companies with r
 - Limits: only companies listed today are in the sample, so the true shares are lower; growth bought with acquisitions counts
   as growth; start years of one company overlap, so observations are not independent. The figures are nominal.
 
+### 9.18 What the price implies (`models/implied.py`)
+
+One assumption is changed until one method of the sector model gives exactly the market price; all others stay as in the
+valuation. It never changes the fair value.
+
+| Company | Solved on | Assumption |
+|---|---|---|
+| Most sectors, payments, asset managers | the cash flow method (DCF) | first-year revenue growth; margin at our growth |
+| Banks, insurers, diversified financials | excess return method | long-run return on equity |
+| Regulated utilities | regulated asset base | growth of the regulated assets |
+
+- Multiples do not depend on growth, so the weighted fair value is not used for the search.
+- Search: 25 points over the range the model allows (for example -10 % to 60 % growth in Technology), then bisection. The value
+  at the solution differs from the price by at most 0.5 %. With several solutions the one nearest to our assumption is shown.
+- When the model does not reach the price inside the range, the page says so and names the highest or lowest value.
+- Free cash flow margin: the value of the business is proportional to it, so the answer is exact; searched up to 70 % of revenue.
+- Growth is compared with other companies (9.17) as an average over 5 and 10 years, not by the first year.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed
