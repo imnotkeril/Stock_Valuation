@@ -180,33 +180,6 @@ def forecast_chart(history: Any, forecasts: Optional[Mapping[str, Any]] = None, 
         return empty_figure(f"Chart unavailable: {exc}", height, title)
 
 
-def evaluation_chart(evaluation: Optional[pd.DataFrame], metric: str = "mape", title: str = "Backtest error",
-                     labels: Optional[Mapping[str, str]] = None, height: Optional[int] = None) -> go.Figure:
-    """Bar chart of one error metric (``mae``, ``rmse`` or ``mape``) per model."""
-    try:
-        labels = labels or {}
-        if evaluation is None or not isinstance(evaluation, pd.DataFrame) or evaluation.empty \
-                or metric not in evaluation.columns or "model" not in evaluation.columns:
-            return empty_figure("No backtest results", height or 320, title)
-        frame = evaluation[["model", metric]].copy()
-        frame[metric] = pd.to_numeric(frame[metric], errors="coerce").replace([np.inf, -np.inf], np.nan)
-        frame = frame.dropna()
-        if frame.empty:
-            return empty_figure("No backtest results", height or 320, title)
-        frame = frame.sort_values(metric)
-        names = [labels.get(str(m), str(m)) for m in frame["model"]]
-        colors = [ENSEMBLE_COLOR] + [COLORS["info"]] * (len(frame) - 1)
-        suffix = "%" if metric == "mape" else ""
-        fig = go.Figure(go.Bar(x=names, y=frame[metric].values, marker_color=colors,
-                               text=[f"{v:,.2f}{suffix}" for v in frame[metric].values], textposition="outside"))
-        apply_theme(fig, title, height or 340, yaxis_title=metric.upper())
-        fig.update_layout(hovermode="closest", showlegend=False)
-        return fig
-    except Exception as exc:
-        logger.exception("evaluation_chart failed")
-        return empty_figure(f"Chart unavailable: {exc}", height or 320, title)
-
-
 def distribution_chart(percentiles: Optional[Mapping[Any, Any]], current_price: Optional[float] = None,
                        expected_price: Optional[float] = None, title: str = "Simulated price distribution",
                        height: Optional[int] = None) -> go.Figure:

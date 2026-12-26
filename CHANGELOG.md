@@ -2,6 +2,11 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Price forecasts in the background (2026-12-26)
+- **Forecasting** is the last page of the menu, and its price models are the last tab, **Experimental: price models**.
+- After a run the page says whether the models were closer to the real price than "the price does not change" on past periods they
+  did not see. It replaces the backtest of a single period.
+
 ## What the price expects (2026-12-26)
 - New tab **Valuation, Expectations**: the revenue growth and margin at which our model gives exactly the market price; for banks and
   insurers the return on equity, for regulated utilities the growth of their assets. The fair value does not change.

@@ -66,7 +66,7 @@ Pages call the valuation factory and the analysis models; all market data goes t
 | **News** | Headlines with sentiment, daily sentiment chart, peers (Finnhub; Alpha Vantage with a premium key) |
 | **Comparison** | Peer comparison (performance, ratios, valuation), sector analysis vs. the market, side-by-side comparison of several sectors |
 | **Screening** | Market Screener over about 3500 US companies by rating, profile and metric; ratio-based stock screener with presets and saved templates, and a valuation filter for under- and over-valued stocks |
-| **Forecasting** | ARIMA, exponential smoothing, linear, machine learning, neural network (MLP) and ensemble price forecasts with confidence bands and backtests; fundamentals forecasts; FRED macro indicators |
+| **Forecasting** | Forecasts of company figures, bull/base/bear scenarios, FRED macro indicators; price models (ARIMA, exponential smoothing, machine learning, neural network) as an experiment, measured against "the price does not change" |
 | **Macro context** | Yield curve, New York Fed recession probability, growth / inflation phase; context only, never an input of a valuation |
 | **Reports** | Company, valuation, comparison and sector reports as PDF, PowerPoint, Excel, CSV, JSON or HTML with interactive charts; choose and order sections, edit conclusions, add logo and colour |
 

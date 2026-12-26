@@ -38,8 +38,8 @@ PAGES = {
     MARKET_SCREENER: ":material/leaderboard:",
     STOCK_SCREENER: ":material/filter_alt:",
     VALUATION_FILTER: ":material/price_check:",
-    FORECASTING: ":material/trending_up:",
     REPORTS: ":material/description:",
+    FORECASTING: ":material/trending_up:",
 }
 
 _PACKAGE = "StockAnalysisSystem.src.pages.company_analysis."

@@ -5,18 +5,19 @@ Entry point: :func:`run_forecasting_page` (no arguments).
 
 Tabs:
 
-* **Price Forecast** - ``TimeSeriesForecaster.forecast_price`` for each
-  selected model (ARIMA, exponential smoothing, linear trend, random walk,
-  machine learning and Prophet when installed), the weighted ensemble
-  (``create_ensemble_forecast``), a backtest (``evaluate_models``) and
-  Monte-Carlo probabilities (``probability_of_price_increase`` /
-  ``probability_of_price_change``).
 * **Financial Metrics** - statement line items and margins forecast with
   ``forecast_financial_metric`` / ``create_ensemble_financial_forecast``.
 * **Scenarios** - bear/base/bull projections of revenue, earnings and the
   implied share price, with a probability-weighted target.
 * **Economic Indicators** - FRED macro series (free CSV, no key; needs
   network access or a cached copy) forecast with ARIMA/ML/ensemble and VAR.
+* **Experimental: price models** - ``TimeSeriesForecaster.forecast_price`` for each
+  selected model (ARIMA, exponential smoothing, linear trend, random walk,
+  machine learning and Prophet when installed), the weighted ensemble
+  (``create_ensemble_forecast``), the error against "the price stays where it is"
+  (``compare_with_no_change``) and Monte-Carlo probabilities
+  (``probability_of_price_increase`` / ``probability_of_price_change``).
+  Nothing from this tab enters a valuation, a rating or a report.
 
 Results are stored in ``st.session_state`` when the run buttons are pressed
 and rendered from there, so they survive reruns triggered by other widgets.
@@ -310,14 +311,14 @@ def _average_forecast(forecasts: Mapping[str, Mapping[str, Any]]) -> Dict[str, A
 def run_price_forecast(forecaster: Any, prices: pd.DataFrame, models: List[str], horizon: int,
                        confidence: float, target_change_pct: float = 10.0) -> Dict[str, Any]:
     """
-    Run every selected price model plus ensemble, backtest and probabilities.
+    Run every selected price model plus ensemble, comparison with "no change" and probabilities.
 
     Returns a result dict with ``forecasts`` ({model: F}), ``errors``
-    ({model: message}), ``ensemble`` (F or ``{}``), ``evaluation``
+    ({model: message}), ``ensemble`` (F or ``{}``), ``comparison``
     (DataFrame or ``None``), ``prob_up`` (float or ``None``) and
     ``prob_change`` (dict or ``None``). Never raises.
     """
-    result: Dict[str, Any] = {"forecasts": {}, "errors": {}, "ensemble": {}, "evaluation": None,
+    result: Dict[str, Any] = {"forecasts": {}, "errors": {}, "ensemble": {}, "comparison": None,
                               "prob_up": None, "prob_change": None, "history": _close(prices)}
     forecast_price = _method(forecaster, "forecast_price")
     if forecast_price is None:
@@ -341,10 +342,10 @@ def run_price_forecast(forecaster: Any, prices: pd.DataFrame, models: List[str],
                               models=list(result["forecasts"]), confidence=confidence)
         result["ensemble"] = ensemble if _valid_forecast(ensemble) else _average_forecast(result["forecasts"])
 
-    evaluation = _safe_call(_method(forecaster, "evaluate_models"), prices, models=list(result["forecasts"]),
-                            test_size=min(max(horizon, 10), 60))
-    if isinstance(evaluation, pd.DataFrame) and not evaluation.empty:
-        result["evaluation"] = evaluation
+    comparison = _safe_call(_method(forecaster, "compare_with_no_change"), prices, models=list(result["forecasts"]),
+                            horizon=horizon)
+    if isinstance(comparison, pd.DataFrame) and not comparison.empty:
+        result["comparison"] = comparison
     prob_up = _safe_call(_method(forecaster, "probability_of_price_increase"), prices, horizon=horizon)
     result["prob_up"] = to_float(prob_up)
     prob_change = _safe_call(_method(forecaster, "probability_of_price_change"), prices, horizon=horizon,
@@ -354,6 +355,41 @@ def run_price_forecast(forecaster: Any, prices: pd.DataFrame, models: List[str],
     if not charts.as_series(hist).empty:
         result["history"] = charts.as_series(hist)
     return result
+
+
+def comparison_verdict(comparison: Optional[pd.DataFrame]) -> Optional[Dict[str, Any]]:
+    """
+    Whether the shown forecast beat "the price stays where it is": ``error``, ``no_change``, ``better``, ``periods``,
+    ``outcome``. "closer" needs a smaller average error and more than half of the periods, "same" is a smaller error
+    from a few periods only. The average of the models counts when there are several. None without past periods.
+    """
+    if not isinstance(comparison, pd.DataFrame) or comparison.empty:
+        return None
+    average = comparison[comparison["model"] == "average"]
+    row = (average if not average.empty else comparison).iloc[0]
+    outcome = ("worse" if row["error"] >= row["no_change"] else
+               "closer" if row["better"] * 2 > row["periods"] else "same")
+    return {"error": float(row["error"]), "no_change": float(row["no_change"]), "better": int(row["better"]),
+            "periods": int(row["periods"]), "outcome": outcome}
+
+
+def _render_verdict(result: Mapping[str, Any], horizon: str) -> None:
+    verdict = comparison_verdict(result.get("comparison"))
+    if verdict is None:
+        st.warning("**Not tested.** The price history is too short to compare the models with \"the price stays where it "
+                   "is\" over this horizon. Choose a longer history or a shorter horizon.")
+        return
+    periods = f"{verdict['periods']} past period{'s' if verdict['periods'] != 1 else ''} of {horizon}"
+    figures = (f"Average error over {periods}: **{verdict['error']:.1%}** for the models, "
+               f"**{verdict['no_change']:.1%}** if you simply assume that the price does not change. "
+               f"The models were closer in {verdict['better']} of {verdict['periods']}.")
+    if verdict["outcome"] == "same":
+        st.info(f"#### No better than assuming no change\n{figures} The smaller average comes from few periods.")
+    elif verdict["outcome"] == "closer":
+        st.info(f"#### Closer than \"no change\", on few periods\n{figures} So few periods do not prove that it "
+                "will be so again.")
+    else:
+        st.warning(f"#### Worse than assuming no change\n{figures}")
 
 
 def price_forecast_table(result: Mapping[str, Any]) -> pd.DataFrame:
@@ -376,7 +412,9 @@ def price_forecast_table(result: Mapping[str, Any]) -> pd.DataFrame:
 
 
 def _render_price_tab(ticker: str) -> None:
-    st.subheader("Share price forecast")
+    st.subheader("Experimental: price models")
+    st.markdown("These models continue the past price line. They know nothing about the company, and nothing from this tab "
+                "enters a valuation, a rating or a report.")
     forecaster = _get_forecaster()
     if _method(forecaster, "forecast_price") is None:
         st.info("Price forecasting models are not available in this installation "
@@ -446,19 +484,10 @@ def _render_price_result(current_params: Optional[Mapping[str, Any]] = None) -> 
     cols[0].metric("Last close", _fmt(current, "price"))
     cols[1].metric(f"Forecast ({params.get('horizon')})", _fmt(target, "price"),
                    delta=f"{change * 100:+.1f}%" if change is not None else None)
-    cols[2].metric("Forecast range", f"{_fmt(lower.iloc[-1], 'price')} - {_fmt(upper.iloc[-1], 'price')}"
+    cols[2].metric("Forecast range", f"${lower.iloc[-1]:,.0f}-{upper.iloc[-1]:,.0f}"
                    if not lower.empty and not upper.empty else "N/A")
     cols[3].metric("P(price up)", _fmt(result.get("prob_up"), "pct"))
-    if change is not None:
-        message = (f"The {'ensemble' if len(result['forecasts']) > 1 else _label(next(iter(result['forecasts'])))} "
-                   f"projects a {change * 100:+.1f}% move over {params.get('horizon')}. Statistical price forecasts "
-                   "are highly uncertain - treat them as one input among many.")
-        if change > 0.05:
-            st.success(message)
-        elif change < -0.05:
-            st.warning(message)
-        else:
-            st.info(message)
+    _render_verdict(result, str(params.get("horizon")))
     if result.get("errors"):
         st.warning("Some models failed: " + "; ".join(f"{_label(m)} ({e})" for m, e in result["errors"].items()))
 
@@ -474,19 +503,19 @@ def _render_price_result(current_params: Optional[Mapping[str, Any]] = None) -> 
                                               else ensemble, title="Model forecasts", history_points=252,
                                               labels=MODEL_LABELS, band_label="Ensemble interval"),
                         key="fc_price_models_chart")
-        evaluation = result.get("evaluation")
-        if isinstance(evaluation, pd.DataFrame) and not evaluation.empty:
-            st.markdown("**Backtest** (models refit on history excluding the last test window)")
-            display = evaluation.copy()
-            if "model" in display:
-                display["model"] = display["model"].map(_label)
-            st.dataframe(display, hide_index=True, key="fc_price_eval_table")
-            metric = "mape" if "mape" in evaluation.columns else ("rmse" if "rmse" in evaluation.columns else "mae")
-            st.plotly_chart(charts.evaluation_chart(evaluation, metric=metric, labels=MODEL_LABELS,
-                                                    title=f"Backtest {metric.upper()} (lower is better)"),
-                            key="fc_price_eval_chart")
+        comparison = result.get("comparison")
+        if isinstance(comparison, pd.DataFrame) and not comparison.empty:
+            st.markdown("**Error against \"the price stays where it is\"** (each model fitted only on the prices before "
+                        "the tested period)")
+            table = pd.DataFrame({
+                "Model": ["Average of the models" if m == "average" else _label(m) for m in comparison["model"]],
+                "Average error": comparison["error"].map("{:.1%}".format),
+                "Error if the price stays": comparison["no_change"].map("{:.1%}".format),
+                "Periods where the model was closer": [f"{b} of {p}" for b, p in
+                                                       zip(comparison["better"], comparison["periods"])]})
+            st.dataframe(table, hide_index=True, key="fc_price_eval_table")
         else:
-            st.caption("Backtest results are not available.")
+            st.caption("The price history is too short for a comparison over this horizon.")
         weights = ensemble.get("weights") if isinstance(ensemble, Mapping) else None
         if weights and len(result["forecasts"]) > 1:
             st.plotly_chart(charts.weights_chart(weights, labels=MODEL_LABELS), key="fc_price_weights_chart")
@@ -1029,13 +1058,13 @@ def _ticker_input() -> str:
 def run_forecasting_page() -> None:
     """Render the forecasting page."""
     st.title("Forecasting")
-    st.markdown("Statistical forecasts of share prices, fundamentals and macro-economic indicators, plus "
-                "scenario analysis. Forecasts are model estimates, not predictions or investment advice.")
+    st.markdown("Statistical forecasts of company figures and macro-economic indicators, plus scenario analysis. "
+                "Forecasts are model estimates, not predictions or investment advice.")
     ticker = _ticker_input()
-    price_tab, metric_tab, scenario_tab, macro_tab = st.tabs(
-        ["Price Forecast", "Financial Metrics", "Scenarios", "Economic Indicators"])
-    sections = ((price_tab, lambda: _render_price_tab(ticker)), (metric_tab, lambda: _render_metrics_tab(ticker)),
-                (scenario_tab, lambda: _render_scenario_tab(ticker)), (macro_tab, _render_macro_tab))
+    metric_tab, scenario_tab, macro_tab, price_tab = st.tabs(
+        ["Financial Metrics", "Scenarios", "Economic Indicators", "Experimental: price models"])
+    sections = ((metric_tab, lambda: _render_metrics_tab(ticker)), (scenario_tab, lambda: _render_scenario_tab(ticker)),
+                (macro_tab, _render_macro_tab), (price_tab, lambda: _render_price_tab(ticker)))
     for tab, render in sections:
         with tab:
             try:

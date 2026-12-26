@@ -249,9 +249,14 @@ Ranks companies by the upside of their model fair value over the market price. R
 its value. Adjust multiple discounts and DCF assumptions.
 
 ### Forecasting
-Price forecasts (ARIMA, exponential smoothing, linear trend, random walk, machine learning, **neural network
-(MLP)**, ensembles) with confidence bands and hold-out backtests; fundamentals forecasts; macro indicators from
-FRED (free, no key); Prophet (needs `prophet`).
+**Financial Metrics** (revenue, earnings, margins), **Scenarios** (bear, base, bull) and **Economic Indicators** from FRED (free,
+no key).
+
+**Experimental: price models** is the last tab: ARIMA, exponential smoothing, linear trend, random walk, machine learning,
+**neural network (MLP)**, ensembles, Prophet (needs `prophet`). The models continue the past price line and know nothing about
+the company. After a run the page says in large letters whether they were closer to the real price than the plain assumption "the
+price does not change", tested on up to six past periods the models did not see. Nothing from this tab enters a valuation, a
+rating or a report.
 
 ### Reports
 **Save to library** keeps a finished report with its date. **Saved reports** at the bottom of the page downloads the original

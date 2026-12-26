@@ -58,9 +58,9 @@ FEATURES = [
     (MARKET_SCREENER, "Rank about 3,500 US-listed companies by quality, value, growth, safety and other factors."),
     (STOCK_SCREENER, "Filter about 130 large caps on live data by sector, size, profitability and valuation."),
     (VALUATION_FILTER, "Rank companies by the upside of their model fair value over the market price."),
-    (FORECASTING, "Price forecasts (ARIMA, exponential smoothing, ML ensembles), fundamentals forecasts and "
-                  "bull/base/bear scenarios."),
     (REPORTS, "Generate company, valuation, comparison and sector reports as PDF, PowerPoint, Excel, HTML, CSV or JSON."),
+    (FORECASTING, "Forecasts of revenue, earnings and margins, bull/base/bear scenarios and macro series; price models "
+                  "as an experiment."),
 ]
 
 #: Quick-start companies spanning the sector-specific valuation models
