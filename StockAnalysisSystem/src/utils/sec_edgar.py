@@ -38,11 +38,14 @@ FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 ARCHIVE_URL = "https://www.sec.gov/Archives/edgar/data/{cik_int}/{accession}/{document}"
 CACHE_TTL_SECONDS = 24 * 3600
 TIMEOUT_SECONDS = 20
+#: Two concepts report the same thing when most of their common years differ by no more than this
+CONCEPT_TOLERANCE = 0.02
 
 #: Line item -> US-GAAP concepts tried in order (companies report revenue under different tags)
 ANNUAL_CONCEPTS: Dict[str, Sequence[str]] = {
     "Revenue": ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet",
-                "RevenuesNetOfInterestExpense"),
+                "RevenuesNetOfInterestExpense", "RegulatedAndUnregulatedOperatingRevenue",
+                "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueGoodsNet"),
     "Operating income": ("OperatingIncomeLoss",),
     "Net income": ("NetIncomeLoss", "ProfitLoss"),
     "Diluted EPS": ("EarningsPerShareDiluted",),
@@ -238,8 +241,25 @@ def _concept_series(facts: Dict[str, Any], concepts: Sequence[str]) -> List[pd.S
 
 
 def _annual_series(facts: Dict[str, Any], concepts: Sequence[str]) -> pd.Series:
-    """Annual values from the first concept with data."""
-    return next(iter(_concept_series(facts, concepts)), pd.Series(dtype=float))
+    """
+    Annual values of one line item, joined over concepts because companies change them (revenue in 2018).
+
+    The concept that reaches the latest year leads; the first of the list when several do. Years it lacks come from the
+    others, unless their figures differ from it in the years both report: then the definitions are not the same.
+    """
+    found = _concept_series(facts, concepts)
+    if not found:
+        return pd.Series(dtype=float)
+    lead = max(found, key=lambda series: series.index[-1])
+    for series in found:
+        both = lead.index.intersection(series.index)
+        if series is not lead and (both.empty or _agree(lead[both], series[both])):
+            lead = lead.combine_first(series)
+    return lead.sort_index()
+
+
+def _agree(a: pd.Series, b: pd.Series) -> bool:
+    return bool(((a - b).abs() <= CONCEPT_TOLERANCE * a.abs()).mean() > 0.5)
 
 
 def _annual_rows(cik: str) -> Dict[str, pd.Series]:
@@ -260,6 +280,10 @@ def get_annual_history(ticker: str, years: int = 10) -> pd.DataFrame:
     if not rows:
         return pd.DataFrame()
     table = pd.DataFrame(rows).T
+    # Balance items are also tagged on other days (equity at a quarter end): only flows cover a full fiscal year
+    flows = table.reindex([item for item in ("Revenue", "Net income", "Operating cash flow") if item in table.index])
+    if not flows.empty:
+        table = table.loc[:, flows.notna().any()]
     table = table[sorted(table.columns)[-years:]]
     if "Operating cash flow" in table.index and "Capital expenditure" in table.index:
         table.loc["Free cash flow"] = table.loc["Operating cash flow"] - table.loc["Capital expenditure"]

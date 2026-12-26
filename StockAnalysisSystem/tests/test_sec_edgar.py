@@ -110,6 +110,40 @@ def test_history_of_a_new_holding_company_comes_from_its_predecessor(edgar, monk
     assert sec.get_annual_history("BRK.B").equals(sec.get_annual_history("AAPL"))
 
 
+def _facts(**concepts):
+    def entries(values):
+        return [{"form": "10-K", "fp": "FY", "start": f"{year}-01-01", "end": f"{year}-12-31", "filed": f"{year + 1}-02-01",
+                 "val": value} for year, value in values.items()]
+    return {"facts": {"us-gaap": {name: {"units": {"USD": entries(values)}} for name, values in concepts.items()}}}
+
+
+NEW, OLD = "RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues"
+
+
+def test_revenue_is_joined_when_the_company_changed_the_concept():
+    """Apple: "Revenues" ends in 2018, the new concept starts in 2017."""
+    facts = _facts(**{OLD: {2016: 10.0, 2017: 11.0, 2018: 12.0}, NEW: {2017: 11.0, 2018: 12.1, 2019: 13.0, 2020: 14.0}})
+    revenue = sec._annual_series(facts, sec.ANNUAL_CONCEPTS["Revenue"])
+    assert revenue.tolist() == [10.0, 11.0, 12.1, 13.0, 14.0]
+
+
+def test_concepts_with_other_figures_are_not_mixed():
+    facts = _facts(**{OLD: {2018: 100.0, 2019: 110.0, 2020: 120.0}, NEW: {2017: 50.0, 2018: 60.0, 2019: 65.0}})
+    assert sec._annual_series(facts, sec.ANNUAL_CONCEPTS["Revenue"]).tolist() == [100.0, 110.0, 120.0]
+
+
+def test_days_with_a_single_item_are_not_fiscal_years(edgar, monkeypatch):
+    real = sec._annual_rows
+
+    def with_a_stray_day(cik):
+        rows = real(cik)
+        rows["Shareholders' equity"] = pd.Series([1.0], index=pd.to_datetime(["2024-06-30"]))
+        return rows
+
+    monkeypatch.setattr(sec, "_annual_rows", with_a_stray_day)
+    assert [c.year for c in sec.get_annual_history("AAPL").columns] == [2022, 2023, 2024]
+
+
 def test_cagr():
     series = pd.Series([100.0, 121.0], index=pd.to_datetime(["2022-12-31", "2024-12-31"]))
     assert sec.cagr(series) == pytest.approx(0.10, abs=1e-3)
