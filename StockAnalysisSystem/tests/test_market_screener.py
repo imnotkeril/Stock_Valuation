@@ -198,3 +198,12 @@ def test_page_shows_what_changed(stored, snapshot):
     UniverseStore().save_snapshot("2026-12-01", earlier.reset_index().to_dict("records"))
     at = _open()
     assert not at.exception and any("Added: 1, removed: 0" in m.value for m in at.markdown)
+
+
+def test_any_two_dates_can_be_compared(stored, snapshot):
+    for day, dropped in (("2026-12-01", "T7"), ("2026-12-10", "T8")):
+        UniverseStore().save_snapshot(day, snapshot.drop(index=dropped).reset_index().to_dict("records"))
+    at = _open()
+    at.selectbox(key="ms_changes_to").set_value("2026-12-10").run()
+    assert at.selectbox(key="ms_changes_from").options == ["2026-12-01"] and not at.exception
+    assert any("2026-12-01 to 2026-12-10.** Added: 1, removed: 1" in m.value for m in at.markdown)

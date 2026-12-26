@@ -432,8 +432,10 @@ def _render_changes(cards: pd.DataFrame) -> None:
     if len(dates) < 2:
         st.info("There is one snapshot so far. Update the data on another day to see what changed.")
         return
-    before = st.selectbox("Compare the latest data with", dates[1:], key="ms_changes_from")
-    changes = compare_scorecards(load_scorecard(before), cards)
+    left, right = st.columns(2)
+    after = left.selectbox("Compare the data of", dates[:-1], key="ms_changes_to")
+    before = right.selectbox("with the data of", [d for d in dates if d < after], key="ms_changes_from")
+    changes = compare_scorecards(load_scorecard(before), cards if after == dates[0] else load_scorecard(after))
     companies = changes["companies"]
     st.markdown(f"**{changes['from']} to {changes['to']}.** Added: {len(changes['added'])}, "
                 f"removed: {len(changes['removed'])}, newly rated: {len(changes['newly_rated'])}, "

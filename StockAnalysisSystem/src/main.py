@@ -267,14 +267,28 @@ def _toggle_watch(ticker: str, name: Optional[str]) -> None:
 
 
 def _record_view(bundle: Dict[str, Any]) -> None:
-    """Remember the company once per opening, not on every rerun."""
-    if st.session_state.get(VIEWED_KEY) == bundle['ticker']:
+    """Remember the company and its value once per opening and day, not on every rerun."""
+    opening = (bundle['ticker'], bundle['period'], datetime.now().date())
+    if st.session_state.get(VIEWED_KEY) == opening:
         return
-    st.session_state[VIEWED_KEY] = bundle['ticker']
+    st.session_state[VIEWED_KEY] = opening
     try:
         watchlist.record_view(bundle['ticker'], bundle['company_info'].get('name'))
     except OSError as e:
         logger.warning(f"Recent companies not saved: {e}")
+    if bundle['period'] == 'annual' and not bundle['warnings']:  # values are based on complete annual statements
+        _record_value(bundle)
+
+
+def _record_value(bundle: Dict[str, Any]) -> None:
+    """Add today's price and fair value to the history (SPEC F52); a failure here never hides the page."""
+    from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import base_valuation
+    from StockAnalysisSystem.src.utils import history_store
+    try:
+        history_store.record(bundle['ticker'], base_valuation(bundle['ticker'], bundle['financial_data'],
+                                                              bundle['company_info']))
+    except Exception as e:  # noqa: BLE001 - unreadable file, full disk, newer version
+        logger.warning(f"Value history not saved: {e}")
 
 
 def render_company_header(bundle: Dict[str, Any]) -> None:

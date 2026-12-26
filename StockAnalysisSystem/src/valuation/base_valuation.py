@@ -82,6 +82,10 @@ MULTIPLE_LABELS = {
 }
 
 
+#: Version of the valuation method, stored with every value in the history (SPEC F52): the date of the last change that
+#: moved fair values. tests/test_values_frozen.py fails when values move and this does not.
+METHOD_VERSION = "2026-12-23"
+
 #: Where the price stands against the model value. Not advice: the words Buy, Hold and Sell belong to brokers (F51).
 RECOMMENDATION_THRESHOLDS = (
     # (minimum upside in %, label, colour, rationale)

@@ -9,7 +9,7 @@ import pytest
 
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import build_financial_data
-from StockAnalysisSystem.src.valuation.base_valuation import RECOMMENDATION_THRESHOLDS
+from StockAnalysisSystem.src.valuation.base_valuation import METHOD_VERSION, RECOMMENDATION_THRESHOLDS
 from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
 
 FROZEN = {'AAPL': {'fair': 121.6928684,
@@ -82,6 +82,11 @@ def test_values_do_not_move(ticker):
     assert view["upside"] == pytest.approx(frozen["upside"], rel=1e-6)
     assert view["weights"] == pytest.approx(frozen["weights"], rel=1e-6)
     assert view["methods"] == pytest.approx(frozen["methods"], rel=1e-6)
+
+
+def test_new_values_need_a_new_method_version():
+    """Change this date together with FROZEN: the value history marks the day the method changed."""
+    assert METHOD_VERSION == "2026-12-23"
 
 
 def test_bands_do_not_move():
