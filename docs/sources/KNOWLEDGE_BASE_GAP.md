@@ -31,7 +31,7 @@ Out of scope by SPEC §6: portfolio optimisation (Markowitz, Black-Litterman, Ke
 microstructure / HFT, stat-arb, macro (Notion Macro folder; owner dropped MacroLens ideas).
 
 ## Update 2026-12-26: Notion guides and GitHub stars
-Read in Notion: "Finance clerk guide" and its main pages on company valuation, red flags, factor investing, S&P 500 sectors and the list of models. Not read: the university notes, "Оценка бизнеса", "Практические рекомендации по оценке бизнеса" and "Top 60 Quantitative Trading Research Ideas".
+Read in Notion: "Finance clerk guide" and its main pages on company valuation, red flags, factor investing, S&P 500 sectors and the list of models. Read later the same day: the university notes, "Оценка бизнеса", "Практические рекомендации по оценке бизнеса", "Top 60 Quantitative Trading Research Ideas" and the four AI research guides (trading, not for this app). The only new gap in them is the financial stability type (own working capital against inventories).
 Closed since the table above: insider transactions, value adjustments, liquidation value, A1-A4 / P1-P4 grouping.
 Already present: Rule of 40, bank efficiency ratio, EV/FCF, labour productivity, Beneish, Piotroski, the factor blocks (quality, value, growth, safety, momentum).
 
@@ -49,3 +49,23 @@ Blocked: CET1 / Tier 1 is not in the SEC company facts of JPM and BAC either. Sa
 GitHub stars (`imnotkeril/awesome-stars`, 425 repositories, judged by category and description only):
 - this app: FinanceDatabase, fja05680/sp500, alphalens-reloaded, FinceptTerminal, Financial-Modeling-Prep-API, anthropics/financial-services, TradingAgents, FinGPT, lightweight-charts, awesome-quant;
 - Portfolio app: quantstats, ffn, FinQuant, gs-quant; MacroLens: fredapi.
+
+## Update 2026-12-26: services and repositories reviewed
+The review is a table in the owner's Notion, page "Invest": https://app.notion.com/p/442ae63d56cc81808203ff5d457f9f3c (42 rows on services, 20 on GitHub). Its "Проверка" column says whether the site was opened or judged from reviews; prices marked as coming from guides date from 2025.
+
+Ideas worth taking, none approved yet:
+
+| Idea | Seen at |
+|---|---|
+| Rating shown as plain yes/no checks with the figure behind each | Simply Wall St |
+| Red flags with severity and a "possible value trap" mark | GuruFocus, Stock Rover |
+| Multiples against the company's own mean, high and low | TIKR, Koyfin |
+| ROIC minus WACC over years | New Constructs |
+| Required discount grows with uncertainty | Morningstar |
+| Changes of analyst forecasts | Seeking Alpha |
+| Growth implied by the terminal multiple, in the Excel DCF | Macabacus |
+| Point-in-time S&P 500 membership when validating the rating | fja05680/sp500, alphalens-reloaded |
+| Report structure and the AI memo (F39) | anthropics/financial-services, TradingAgents |
+| Cross-check of our formulas | FinanceToolkit |
+
+Limits: FinceptTerminal is AGPL-3.0, so take ideas only, no code. Before payments the data needs a commercial licence: Financial Datasets lists $2,000 a month, FMP needs an Enterprise contract, Yahoo gives no such right.
