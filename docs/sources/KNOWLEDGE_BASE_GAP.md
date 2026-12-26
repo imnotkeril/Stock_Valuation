@@ -69,3 +69,29 @@ Ideas worth taking, none approved yet:
 | Cross-check of our formulas | FinanceToolkit |
 
 Limits: FinceptTerminal is AGPL-3.0, so take ideas only, no code. Before payments the data needs a commercial licence: Financial Datasets lists $2,000 a month, FMP needs an Enterprise contract, Yahoo gives no such right.
+
+## Update 2026-12-26: second, deeper look and the idea list
+Eight rows were added to the same Notion table: Fiscal.ai, Alpha Spread, thesis trackers (Clargus, AllMind, FN2), Hudson Labs, Mauboussin's base rates, AlphaSense and Hebbia, Validea, Stock Unlock and Qualtrim.
+
+Approved in principle by the owner (each still needs a SPEC row and a plan task): "above / below the model value" instead of Buy / Sell, price forecasts moved to the background, snapshots of rating and fair value, company passport, "what the price implies", idea journal, sector depth, better reports and the AI memo. The deep study of a company and its report must stay a strength next to the quick passport. Design and payments: dropped for now.
+
+New ideas, not approved yet:
+
+| Idea | Seen at | Data |
+|---|---|---|
+| Base rates: how often companies of this size grew that fast, next to the growth the price implies | Mauboussin (Morgan Stanley) | our SEC facts |
+| Similar situations in the past and what followed over 3-5 years | none found | our SEC facts; survivors only |
+| Investment style checks with a reason for every pass and fail | Validea, Koyfin | have |
+| Price against our own fair value by year | Alpha Spread, GuruFocus | have, 2015-2026 |
+| Bear, base and bull values with the company's past next to each assumption | Alpha Spread | have |
+| How management spends the money: buybacks and the price paid, goodwill, dilution, return on new capital | Morningstar | have |
+| Red flags by year, 8-K events, SEC comment letters | Hudson Labs, GuruFocus | SEC |
+| Page after each report: what changed in facts, value and red flags | Hudson Labs, Fiscal.ai | have, SEC |
+| Click a figure to see its formula and the filing | Fiscal.ai | have, SEC |
+| Money flow diagram from revenue to profit | Fiscal.ai | have |
+| CEO pay against results | none found | SEC proxy statement; not in the company concept API |
+| One set of questions to several annual reports at once | AlphaSense, Hebbia | needs the AI memo first |
+
+Already in the app: segments, products and regions, and paragraphs added to or removed from the risk factors (F38).
+
+Idea journal, proposed design: the app drafts 3-5 measurable conditions from its own numbers, the user edits and accepts them, and after every new report the app marks each one as holding, weakening or broken with the figure and its source. No AI and no copying from other services. AI text is an optional later layer.
