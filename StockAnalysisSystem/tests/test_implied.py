@@ -100,6 +100,19 @@ def test_price_out_of_reach_names_the_limit(aapl):
     assert margin.needed is None and "does not reach the price" in margin.problem
 
 
+def test_a_method_without_a_positive_value_does_not_name_zero_dollars():
+    answer = Implied("growth", "Growth", "DCF", 0.1, 0.0, 10.0, -0.1, 0.6)
+    implied._describe(answer, solve(lambda x: 0.0, -0.1, 0.6, 0.1, 10.0))
+    assert "no positive value" in answer.problem and "$" not in answer.problem
+
+
+def test_the_same_problem_is_said_once(aapl, monkeypatch):
+    for name in ("_solved", "_margin"):
+        monkeypatch.setattr(implied, name, lambda *args: Implied("x", "", "DCF", None, None, 10.0, 0, 1, problem="No value."))
+    answers, _ = answers_for(aapl, 1.3)
+    assert len(answers) == 1
+
+
 def test_banks_get_a_return_on_equity(make_company):
     answers, (factory, ticker, sector, subsector, data) = answers_for(make_company("bank"), 1.1)
     assert [a.kind for a in answers] == ["roe"]

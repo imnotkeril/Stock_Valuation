@@ -143,7 +143,9 @@ def _describe(answer: Implied, found: Mapping[str, Any]) -> Implied:
     """Copy the outcome of :func:`solve` and put a failure into words."""
     answer.needed, answer.value = found["needed"], found["value"]
     span = f"between {answer.low:.0%} and {answer.high:.0%}"
-    if found["reason"] == "below":
+    if found["reason"] == "below" and found["highest"] <= 0:
+        answer.problem = f"The model does not reach the price: it gives no positive value per share at any value {span}."
+    elif found["reason"] == "below":
         answer.problem = (f"The model does not reach the price: at any value {span} it gives at most "
                           f"${found['highest']:,.2f} per share.")
     elif found["reason"] == "above":
@@ -196,7 +198,10 @@ def expectations(factory: Any, model: Any, ticker: str, sector: str, subsector: 
                          rerun, price)
     else:
         growth = _growth_of_plain_dcf(model, ticker, sector, financial_data, key, methods[key], price)
-    return [growth, _margin(key, methods, parameters, rerun, financial_data, price)]
+    margin = _margin(key, methods, parameters, rerun, financial_data, price)
+    if growth.problem and margin.problem == growth.problem:  # the method itself gives no value: say it once
+        return [growth]
+    return [growth, margin]
 
 
 def _solved(kind: str, label: str, key: str, name: str, methods: Mapping[str, Any], parameters: Mapping[str, Any],
