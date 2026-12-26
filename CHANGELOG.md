@@ -2,6 +2,10 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Value adjustments (2026-12-26)
+- Valuation: tab **Adjustments** - the fair value after pension deficits, clean-up, legal claims and disputed taxes (filled in from SEC
+  annual reports, editable), and the highest takeover premium that value covers. A what-if: the fair value does not change.
+
 ## Similar companies (2026-12-26)
 - Market Screener: tab **Similar companies** - groups of companies with similar numbers inside a sector, described in words, and
   the ten closest companies to any one. Changes no fair value or rating.

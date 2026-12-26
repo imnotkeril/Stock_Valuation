@@ -495,6 +495,20 @@ equity / assets instead. Each one is a rank inside the sector, so outliers have 
   The characteristics are today's, so this describes the same period and predicts nothing.
 - The groups are a continuum cut into parts, not natural classes. The business itself is not compared.
 
+### 9.16 Value adjustments (`models/value_adjustments.py`)
+
+A what-if on the Valuation tab. It feeds no fair value, label, rating or report.
+
+- Effect per share = amount x probability x (1 - 25 % where the payment lowers taxable income) / shares.
+- Amounts come from the balance sheet date of the last annual report in SEC data: pension and retiree deficit, asset retirement
+  obligations, legal claims (booked, and possible but not booked), unrecognized tax benefits. Pension surpluses are not
+  netted. Where a claim is tagged in several ways the largest total counts. Cases reported only by segment, in the text or under a company's own tag are not found.
+- Starting probabilities are a judgement: 100 % for pensions, clean-up and booked legal claims, 50 % for possible legal claims and
+  disputed taxes, 0 % for clean-up of utilities, which recover it from customers and hold separate funds for it.
+- Operating leases are not listed: rent already lowers the cash flow. Yearly pension and clean-up payments do so too, so a full
+  deduction can count a part twice.
+- The control premium is taken on the market price. The highest premium covered = adjusted value / price - 1.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed

@@ -54,6 +54,35 @@ ANNUAL_CONCEPTS: Dict[str, Sequence[str]] = {
     "Capital expenditure": ("PaymentsToAcquirePropertyPlantAndEquipment",),
     "Dividends paid": ("PaymentsOfDividends", "PaymentsOfDividendsCommonStock"),
 }
+#: Claim on the company -> groups of balance concepts. Each group is added up and the largest total counts: some
+#: companies tag only the current part under one group and the whole claim under another.
+CLAIM_CONCEPTS: Dict[str, Sequence[Sequence[str]]] = {
+    "Pension and retiree benefit deficit": (
+        ("PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent",
+         "PensionAndOtherPostretirementDefinedBenefitPlansCurrentLiabilities"),
+        ("PensionAndOtherPostretirementAndPostemploymentBenefitPlansLiabilitiesNoncurrent",
+         "PensionAndOtherPostretirementAndPostemploymentBenefitPlansLiabilitiesCurrent"),
+        ("DefinedBenefitPensionPlanLiabilitiesNoncurrent", "DefinedBenefitPensionPlanLiabilitiesCurrent",
+         "OtherPostretirementDefinedBenefitPlanLiabilitiesNoncurrent",
+         "OtherPostretirementDefinedBenefitPlanLiabilitiesCurrent"),
+    ),
+    "Site clean-up and dismantling": (
+        ("AssetRetirementObligation",),
+        ("AssetRetirementObligationsNoncurrent", "AssetRetirementObligationCurrent"),
+    ),
+    "Legal claims, booked": (
+        ("LossContingencyAccrualAtCarryingValue",),
+        ("EstimatedLitigationLiability",),
+        ("LitigationReserve",),
+        ("LitigationReserveNoncurrent", "LitigationReserveCurrent"),
+        ("EstimatedLitigationLiabilityNoncurrent", "EstimatedLitigationLiabilityCurrent"),
+    ),
+    "Legal claims, possible but not booked": (
+        ("LossContingencyRangeOfPossibleLossPortionNotAccrued",),
+        ("LossContingencyEstimateOfPossibleLoss",),
+    ),
+    "Disputed taxes": (("UnrecognizedTaxBenefits",),),
+}
 ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F"}
 
 #: New registrant CIK -> CIK that holds the filing history (holding company reorganisations, checked on EDGAR
@@ -256,6 +285,32 @@ def get_concept_history(ticker: str) -> Dict[str, List[pd.Series]]:
         history = {item: series for item, series in history.items() if series}
         if history:
             return history
+    return {}
+
+
+def get_claims(ticker: str) -> Dict[str, Any]:
+    """
+    Claims that are not financial debt, from the last annual report.
+
+    ``as_of`` is the balance sheet date, ``claims`` maps a name of :data:`CLAIM_CONCEPTS` to dollars. Only figures
+    of that date count; a claim that is absent was not found, which does not mean that it is zero. Empty dict
+    without data.
+    """
+    cik = get_cik(ticker)
+    if not cik:
+        return {}
+    for number in [cik] + ([f"{PREDECESSOR_CIKS[int(cik)]:010d}"] if int(cik) in PREDECESSOR_CIKS else []):
+        facts = _cached_json(f"facts_{number}", FACTS_URL.format(cik=number))
+        assets = _annual_series(facts, ("Assets",)) if isinstance(facts, dict) else pd.Series(dtype=float)
+        if assets.empty:
+            continue
+        as_of, claims = assets.index[-1], {}
+        for name, groups in CLAIM_CONCEPTS.items():
+            amount = max(sum(float(series[as_of]) for series in _concept_series(facts, group) if as_of in series.index)
+                         for group in groups)
+            if amount > 0:
+                claims[name] = amount
+        return {"as_of": as_of, "claims": claims}
     return {}
 
 

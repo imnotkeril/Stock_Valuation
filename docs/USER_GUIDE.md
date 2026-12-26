@@ -69,7 +69,7 @@ Each company has tabs. Each tab loads when you open it.
 |---|---|
 | Overview | Price chart with moving averages, key statistics, **company rating**, **analyst consensus**, **events and earnings reactions**, business profile, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators, **SEC filings and long-term history** (button), **Insider transactions** (with `FINNHUB_API_KEY`) |
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, health score, ratios vs. sector benchmarks, and the **A1-A4 / P1-P4 liquidity grouping** |
-| Valuation | **Fair Value Summary** (weighted), **DCF**, **APV**, **Relative** multiples, **Asset-Based** (with **Liquidation value**), **Sector Model**, **Precedents** |
+| Valuation | **Fair Value Summary** (weighted), **DCF**, **APV**, **Relative** multiples, **Asset-Based** (with **Liquidation value**), **Sector Model**, **Precedents**, **Adjustments** (what-if) |
 | Dividends | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
 | Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios, **results in past crises**, **sensitivity to the economy** |
 | News | Headlines with sentiment, daily sentiment, peers (needs Finnhub or Alpha Vantage key) |
@@ -128,6 +128,12 @@ share 0 the method is not run and does not affect the fair value.
   and it is not saved until you save it. A warning appears whenever sample rows feed the numbers.
 - Precedents are a **cross-check only and not part of the weighted fair value.** Deal multiples include a control
   premium, so they are usually above trading multiples.
+
+#### Adjustments
+- A **what-if**: the fair value, the label and the reports do not change.
+- **Fill in claims from SEC EDGAR** lists pension deficits, site clean-up, legal claims and disputed taxes from the last annual
+  report. Change amounts and probabilities, delete rows or add your own claims and assets.
+- **Control premium** shows an offer above the market price and the highest premium that the adjusted value covers.
 
 #### Risk tab: ratios
 The market risk block shows the classic measures and the risk-adjusted ratios with one-line definitions under them:

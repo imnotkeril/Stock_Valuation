@@ -12,6 +12,8 @@ Sub-tabs:
   value with editable recovery rates (a floor, not in the weighted fair value).
 * Sector Model - the sector-specific model with its subsector methods and
   adjustable assumptions (pages/company_analysis/sector_valuation.py).
+* Precedents - multiples paid in comparable deals, entered by the user.
+* Adjustments - what-if: claims outside the models and the control premium.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ import streamlit as st
 
 from StockAnalysisSystem.src.config import DCF_PARAMETERS, SECTOR_DCF_PARAMETERS
 from StockAnalysisSystem.src.industry.benchmarks import irrelevant_multiples, live_valuation_medians
+from StockAnalysisSystem.src.pages.company_analysis.adjustments_panel import render_adjustments
 from StockAnalysisSystem.src.pages.company_analysis.charts import (
     dcf_cash_flow_chart,
     donut_chart,
@@ -90,7 +93,8 @@ def render_company_valuation(ticker: str, financial_data: Dict[str, Any], compan
         sector_data: Sector ETF prices (unused; accepted for a uniform signature).
     """
     snapshot = market_snapshot(financial_data, company_info, price_data)
-    tabs = st.tabs(["Fair Value Summary", "DCF", "APV", "Relative", "Asset-Based", "Sector Model", "Precedents"])
+    tabs = st.tabs(["Fair Value Summary", "DCF", "APV", "Relative", "Asset-Based", "Sector Model", "Precedents",
+                    "Adjustments"])
     with tabs[6]:
         render_section("Precedent transactions", _render_precedents, financial_data, company_info, snapshot)
     with tabs[0]:
@@ -107,6 +111,9 @@ def render_company_valuation(ticker: str, financial_data: Dict[str, Any], compan
     with tabs[5]:
         render_section("Sector model", render_sector_valuation, ticker, financial_data, company_info, price_data,
                        key_prefix=f"{KEY}sector")
+    with tabs[7]:
+        render_section("Value adjustments", render_adjustments, ticker, financial_data,
+                       canonical_sector(company_info, financial_data), snapshot)
 
 
 # ---------------------------------------------------------------------------
