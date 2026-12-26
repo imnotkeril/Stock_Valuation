@@ -35,7 +35,7 @@ def render_crisis_results(ticker: str, lender: bool = False) -> None:
     """``lender``: banks and insurers, whose operating cash flow follows deposits and loans, not results."""
     st.subheader("Results in past crises")
     if not sec_edgar.is_configured():
-        st.caption(f"Needs SEC EDGAR: add `{sec_edgar.USER_AGENT_ENV}` to `.env` (see the Overview tab).")
+        st.caption(f"Needs SEC EDGAR: add `{sec_edgar.USER_AGENT_ENV}` to `.env` (see Reports and News).")
         return
     flag = f"risk_crises_loaded_{ticker}"
     if not st.session_state.get(flag):

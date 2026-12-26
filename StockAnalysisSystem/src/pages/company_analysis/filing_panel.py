@@ -1,4 +1,4 @@
-"""Facts from annual reports on the Overview tab: segments, changes in risk factors, stability of returns (SPEC F38)."""
+"""Facts from annual reports: segments, changes in risk factors, stability of returns (SPEC F38)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import streamlit as st
 
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import fmt_pct
 from StockAnalysisSystem.src.utils import filing_facts as ff
+from StockAnalysisSystem.src.utils import sec_edgar
 
 KEY = "ov_filing_"
 MAX_PARAGRAPHS = 40
@@ -20,6 +21,23 @@ def _plain(text: str) -> str:
     for char in "\\`*_{}[]<>#$~|":
         text = text.replace(char, "\\" + char)
     return text
+
+
+def edgar_loaded(ticker: str, place: str) -> bool:
+    """True once the user asked for SEC EDGAR data of this company; otherwise shows the button (or how to set it up)."""
+    if not sec_edgar.is_configured():
+        st.info(f"Add `{sec_edgar.USER_AGENT_ENV}=\"Your Name you@yourdomain.com\"` to `.env` to load SEC EDGAR "
+                "filings and 10 years of reported financials (free; SEC requires a contact address).",
+                icon=":material/info:")
+        return False
+    flag = f"ov_edgar_loaded_{ticker}"
+    if st.session_state.get(flag):
+        return True
+    # A callback hides the button in the same run
+    st.button("Load from SEC EDGAR", key=f"ov_edgar_{place}_{ticker}", icon=":material/description:",
+              on_click=st.session_state.update, args=({flag: True},))
+    st.caption("US-listed companies only; foreign filers may report under IFRS and show fewer items.")
+    return False
 
 
 def render_stability(history: pd.DataFrame) -> None:
@@ -88,12 +106,12 @@ def _render_risks(facts: Dict[str, Any]) -> None:
     _render_paragraphs("Removed paragraphs", risks["removed"], ":material/remove_circle:")
 
 
-def render_filing_facts(ticker: str) -> None:
-    """Segments and risk-factor changes, read from the last two 10-K reports on demand."""
+def render_filing_facts(ticker: str, part: str) -> None:
+    """``part`` "segments" or "risks" of the last two 10-K reports, read once on demand for both."""
     flag = f"{KEY}loaded_{ticker}"
     if not st.session_state.get(flag):
         # A callback hides the button in the same run, so the page keeps its layout and the open tab stays open
-        st.button("Read the last two annual reports", key=f"{KEY}{ticker}", icon=":material/find_in_page:",
+        st.button("Read the last two annual reports", key=f"{KEY}{part}_{ticker}", icon=":material/find_in_page:",
                   on_click=st.session_state.update, args=({flag: True},))
         st.caption("Downloads two 10-K reports from SEC (up to 30 MB, once). No AI: tagged numbers and quoted text only.")
         return
@@ -104,5 +122,7 @@ def render_filing_facts(ticker: str) -> None:
         return
     st.markdown(f"Source: [annual report for {facts['report_date']}, filed {facts['filed']}]({facts['url']})"
                 + (f" and [the one before]({facts['previous_url']})" if facts["previous_url"] else ""))
-    _render_segments(facts["segments"])
-    _render_risks(facts)
+    if part == "segments":
+        _render_segments(facts["segments"])
+    else:
+        _render_risks(facts)

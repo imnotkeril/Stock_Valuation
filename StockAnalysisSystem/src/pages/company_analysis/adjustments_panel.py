@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from StockAnalysisSystem.src.models import value_adjustments as va
-from StockAnalysisSystem.src.pages.company_analysis.page_helpers import fmt_pct, fmt_price
+from StockAnalysisSystem.src.pages.company_analysis.page_helpers import fmt_pct, fmt_price, kept_editor
 from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import get_valuation_factory
 from StockAnalysisSystem.src.utils import sec_edgar
 from StockAnalysisSystem.src.utils.financial_data import to_float
@@ -47,7 +47,7 @@ def _claims(ticker: str) -> Optional[Dict[str, Any]]:
 
 
 def _editor(ticker: str, found: Optional[Dict[str, Any]], sector: str) -> pd.DataFrame:
-    return st.data_editor(
+    return kept_editor(
         va.starting_items((found or {}).get("claims") or {}, sector), num_rows="dynamic", hide_index=True,
         width="stretch", key=f"val_adjustments_{ticker}_{'sec' if found is not None else 'own'}",
         column_config={

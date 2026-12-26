@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from StockAnalysisSystem.src.models import shareholder_returns as sr
-from StockAnalysisSystem.tests.test_rating_panel import _company
+from StockAnalysisSystem.tests.app_driver import open_company
 
 TODAY = pd.Timestamp("2026-12-22")
 
@@ -84,7 +84,7 @@ def test_eps_effect_is_exact():
 
 @pytest.mark.parametrize("ticker, cash_flow_shown", [("AAPL", True), ("JPM", False)])
 def test_tab(ticker, cash_flow_shown):
-    at = _company(ticker)
+    at = open_company(ticker, "Management")
     assert any(s.value == "Payout and buybacks" for s in at.subheader)
     assert any(m.label == "Years of increases in a row" for m in at.metric)
     assert any("no meaning for banks" in c.value for c in at.caption) != cash_flow_shown

@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from StockAnalysisSystem.src.utils import events
-from StockAnalysisSystem.tests.test_rating_panel import _company
+from StockAnalysisSystem.tests.app_driver import open_company
 
 DAYS = pd.bdate_range("2026-03-02", periods=12)  # Monday
 CLOSE = pd.Series([100, 100, 110, 99, 99, 99, 99, 99, 108.9, 99, 99, 99.0], DAYS)
@@ -63,6 +63,6 @@ def test_upcoming_events_are_sorted_and_not_past():
 
 
 def test_overview_section():
-    at = _company("AAPL")
+    at = open_company("AAPL", "Reports and News")
     labels = [m.label for m in at.metric]
     assert "Typical move" in labels and "Reports above estimates" in labels

@@ -3,10 +3,9 @@
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import dcf_projection
+from StockAnalysisSystem.tests.app_driver import open_company
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 
@@ -27,11 +26,7 @@ def test_fade_lowers_value_when_growth_is_above_terminal():
 
 
 def test_dcf_tab_defaults_fade_and_sbc():
-    at = AppTest.from_file(MAIN, default_timeout=600)
-    at.run()
-    at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.COMPANY_ANALYSIS).run()
-    at.sidebar.selectbox(key="ca_popular").set_value("AAPL").run()
-    at.sidebar.button(key="ca_analyze").click().run()
+    at = open_company("AAPL", "Valuation", "Models", "DCF")
     assert at.checkbox(key="val_dcf_fade").value is True
     sbc = at.checkbox(key="val_dcf_sbc")
     assert sbc.value is True and "stock-based compensation" in sbc.label

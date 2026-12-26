@@ -160,13 +160,14 @@ def test_unreadable_report_gives_no_facts(edgar, monkeypatch):
 
 def _panel_script():
     from StockAnalysisSystem.src.pages.company_analysis.filing_panel import render_filing_facts
-    render_filing_facts("BANK")
+    render_filing_facts("BANK", "segments")
+    render_filing_facts("BANK", "risks")
 
 
 def test_panel_loads_on_click(edgar):
     at = AppTest.from_function(_panel_script).run()
     assert not edgar
-    at.button(key="ov_filing_BANK").click().run()
+    at.button(key="ov_filing_segments_BANK").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert not at.button  # gone in the same run, otherwise the open tab would reset
     assert len(at.dataframe) == 1

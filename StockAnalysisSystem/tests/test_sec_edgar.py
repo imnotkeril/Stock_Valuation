@@ -136,22 +136,21 @@ def test_network_error_returns_empty(monkeypatch):
     assert sec.get_annual_history("AAPL").empty
 
 
-def _overview_script():
-    from StockAnalysisSystem.src.pages.company_analysis.overview import _render_sec_edgar
-    _render_sec_edgar("AAPL")
+def _history_script():
+    from StockAnalysisSystem.src.pages.company_analysis.financials import render_annual_history
+    render_annual_history("AAPL")
 
 
-def test_overview_section_hint_without_user_agent(monkeypatch):
+def test_history_hint_without_user_agent(monkeypatch):
     monkeypatch.delenv(sec.USER_AGENT_ENV, raising=False)
-    at = AppTest.from_function(_overview_script).run()
+    at = AppTest.from_function(_history_script).run()
     assert not at.exception
     assert any(sec.USER_AGENT_ENV in i.value for i in at.info)
 
 
-def test_overview_section_loads_on_click(edgar):
-    at = AppTest.from_function(_overview_script).run()
+def test_history_loads_on_click(edgar):
+    at = AppTest.from_function(_history_script).run()
     assert not edgar  # nothing fetched before the click
-    at.button(key="ov_edgar_AAPL").click().run()
+    at.button(key="ov_edgar_history_AAPL").click().run()
     assert not at.exception, [e.value for e in at.exception]
-    assert len(at.tabs) == 3
     assert any("CAGR" in m.value for m in at.markdown)

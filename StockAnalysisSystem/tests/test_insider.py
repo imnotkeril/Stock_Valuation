@@ -5,11 +5,10 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.utils import insider
 from StockAnalysisSystem.src.utils import news_sentiment as ns
+from StockAnalysisSystem.tests.app_driver import open_company
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 TODAY = date(2026, 11, 26)
@@ -82,11 +81,7 @@ def test_overview_section_renders(monkeypatch, with_key):
         monkeypatch.setattr(ns, "_cached", lambda *a, **k: PAYLOAD)
     else:
         monkeypatch.delenv(insider.FINNHUB_ENV, raising=False)
-    at = AppTest.from_file(MAIN, default_timeout=600)
-    at.run()
-    at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.COMPANY_ANALYSIS).run()
-    at.sidebar.selectbox(key="ca_popular").set_value("AAPL").run()
-    at.sidebar.button(key="ca_analyze").click().run()
+    at = open_company("AAPL", "Opinions", "Insiders")
     assert not at.exception, [e.value for e in at.exception]
     if with_key:
         assert any(m.label == "Open-market sells (90 days)" for m in at.metric)

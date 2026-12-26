@@ -4,10 +4,9 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.models import precedent_transactions as pt
+from StockAnalysisSystem.tests.app_driver import open_company
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 DEALS = pd.DataFrame([
@@ -81,11 +80,7 @@ def test_fmp_feed_retries_with_free_plan_limit(monkeypatch):
 
 def test_precedents_tab_renders():
     pt.save_deals(DEALS)
-    at = AppTest.from_file(MAIN, default_timeout=600)
-    at.run()
-    at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.COMPANY_ANALYSIS).run()
-    at.sidebar.selectbox(key="ca_popular").set_value("AAPL").run()
-    at.sidebar.button(key="ca_analyze").click().run()
+    at = open_company("AAPL", "Valuation", "Models", "Precedents")
     assert not at.exception, [e.value for e in at.exception]
     labels = [m.label for m in at.metric]
     assert any(label.startswith("Deal EV/Revenue (8.0x, 3 deals)") for label in labels), labels
@@ -104,11 +99,7 @@ def test_sample_deals_are_labelled_and_sector_specific():
 
 
 def test_empty_tab_offers_sample_and_states_weight_status():
-    at = AppTest.from_file(MAIN, default_timeout=600)
-    at.run()
-    at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.COMPANY_ANALYSIS).run()
-    at.sidebar.selectbox(key="ca_popular").set_value("AAPL").run()
-    at.sidebar.button(key="ca_analyze").click().run()
+    at = open_company("AAPL", "Valuation", "Models", "Precedents")
     assert any("Not part of the weighted fair value" in i.value for i in at.info)
     at.button(key="val_deals_sample_load").click().run()
     assert not at.exception, [e.value for e in at.exception]

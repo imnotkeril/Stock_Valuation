@@ -10,12 +10,14 @@ The currently selected company ticker (if any) is kept in
 ``st.session_state[ACTIVE_TICKER_KEY]`` so pages can use it as a default.
 """
 
-from typing import Optional
+from typing import Dict, Optional, Tuple
 
 import streamlit as st
 
 NAV_KEY = "nav_page"
 ACTIVE_TICKER_KEY = "active_ticker"
+#: Open section of Company Analysis (a label of COMPANY_SECTIONS or "Peers")
+SECTION_KEY = "ca_tabs_main"
 
 HOME = "Home"
 COMPANY_ANALYSIS = "Company Analysis"
@@ -40,12 +42,35 @@ PAGES = {
     REPORTS: ":material/description:",
 }
 
+_PACKAGE = "StockAnalysisSystem.src.pages.company_analysis."
 
-def go_to(page: str, ticker: Optional[str] = None) -> None:
-    """Switch to ``page`` (optionally selecting ``ticker``). Use as an ``on_click`` callback."""
+#: Sections of Company Analysis -> (module, function), in the order of the page. Every renderer takes ``(ticker,
+#: financial_data, company_info, price_data, sector_data=...)``; only the open one runs. A section is listed here once
+#: it has something to show. main.py adds "Peers" at the end.
+COMPANY_SECTIONS: Dict[str, Tuple[str, str]] = {
+    "Overview": (_PACKAGE + "overview", "render_company_overview"),
+    "Business": (_PACKAGE + "sections", "render_business"),
+    "Financials": (_PACKAGE + "financials", "render_company_financials"),
+    "Valuation": (_PACKAGE + "valuation", "render_company_valuation"),
+    "Opinions": (_PACKAGE + "sections", "render_opinions"),
+    "Management": (_PACKAGE + "sections", "render_management"),
+    "Risk": (_PACKAGE + "risk", "render_company_risk"),
+    "Reports and News": (_PACKAGE + "sections", "render_reports_and_news"),
+}
+
+
+def go_to(page: str, ticker: Optional[str] = None, section: Optional[str] = None) -> None:
+    """
+    Switch to ``page``, optionally selecting ``ticker`` and, on Company Analysis, the ``section`` to open (the first
+    one by default). Use as an ``on_click`` callback.
+    """
     if page not in PAGES:
         raise ValueError(f"Unknown page: {page}")
     st.session_state[NAV_KEY] = page
+    if section:
+        st.session_state[SECTION_KEY] = section
+    elif page == COMPANY_ANALYSIS and ticker:
+        st.session_state.pop(SECTION_KEY, None)
     if ticker:
         st.session_state[ACTIVE_TICKER_KEY] = ticker.upper()
 

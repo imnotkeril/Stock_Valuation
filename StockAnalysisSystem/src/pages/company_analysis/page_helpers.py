@@ -19,6 +19,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 import streamlit as st
+from streamlit.errors import StreamlitAPIException
 
 from StockAnalysisSystem.src.config import COLORS, normalize_sector
 from StockAnalysisSystem.src.utils.financial_data import (
@@ -744,6 +745,56 @@ def render_section(label: str, renderer: Callable[..., None], *args: Any, **kwar
     except Exception as exc:
         logger.exception("%s section failed", label)
         st.error(f"The {label} section could not be displayed: {exc}")
+
+
+def lazy_tabs(sections: Sequence[Tuple[str, Callable[[], None]]], key: str) -> None:
+    """
+    Tabs of which only the open one runs (SPEC AC50.1).
+
+    ``key`` must start with ``TABS_PREFIX``: the open tab is then remembered like any other input, and another page
+    can choose it through ``st.session_state[key]``.
+    """
+    tabs = st.tabs([label for label, _ in sections], key=key, on_change="rerun")
+    for tab, (label, renderer) in zip(tabs, sections):
+        if tab.open:
+            with tab:
+                render_section(label, renderer)
+
+
+#: Key prefix of tab groups on the company page
+TABS_PREFIX = "ca_tabs_"
+#: Key prefixes of the inputs on the company page
+INPUT_PREFIXES = (TABS_PREFIX, "ov_", "fin_", "val_", "risk_", "sh_")
+
+
+def keep_inputs() -> None:
+    """
+    Keep the inputs of sections that are closed now. Streamlit forgets a widget that was not drawn in a run, so without
+    this a changed DCF slider would jump back after a look at another section. Call it after the page is drawn.
+    """
+    state = st.session_state
+    for key in [k for k in state if isinstance(k, str) and k.startswith(INPUT_PREFIXES)]:
+        value = state[key]
+        if not isinstance(value, (bool, int, float, str, list, tuple)):
+            continue  # editors, uploads and stored results: see kept_editor
+        try:
+            state[key] = value
+        except StreamlitAPIException:
+            pass  # drawn in this run, so Streamlit keeps it itself
+
+
+def kept_editor(data: pd.DataFrame, key: str, **kwargs: Any) -> pd.DataFrame:
+    """``st.data_editor`` whose edits survive a visit to another section; new ``data`` starts it afresh."""
+    state, base_key, last_key = st.session_state, f"{key}__base", f"{key}__last"
+    source, base = state.get(base_key, (None, None))
+    if source is None or not source.equals(data):
+        base = data
+    elif key not in state:  # the editor was not drawn in the previous run: continue from the last edits
+        base = state.get(last_key, data)
+    state[base_key] = (data, base)
+    edited = st.data_editor(base, key=key, **kwargs)
+    state[last_key] = edited
+    return edited
 
 
 def reset_widgets_on_change(scope: str, signature: Any, widget_keys: Sequence[str]) -> None:

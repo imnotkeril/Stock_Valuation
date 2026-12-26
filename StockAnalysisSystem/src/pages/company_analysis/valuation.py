@@ -1,9 +1,9 @@
 """
 Company valuation tab.
 
-Sub-tabs:
+Tabs: Summary, Models (DCF to Precedents below) and Adjustments; only the open one runs.
 
-* Fair Value Summary - the sector model's blended fair value, per-method
+* Summary - the sector model's blended fair value, per-method
   values versus the current price and the recommendation.
 * DCF - interactive two-stage DCF on free cash flow with a discount-rate x
   terminal-growth sensitivity grid.
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import os
+from functools import partial
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -50,6 +51,8 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     get_sector_benchmarks,
     get_statement,
     item_series,
+    kept_editor,
+    lazy_tabs,
     market_snapshot,
     render_section,
     unlevered_fcf_history,
@@ -68,6 +71,8 @@ from StockAnalysisSystem.src.valuation.timing import elapsed_since_report, non_o
 logger = logging.getLogger("company_valuation")
 
 KEY = "val_"
+VALUATION_TABS = "ca_tabs_valuation"
+MODEL_TABS = "ca_tabs_models"
 #: APV cost-of-debt slider ceiling (%): risk-free rate (<= 20 %, rates.PLAUSIBLE_RANGE) + 8 % spread cap.
 KD_SLIDER_MAX = 28.0
 
@@ -93,27 +98,28 @@ def render_company_valuation(ticker: str, financial_data: Dict[str, Any], compan
         sector_data: Sector ETF prices (unused; accepted for a uniform signature).
     """
     snapshot = market_snapshot(financial_data, company_info, price_data)
-    tabs = st.tabs(["Fair Value Summary", "DCF", "APV", "Relative", "Asset-Based", "Sector Model", "Precedents",
-                    "Adjustments"])
-    with tabs[6]:
-        render_section("Precedent transactions", _render_precedents, financial_data, company_info, snapshot)
-    with tabs[0]:
-        render_section("Fair value summary", _render_summary, ticker, financial_data, company_info)
-    with tabs[1]:
-        render_section("DCF", _render_dcf, ticker, financial_data, company_info, snapshot)
-    with tabs[2]:
-        render_section("APV", _render_apv, ticker, financial_data, company_info, snapshot)
-    with tabs[3]:
-        render_section("Relative valuation", _render_relative, financial_data, company_info, price_data, snapshot)
-    with tabs[4]:
+
+    def asset_based() -> None:
         render_section("Asset-based valuation", _render_asset_based, financial_data, snapshot)
         render_section("Liquidation value", _render_liquidation, ticker, financial_data, company_info, snapshot)
-    with tabs[5]:
-        render_section("Sector model", render_sector_valuation, ticker, financial_data, company_info, price_data,
-                       key_prefix=f"{KEY}sector")
-    with tabs[7]:
-        render_section("Value adjustments", render_adjustments, ticker, financial_data,
-                       canonical_sector(company_info, financial_data), snapshot)
+
+    def models() -> None:
+        lazy_tabs([
+            ("DCF", partial(_render_dcf, ticker, financial_data, company_info, snapshot)),
+            ("APV", partial(_render_apv, ticker, financial_data, company_info, snapshot)),
+            ("Relative", partial(_render_relative, financial_data, company_info, price_data, snapshot)),
+            ("Asset-Based", asset_based),
+            ("Sector Model", partial(render_sector_valuation, ticker, financial_data, company_info, price_data,
+                                     key_prefix=f"{KEY}sector")),
+            ("Precedents", partial(_render_precedents, financial_data, company_info, snapshot)),
+        ], MODEL_TABS)
+
+    lazy_tabs([
+        ("Summary", partial(_render_summary, ticker, financial_data, company_info)),
+        ("Models", models),
+        ("Adjustments", partial(render_adjustments, ticker, financial_data,
+                                canonical_sector(company_info, financial_data), snapshot)),
+    ], VALUATION_TABS)
 
 
 # ---------------------------------------------------------------------------
@@ -167,7 +173,7 @@ def _render_summary(ticker: str, financial_data: Dict[str, Any], company_info: D
         })
     st.dataframe(pd.DataFrame(rows), hide_index=True, key=f"{KEY}summary_table")
     st.caption(f"Model: {result.get('model')} · subsector: {result.get('subsector') or 'n/a'}. "
-               "Adjust subsector, methods and assumptions in the Sector Model tab.")
+               "Adjust subsector, methods and assumptions under Models, Sector Model.")
 
 
 def _confidence_line(recommendation: Dict[str, Any]) -> str:
@@ -426,7 +432,7 @@ def _render_method_differences(components: Dict[str, Any]) -> None:
             "(debt held constant, so the shields after the forecast are a level perpetuity).\n"
             "- **Sector Model tab**: the sector's own methods (for example SBC-adjusted DCF for technology, "
             "cycle-normalised DCF for industrials, residual income for banks) blended with multiples. Its "
-            "weighted value is the Fair Value Summary.\n\n"
+            "weighted value is on the Summary tab.\n\n"
             "With the default sliders the gap between them comes from the cash-flow definition, the starting "
             "year, growth and the method mix. Moving the DCF discount-rate or APV cost-of-equity slider adds "
             "a rate difference on top. Equity models (banks and insurers, dividend discount) discount at the "
@@ -445,7 +451,7 @@ def _render_precedents(financial_data: Dict[str, Any], company_info: Dict[str, A
                "premium, so they usually exceed trading multiples). Enter deals from press releases, merger proxies "
                "or fairness opinions; the table is saved locally and shared by all companies.")
     st.info("**Not part of the weighted fair value.** Deal multiples depend on data you enter, so this tab is a "
-            "cross-check next to the Fair Value Summary, never an input to it.", icon=":material/info:")
+            "cross-check next to the Summary, never an input to it.", icon=":material/info:")
     sector = canonical_sector(company_info, financial_data)
     deals = pt.load_deals()
     sample_mode = deals.empty and st.session_state.get(f"{KEY}deals_sample", False)
@@ -458,7 +464,7 @@ def _render_precedents(financial_data: Dict[str, Any], company_info: Dict[str, A
                   help="Five fictional deals with rounded, typical multiples for this sector, to show how the tab "
                        "works. Nothing is saved until you click Save deals.")
     shown = pt.sample_deals(sector) if sample_mode else (deals if not deals.empty else pt.empty_deals())
-    edited = st.data_editor(
+    edited = kept_editor(
         shown, num_rows="dynamic", width="stretch", hide_index=True,
         key=f"{KEY}deals_editor_sample" if sample_mode else f"{KEY}deals_editor",
         column_config={"date": st.column_config.TextColumn("Date (YYYY-MM-DD)"),
@@ -632,7 +638,7 @@ def _render_liquidation(ticker: str, financial_data: Dict[str, Any], company_inf
         "Forced %": [liq.FORCED_RATES[k] * 100 for k in liq.ASSET_CLASSES],
     })
     pct = {"min_value": 0.0, "max_value": 100.0, "step": 5.0, "format": "%.0f%%"}
-    edited = st.data_editor(
+    edited = kept_editor(
         rates, hide_index=True, width="stretch", key=f"{KEY}liq_rates_{ticker}",
         disabled=["Asset class", "Book value ($B)"],
         column_config={"Book value ($B)": st.column_config.NumberColumn(format="%.2f"),

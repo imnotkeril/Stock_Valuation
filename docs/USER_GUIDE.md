@@ -28,9 +28,9 @@ one extra feature; a feature without its key tells you what to add and does not 
 
 | Setting | Unlocks | Where to get it |
 |---|---|---|
-| `SEC_EDGAR_USER_AGENT` | Overview > SEC filings and 10-year history; fundamentals of the **Market Screener** (without it there are no ratings) | Your own `Name email@domain` (SEC requires a contact) |
-| `FINNHUB_API_KEY` | News tab (headlines, sentiment, peers) and **Overview > Insider transactions** | finnhub.io, free |
-| `ALPHA_VANTAGE_API_KEY` | News tab per-ticker sentiment (premium key); price fallback | alphavantage.co, free |
+| `SEC_EDGAR_USER_AGENT` | SEC filings, 10-year history, products and regions; fundamentals of the **Market Screener** (without it there are no ratings) | Your own `Name email@domain` (SEC requires a contact) |
+| `FINNHUB_API_KEY` | **Reports and News > News** (headlines, sentiment, peers) and **Opinions > Insiders** | finnhub.io, free |
+| `ALPHA_VANTAGE_API_KEY` | News: per-ticker sentiment (premium key); price fallback | alphavantage.co, free |
 | `FINANCIAL_MODELING_PREP_API_KEY` | Valuation > Precedents: recent M&A feed | financialmodelingprep.com |
 | `STOCK_ANALYSIS_OFFLINE=1` | Never call the internet; use cached data only | - |
 
@@ -63,19 +63,22 @@ Feature overview, company search, quick-start tickers (one per sector) and a sec
   Analysis. Context only: it changes no fair value and no rating.
 
 ### Company Analysis
-Each company has tabs. Each tab loads when you open it.
+Each company has sections. Only the open one is calculated, so switching is quick, and your inputs (DCF sliders, edited
+tables) stay while you look at another section. A new company starts from its own defaults in the section you had open.
 
-| Tab | What you see |
+| Section | What you see |
 |---|---|
-| Overview | Price chart with moving averages, key statistics, **company rating**, **analyst consensus**, **events and earnings reactions**, business profile, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators, **SEC filings and long-term history** (button), **Insider transactions** (with `FINNHUB_API_KEY`) |
-| Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, health score, ratios vs. sector benchmarks, and the **A1-A4 / P1-P4 liquidity grouping** |
-| Valuation | **Fair Value Summary** (weighted), **DCF**, **APV**, **Relative** multiples, **Asset-Based** (with **Liquidation value**), **Sector Model**, **Precedents**, **Adjustments** (what-if) |
-| Dividends | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
+| Overview | Price chart with moving averages, key statistics, **company rating**, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators |
+| Business | What the company does; **products and regions**: revenue by segment, product and region from the last annual report (button) |
+| Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, ratios vs. sector benchmarks with the **A1-A4 / P1-P4 liquidity grouping**, **10-year history** from SEC EDGAR (button) |
+| Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Adjustments** (what-if) |
+| Opinions | What others think: **Brokers** (analyst consensus), **Insiders** (with `FINNHUB_API_KEY`) |
+| Management | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
 | Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios, **results in past crises**, **sensitivity to the economy** |
-| News | Headlines with sentiment, daily sentiment, peers (needs Finnhub or Alpha Vantage key) |
+| Reports and News | **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
 | Peers | Comparison with sector peers |
 
-#### Reading the Fair Value Summary
+#### Reading the Valuation summary
 - **Fair value** is the weighted average of the methods that ran, for the default method weights of the
   company's sector. Methods that cannot be computed are left out and listed.
 - **Upside / downside** is the fair value against the current price.
@@ -135,7 +138,7 @@ share 0 the method is not run and does not affect the fair value.
   report. Change amounts and probabilities, delete rows or add your own claims and assets.
 - **Control premium** shows an offer above the market price and the highest premium that the adjusted value covers.
 
-#### Risk tab: ratios
+#### Risk: ratios
 The market risk block shows the classic measures and the risk-adjusted ratios with one-line definitions under them:
 
 - **Sharpe**: return above the risk-free rate per unit of volatility.
@@ -148,29 +151,29 @@ The market risk block shows the classic measures and the risk-adjusted ratios wi
 The benchmark is the S&P 500 (SPY). When it is unavailable, the benchmark-based ratios show N/A. Each ratio is
 N/A when its input is missing. The header caption gives the risk-free rate and its source and date.
 
-#### Risk tab: earnings quality and sensitivity
+#### Risk: earnings quality and sensitivity
 - **Piotroski F-score** (0-9) counts nine checks of improving fundamentals. **Beneish M-score** above -1.78 means the
   accounts resemble those of known manipulators; fast growth and large acquisitions raise it too, so treat it as a reason to
   look closer, not as proof. **Taffler** was estimated on UK industrial companies in 1983 and is an extra check only.
 - **Run sensitivity** moves one assumption at a time and shows which ones change the fair value most. For the strongest
   ones it also shows the value at which the model gives exactly today's price.
 
-#### Risk tab: sensitivity to the economy
+#### Risk: sensitivity to the economy
 Shows how the share moved over up to five years when real interest rates, expected inflation, oil or the dollar changed and the
 market did not. A grey dot or "No clear link" means the past does not separate the effect from zero. It is not a forecast.
 
-#### Risk tab: results in past crises
+#### Risk: results in past crises
 Loads annual reports from SEC EDGAR on request (needs `SEC_EDGAR_USER_AGENT`) and compares the worst year of 2008-2009,
 2020-2021 and 2022-2023 with the year before. The last row says when revenue was back at the old level.
 
-#### Overview: rating, consensus, events
+#### Rating, consensus, events
 - **Company rating** compares the company with others (100 is best); it needs a Market Screener update. See
   [Market Screener](#market-screener). It is separate from the fair value: a good company can be expensive.
 - **Analyst consensus** shows brokers' targets next to the model's fair value. It is an outside opinion and feeds nothing.
 - **Events and earnings reactions**: next earnings and dividend dates, and how the share moved after past reports compared
   with its sector ETF.
 
-#### Overview: SEC filings, segments and risks
+#### SEC filings, segments and risks
 Needs `SEC_EDGAR_USER_AGENT`; click **Load from SEC EDGAR**.
 - **Annual history**: ten years of reported figures, growth, and how stable the returns were (median, worst and best year).
 - **Segments and risks**: click **Read the last two annual reports**. You get revenue by segment, product and region, and
@@ -178,8 +181,8 @@ Needs `SEC_EDGAR_USER_AGENT`; click **Load from SEC EDGAR**.
   names from its tag names, so a line can be a subtotal of others; the caption says when lines do not add up.
   A company that rewrites the section (JPMorgan in 2025) gives long lists without new risks.
 
-#### Overview: insider transactions
-With `FINNHUB_API_KEY`, the Overview tab lists recent Form 4 transactions (date, name, type, shares, price,
+#### Opinions: insider transactions
+With `FINNHUB_API_KEY`, the Insiders tab lists recent Form 4 transactions (date, name, type, shares, price,
 value) and a **90-day summary** of open-market buys and sells (purchases and sales only; grants, option exercises,
 tax withholding and gifts are listed but not counted). Without the key the section says how to enable it.
 

@@ -5,7 +5,7 @@ import pytest
 
 from StockAnalysisSystem.src.models import earnings_quality as eq
 from StockAnalysisSystem.src.models.bankruptcy_models import BankruptcyAnalyzer
-from StockAnalysisSystem.tests.test_rating_panel import _company
+from StockAnalysisSystem.tests.app_driver import open_company
 
 YEARS = [pd.Timestamp("2025-12-31"), pd.Timestamp("2024-12-31")]
 
@@ -108,6 +108,6 @@ def test_real_company(aapl):
 
 @pytest.mark.parametrize("ticker, shown", [("AAPL", True), ("JPM", False)])
 def test_risk_tab(ticker, shown):
-    at = _company(ticker)
+    at = open_company(ticker, "Risk")
     assert any(m.label == "Beneish M-score" for m in at.metric) is shown
     assert any(m.label == "Revenue per employee" for m in at.metric)

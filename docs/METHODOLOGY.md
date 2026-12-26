@@ -22,7 +22,7 @@ Nareit FFO White Paper (2018 restatement); Sheremet & Negashev, *Metodika finans
 |---|---|---|
 | Prices, company info, statements | Yahoo Finance (`yfinance`) | Unofficial API; statements cover 4-5 years. Canonical line items in `utils/financial_data.py` |
 | 10-year Treasury yield | FRED `DGS10` (public CSV, no key) | Risk-free rate, see section 2 |
-| SEC filings and 10-year XBRL history | SEC EDGAR (`SEC_EDGAR_USER_AGENT`) | Overview tab only |
+| SEC filings and 10-year XBRL history | SEC EDGAR (`SEC_EDGAR_USER_AGENT`) | Company Analysis (Business, Financials, Reports and News) |
 | Insider transactions | Finnhub `stock/insider-transactions` (`FINNHUB_API_KEY`) | Section 9 |
 | News sentiment | Finnhub, Alpha Vantage (keys) | Lexicon score on headlines; context, not a signal |
 | Precedent deals | User table, optional FMP M&A feed | Section 6 |

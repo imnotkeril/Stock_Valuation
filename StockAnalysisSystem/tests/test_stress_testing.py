@@ -5,10 +5,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.models import stress_testing as stx
+from StockAnalysisSystem.tests.app_driver import open_company
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 
@@ -57,10 +56,6 @@ def test_historical_scenarios_beta_and_actual():
 
 @pytest.mark.parametrize("ticker", ["AAPL", "JPM"])
 def test_scenario_section_renders(ticker):
-    at = AppTest.from_file(MAIN, default_timeout=600)
-    at.run()
-    at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.COMPANY_ANALYSIS).run()
-    at.sidebar.selectbox(key="ca_popular").set_value(ticker).run()
-    at.sidebar.button(key="ca_analyze").click().run()
+    at = open_company(ticker, "Risk")
     assert not at.exception, [e.value for e in at.exception]
     assert any("Historical crises" in m.value for m in at.markdown)

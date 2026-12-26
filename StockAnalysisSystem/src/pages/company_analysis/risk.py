@@ -72,7 +72,7 @@ GAUGE_ZONES = {
 
 
 def render_company_risk(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
-                        price_data: pd.DataFrame) -> None:
+                        price_data: pd.DataFrame, **_: Any) -> None:
     """
     Render the risk tab.
 

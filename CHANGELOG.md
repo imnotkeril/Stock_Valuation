@@ -2,6 +2,12 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Sections of Company Analysis (2026-12-26)
+- New layout: **Overview, Business, Financials, Valuation, Opinions, Management, Risk, Reports and News, Peers**. Nothing was removed.
+- Only the open section is calculated: a click takes about 0.4 seconds instead of 4. Inputs survive a visit to another section.
+- Tabs have their padding and background back (the styling was written for an older Streamlit).
+- Fair values are frozen by a test: new features may not move them.
+
 ## Value adjustments (2026-12-26)
 - Valuation: tab **Adjustments** - the fair value after pension deficits, clean-up, legal claims and disputed taxes (filled in from SEC
   annual reports, editable), and the highest takeover premium that value covers. A what-if: the fair value does not change.

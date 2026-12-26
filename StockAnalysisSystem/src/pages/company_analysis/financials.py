@@ -1,5 +1,5 @@
 """
-Company financials tab: income statement, balance sheet, cash flow, ratios and growth.
+Company financials: income statement, balance sheet, cash flow, ratios, growth and ten years from SEC EDGAR.
 
 All line items are looked up through ``utils.financial_data`` aliases, so the
 page works with any provider spelling and degrades gracefully (friendly
@@ -10,6 +10,7 @@ without a current/non-current split or companies with negative earnings.
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -27,6 +28,7 @@ from StockAnalysisSystem.src.pages.company_analysis.charts import (
     signed_bar_chart,
     waterfall_chart,
 )
+from StockAnalysisSystem.src.pages.company_analysis.filing_panel import edgar_loaded, render_stability
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     NEGATIVE,
     NEUTRAL,
@@ -51,6 +53,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     has_any_statement,
     is_number,
     item_series,
+    lazy_tabs,
     line_item_frame,
     market_snapshot,
     ratio_meta,
@@ -61,6 +64,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     show_colored,
     yoy_growth,
 )
+from StockAnalysisSystem.src.utils import sec_edgar
 from StockAnalysisSystem.src.utils.financial_data import get_series, latest_period, safe_divide, to_float
 
 logger = logging.getLogger("company_financials")
@@ -112,6 +116,31 @@ RATIO_INTERPRETATION: Dict[str, str] = {
 }
 
 
+def render_annual_history(ticker: str) -> None:
+    """Ten years of reported figures and the stability of returns, from SEC EDGAR on demand."""
+    st.subheader("Ten-year history")
+    if not edgar_loaded(ticker, "history"):
+        return
+    with st.spinner("Loading SEC EDGAR data..."):
+        history = sec_edgar.get_annual_history(ticker)
+    if history.empty:
+        st.warning(f"No XBRL financial facts found for {ticker}.")
+        return
+    table = history.copy()
+    table.columns = [c.strftime("%Y-%m") for c in table.columns]
+    display = table / 1e9
+    if "Diluted EPS" in table.index:
+        display.loc["Diluted EPS"] = table.loc["Diluted EPS"]
+    st.dataframe(display, width="stretch",
+                 column_config={c: st.column_config.NumberColumn(format="%.2f") for c in display.columns})
+    st.caption("USD billions (Diluted EPS in USD), fiscal year ends as reported in 10-K filings.")
+    growth = [f"{r['item']}: {r['cagr']:+.1%} over {r['years']} yrs" for r in sec_edgar.history_summary(history)
+              if r["cagr"] is not None and r["item"] in ("Revenue", "Net income", "Diluted EPS", "Free cash flow")]
+    if growth:
+        st.markdown("**CAGR** - " + " · ".join(growth))
+    render_stability(history)
+
+
 def render_company_financials(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
                               price_data: pd.DataFrame, **_: Any) -> None:
     """
@@ -127,6 +156,7 @@ def render_company_financials(ticker: str, financial_data: Dict[str, Any], compa
     company_info = company_info or {}
     if not has_any_statement(financial_data):
         st.warning(f"Financial statements are not available for {ticker}.")
+        render_section("Ten-year history", render_annual_history, ticker)
         return
 
     income = get_statement(financial_data, "income_statement")
@@ -135,14 +165,13 @@ def render_company_financials(ticker: str, financial_data: Dict[str, Any], compa
     st.caption(f"Figures in {currency} as reported, {'quarterly' if growth_label(columns) == 'QoQ' else 'annual'} "
                "periods, most recent first.")
 
-    tabs = st.tabs(["Income Statement", "Balance Sheet", "Cash Flow", "Ratios", "Growth"])
     sections: List[Tuple[str, Callable[..., None]]] = [
-        ("Income statement", _render_income_statement), ("Balance sheet", _render_balance_sheet),
-        ("Cash flow", _render_cash_flow), ("Ratios", _render_ratios), ("Growth", _render_growth),
+        ("Income Statement", _render_income_statement), ("Balance Sheet", _render_balance_sheet),
+        ("Cash Flow", _render_cash_flow), ("Ratios", _render_ratios), ("Growth", _render_growth),
     ]
-    for tab, (label, renderer) in zip(tabs, sections):
-        with tab:
-            render_section(label.lower(), renderer, ticker, financial_data, company_info, price_data)
+    args = (ticker, financial_data, company_info, price_data)
+    lazy_tabs([(label, partial(renderer, *args)) for label, renderer in sections]
+              + [("10-Year History", partial(render_annual_history, ticker))], "ca_tabs_financials")
 
 
 # ---------------------------------------------------------------------------
@@ -599,6 +628,8 @@ def _render_ratios(ticker: str, financial_data: Dict[str, Any], company_info: Di
         render_section("balance liquidity", _render_balance_liquidity, ticker, financial_data, company_info, sector)
         return
 
+    if st.session_state.get(f"{KEY}ratio_category") not in categories:  # kept from a company with other ratios
+        st.session_state.pop(f"{KEY}ratio_category", None)
     category = st.radio("Category", categories, format_func=lambda c: RATIO_CATEGORIES[c], horizontal=True,
                         key=f"{KEY}ratio_category")
     keys = list(ratios.get(category, {}))

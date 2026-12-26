@@ -15,6 +15,7 @@ import logging
 import sys
 import traceback
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -70,16 +71,6 @@ PAGE_RENDERERS = {
     nav.REPORTS: ("StockAnalysisSystem.src.pages.reports", "run_reports_page"),
 }
 
-#: Company analysis tabs: label -> (module, function)
-COMPANY_TABS = {
-    "Overview": ("StockAnalysisSystem.src.pages.company_analysis.overview", "render_company_overview"),
-    "Financials": ("StockAnalysisSystem.src.pages.company_analysis.financials", "render_company_financials"),
-    "Valuation": ("StockAnalysisSystem.src.pages.company_analysis.valuation", "render_company_valuation"),
-    "Dividends": ("StockAnalysisSystem.src.pages.company_analysis.shareholder", "render_company_shareholder"),
-    "Risk": ("StockAnalysisSystem.src.pages.company_analysis.risk", "render_company_risk"),
-    "News": ("StockAnalysisSystem.src.pages.company_analysis.news", "render_company_news"),
-}
-
 REQUEST_KEY = "company_request"
 VIEWED_KEY = "_ca_viewed"
 
@@ -104,14 +95,14 @@ CUSTOM_CSS = f"""
     }}
 
     /* Tabs */
-    .stTabs [data-baseweb="tab-list"] {{
+    .stTabs [role="tablist"] {{
         gap: 5px;
         background-color: #1f1f1f;
         border-radius: 10px;
         padding: 5px;
         flex-wrap: wrap;
     }}
-    .stTabs [data-baseweb="tab"] {{
+    .stTabs [role="tab"] {{
         height: 44px;
         padding: 0 16px !important;
         background-color: #1f1f1f;
@@ -119,11 +110,11 @@ CUSTOM_CSS = f"""
         border-radius: 8px;
         transition: all 0.2s ease;
     }}
-    .stTabs [aria-selected="true"] {{
+    .stTabs [role="tab"][aria-selected="true"] {{
         background-color: {COLORS['primary']};
         color: #121212;
     }}
-    .stTabs [data-baseweb="tab"]:hover {{
+    .stTabs [role="tab"]:hover {{
         background-color: {COLORS['info']};
         color: #121212;
     }}
@@ -378,8 +369,9 @@ def render_peer_snapshot(bundle: Dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 SYNCED_TICKER_KEY = "_ca_synced_ticker"
 #: Widget-key prefixes of per-company inputs (pages/company_analysis/valuation.py, risk.py; the sector
-#: model's keys start with "val_sector"). Cleared when the analysed company changes.
-COMPANY_WIDGET_PREFIXES = ("val_", "risk_")
+#: model's keys start with "val_sector") and lists whose options depend on the statements (financials.py).
+#: Cleared when the analysed company changes, or the switch between annual and quarterly statements.
+COMPANY_WIDGET_PREFIXES = ("val_", "risk_", "fin_ratio_trend", "fin_growth_metrics")
 
 
 SEARCH_SUBMITTED_KEY = "_ca_search_submitted"
@@ -468,8 +460,8 @@ def reset_company_widgets(state=None) -> List[str]:
 
 
 def _set_request(ticker: str, start_date: str, end_date: str, period: str) -> None:
-    previous = (st.session_state.get(REQUEST_KEY) or {}).get('ticker')
-    if previous and previous != ticker.upper():
+    previous = st.session_state.get(REQUEST_KEY)
+    if previous and (previous['ticker'], previous['period']) != (ticker.upper(), period):
         reset_company_widgets()
     st.session_state[REQUEST_KEY] = {'ticker': ticker.upper(), 'start_date': start_date, 'end_date': end_date,
                                      'period': period}
@@ -478,6 +470,8 @@ def _set_request(ticker: str, start_date: str, end_date: str, period: str) -> No
 
 
 def render_company_analysis() -> None:
+    from StockAnalysisSystem.src.pages.company_analysis.page_helpers import keep_inputs, lazy_tabs
+
     with st.sidebar:
         st.subheader("Company")
         ticker = _company_selector()
@@ -515,18 +509,16 @@ def render_company_analysis() -> None:
     _record_view(bundle)
     render_company_header(bundle)
     args = (bundle['ticker'], bundle['financial_data'], bundle['company_info'], bundle['price_data'])
-    tab_labels = list(COMPANY_TABS) + ["Peers"]
-    tabs = st.tabs(tab_labels)
-    for tab, label in zip(tabs, tab_labels):
-        with tab:
-            if label == "Peers":
-                render_safely("Peers", render_peer_snapshot, bundle)
-                continue
-            renderer = load_renderer(*COMPANY_TABS[label])
-            if renderer is None:
-                continue
-            kwargs = {'sector_data': bundle['sector_data']} if label in {"Overview", "Valuation"} else {}
-            render_safely(label, renderer, *args, **kwargs)
+    def section(label: str) -> None:
+        renderer = load_renderer(*nav.COMPANY_SECTIONS[label])
+        if renderer is not None:
+            render_safely(label, renderer, *args, sector_data=bundle['sector_data'])
+
+    try:
+        lazy_tabs([(label, partial(section, label)) for label in nav.COMPANY_SECTIONS]
+                  + [("Peers", partial(render_peer_snapshot, bundle))], nav.SECTION_KEY)
+    finally:
+        keep_inputs()
 
 
 # ---------------------------------------------------------------------------

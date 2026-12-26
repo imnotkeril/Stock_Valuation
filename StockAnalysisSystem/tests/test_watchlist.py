@@ -7,8 +7,8 @@ from streamlit.testing.v1 import AppTest
 from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils import user_store, watchlist
+from StockAnalysisSystem.tests.app_driver import open_company
 from StockAnalysisSystem.tests.test_market_screener import snapshot  # noqa: F401 - fixture
-from StockAnalysisSystem.tests.test_rating_panel import _company
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 
@@ -45,7 +45,7 @@ def test_star_on_the_company_page_fills_home(snapshot):  # noqa: F811
     data = snapshot.rename(index={"T0": "AAPL"})
     data.index.name = "symbol"
     UniverseStore().save_snapshot("2026-12-22", data.reset_index().to_dict("records"))
-    at = _company("AAPL")
+    at = open_company("AAPL")
     assert at.button(key="ca_watch").label == "Watch"
     at.button(key="ca_watch").click().run()
     assert at.button(key="ca_watch").label == "Watching" and _symbols(watchlist.recent()) == ["AAPL"]
