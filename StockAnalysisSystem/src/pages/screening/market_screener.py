@@ -16,6 +16,7 @@ import streamlit as st
 
 from StockAnalysisSystem.src import config
 from StockAnalysisSystem.src.config import COLORS, SECTORS, VIZ_SETTINGS
+from StockAnalysisSystem.src.pages.screening.similar_view import render_similar
 from StockAnalysisSystem.src.pages.screening.stock_screener import render_analyze_jump
 from StockAnalysisSystem.src.scoring import export
 from StockAnalysisSystem.src.scoring.compare import (
@@ -420,6 +421,12 @@ def _render_sectors(cards: pd.DataFrame) -> None:
         render_analyze_jump(symbols, "ms_map", listed["name"].to_dict())
 
 
+def _render_similar(cards: pd.DataFrame) -> None:
+    st.session_state.setdefault("ms_similar_list", DEFAULT_LIST)
+    listed = filter_companies(cards, st.selectbox("List", LISTS, key="ms_similar_list"))
+    render_similar(listed)
+
+
 def _render_changes(cards: pd.DataFrame) -> None:
     dates = UniverseStore().snapshot_dates()
     if len(dates) < 2:
@@ -466,11 +473,13 @@ def run_market_screener_page() -> None:
         return
     for warning in st.session_state.pop("ms_refresh_warnings", []):
         st.warning(warning)
-    companies, sectors, changes = st.tabs(["Companies", "Sectors", "What changed"])
+    companies, sectors, similar, changes = st.tabs(["Companies", "Sectors", "Similar companies", "What changed"])
     with companies:
         _render_companies(cards)
     with sectors:
         _render_sectors(cards)
+    with similar:
+        _render_similar(cards)
     with changes:
         _render_changes(cards)
     _render_method()

@@ -2,6 +2,10 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Similar companies (2026-12-26)
+- Market Screener: tab **Similar companies** - groups of companies with similar numbers inside a sector, described in words, and
+  the ten closest companies to any one. Changes no fair value or rating.
+
 ## Excel model, past crises, report library (2026-12-23)
 - Reports: **Save to library** keeps the finished files on this computer; saved reports can be downloaded again or deleted.
 - DCF tab: **download as Excel with formulas** - your current inputs, the forecast and the sensitivity grid recalculate in Excel.

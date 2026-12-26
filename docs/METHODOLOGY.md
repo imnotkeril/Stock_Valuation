@@ -479,6 +479,22 @@ with 2007, 2020-2021 with 2019, 2022-2023 with 2021. A fiscal year that ends in 
 - No percentage is given when the worst year is negative or the base year is not positive.
 - Banks and insurers show no operating income or operating cash flow.
 
+### 9.15 Similar companies (`scoring/similar.py`)
+
+Context only, inside one sector of the chosen list. Seven characteristics: market cap, operating margin, revenue growth over
+three years, earnings yield, debt / assets, volatility and dividend yield. Financials and Real Estate use net margin and
+equity / assets instead. Each one is a rank inside the sector, so outliers have no extra weight.
+
+- Groups: k-means on the ranks. The number of groups is the largest from five down to two that repeats when a random fifth of the
+  companies is left out (adjusted Rand index of 0.7 or more, ten repeats). If none does, the most stable split is shown and
+  the page says that the borders are blurry.
+- A company may lack one characteristic (it then counts as average for the groups); with two gaps it is left out.
+- Closest companies: smallest average difference in rank places over the characteristics both companies have.
+- Check on 2026-12-26, top 1000, weekly returns of about two years minus the average return: in all 11 sectors the ten closest companies
+  moved more alike with a company than the rest of its sector did (Technology 0.23 against 0.10, Financials 0.33 against 0.15).
+  The characteristics are today's, so this describes the same period and predicts nothing.
+- The groups are a continuum cut into parts, not natural classes. The business itself is not compared.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed

@@ -201,6 +201,8 @@ yield, earnings quality and momentum. Each score is a percentile: 90 means bette
 - **Companies**: choose a list (S&P 500, Top 1000, Next 2000, Top 3000, All), a ranking (overall or one of five profiles), a
   minimum score, sectors and metric filters. Presets fill these in; save your own under a name. Export as CSV or JSON.
 - **Sectors**: heatmap of sector medians and a map of any two metrics.
+- **Similar companies**: groups of companies with similar size, margin, growth, valuation, debt, volatility and dividend inside
+  one sector, and the ten closest companies to the one you choose. Similar numbers do not mean the same business.
 - **What changed**: differences between two update dates (needs at least two).
 - Companies with too little data are listed without a rating. How well the rating worked in the past is in
   [METHODOLOGY.md section 9.8](METHODOLOGY.md#98-historical-test-of-the-rating).
