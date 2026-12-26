@@ -178,6 +178,12 @@ def _open(monkeypatch, releases, facts):
     return at
 
 
+def test_a_missing_result_says_why():
+    row = {"filed": "2026-07-28", "url": "u", "low": 1.0, "high": 1.1, "actual": None, "result": None, "metric": g.EPS, "period": "Q4 2026"}
+    table = company_panel.record_table([row, {**row, "period": "Q3 2026"}, {**row, "actual": 1.0}])
+    assert table["Result"].tolist() == ["Not filed separately", "Not reported yet", "Unclear"]
+
+
 def test_screen_shows_quotes_and_the_record(monkeypatch):
     facts = _facts(revenue=[("2026-07-01", "2026-09-30", 10.7e9, "2026-10-28")], income=[YEAR])
     at = _open(monkeypatch, [_release("We expect third quarter 2026 revenue to be in the range of $11.0-11.5 billion.")], facts)

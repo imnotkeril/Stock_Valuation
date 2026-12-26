@@ -75,8 +75,14 @@ def record_table(record: Sequence[Dict[str, Any]]) -> pd.DataFrame:
         "Given": row["filed"], "Period": row["period"], "Figure": row["metric"],
         "Range": f"{_amount(row, row['low'])} to {_amount(row, row['high'])}",
         "Reported": "-" if row["actual"] is None else _amount(row, row["actual"]),
-        "Result": row["result"] or ("Not reported yet" if row["actual"] is None else "Unclear"), "Release": row["url"]}
+        "Result": row["result"] or _no_result(row), "Release": row["url"]}
         for row in record])
+
+
+def _no_result(row: Dict[str, Any]) -> str:
+    if row["actual"] is not None:
+        return "Unclear"
+    return "Not filed separately" if row["metric"] == guidance.EPS and row["period"].startswith("Q4") else "Not reported yet"
 
 
 def _amount(row: Dict[str, Any], value: float) -> str:
