@@ -512,6 +512,18 @@ A what-if on the Valuation tab. It feeds no fair value, label, rating or report.
   deduction can count a part twice.
 - The control premium is taken on the market price. The highest premium covered = adjusted value / price - 1.
 
+### 9.17 How often companies grew that fast (`models/base_rates.py`)
+
+The share of companies of the same size whose revenue grew at least at a given yearly rate over 3, 5 or 10 years. Source:
+annual revenue in SEC filings, fiscal years 2006 to 2026, 1,442 companies with revenue of at least $1 billion. The table
+(`src/data/reference/base_rates.csv`) is built by `tools/build_base_rates.py`.
+
+- One observation is one company and one start year. Groups by revenue in the start year: $1-5, 5-25, 25-100 and over 100 billion.
+- Zero and negative revenue is left out. An observation is dropped when revenue changed more than five times within one year.
+- A group with fewer than 100 observations is not shown.
+- Limits: only companies listed today are in the sample, so the true shares are lower; growth bought with acquisitions counts
+  as growth; start years of one company overlap, so observations are not independent. The figures are nominal.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed
