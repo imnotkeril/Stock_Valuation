@@ -57,6 +57,7 @@ LABELS = {
     "ca_tabs_financials": ("Income Statement", "Balance Sheet", "Cash Flow", "Ratios", "Growth", "10-Year History"),
     "ca_tabs_valuation": ("Summary", "Models", "Expectations", "Adjustments", "History"),
     "ca_tabs_models": ("DCF", "APV", "Relative", "Asset-Based", "Sector Model", "Precedents"),
-    "ca_tabs_opinions": ("Overall Picture", "Brokers", "Insiders"),
+    "ca_tabs_opinions": ("Overall Picture", "Brokers", "Investors", "Insiders and Funds", "Company Outlook",
+                         "Letters and Documents"),
     "ca_tabs_reports": ("Earnings and Dates", "SEC Filings", "News"),
 }

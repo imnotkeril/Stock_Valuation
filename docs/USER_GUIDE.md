@@ -28,8 +28,8 @@ one extra feature; a feature without its key tells you what to add and does not 
 
 | Setting | Unlocks | Where to get it |
 |---|---|---|
-| `SEC_EDGAR_USER_AGENT` | SEC filings, 10-year history, products and regions; fundamentals of the **Market Screener** (without it there are no ratings) | Your own `Name email@domain` (SEC requires a contact) |
-| `FINNHUB_API_KEY` | **Reports and News > News** (headlines, sentiment, peers) and **Opinions > Insiders** | finnhub.io, free |
+| `SEC_EDGAR_USER_AGENT` | SEC filings, 10-year history, products and regions; known investors and insider trades; fundamentals of the **Market Screener** (without it there are no ratings) | Your own `Name email@domain` (SEC requires a contact) |
+| `FINNHUB_API_KEY` | **Reports and News > News** (headlines, sentiment, peers) | finnhub.io, free |
 | `ALPHA_VANTAGE_API_KEY` | News: per-ticker sentiment (premium key); price fallback | alphavantage.co, free |
 | `FINANCIAL_MODELING_PREP_API_KEY` | Valuation > Precedents: recent M&A feed | financialmodelingprep.com |
 | `STOCK_ANALYSIS_OFFLINE=1` | Never call the internet; use cached data only | - |
@@ -72,7 +72,7 @@ tables) stay while you look at another section. A new company starts from its ow
 | Business | What the company does; **products and regions**: revenue by segment, product and region from the last annual report (button) |
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, ratios vs. sector benchmarks with the **A1-A4 / P1-P4 liquidity grouping**, **10-year history** from SEC EDGAR (button) |
 | Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Expectations** (what the price needs), **Adjustments** (what-if), **History** (what the app showed on earlier days) |
-| Opinions | What others think: **Overall Picture** (everyone on one price scale, where we differ), **Brokers** (targets firm by firm with their record), **Insiders** (with `FINNHUB_API_KEY`) |
+| Opinions | What others think: **Overall Picture** (everyone on one price scale, where we differ), **Brokers** (targets firm by firm with their record), **Investors** (known investors from form 13F, owners above 5%), **Insiders and Funds** (trades of directors, short positions, largest funds), **Company Outlook** (forecasts of the company and how earlier ones came out), **Letters and Documents** (your own entries, public letters of funds); the SEC parts need `SEC_EDGAR_USER_AGENT` |
 | Management | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
 | Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios, **results in past crises**, **sensitivity to the economy** |
 | Reports and News | **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
@@ -200,10 +200,18 @@ Needs `SEC_EDGAR_USER_AGENT`; click **Load from SEC EDGAR**.
   names from its tag names, so a line can be a subtotal of others; the caption says when lines do not add up.
   A company that rewrites the section (JPMorgan in 2025) gives long lists without new risks.
 
-#### Opinions: insider transactions
-With `FINNHUB_API_KEY`, the Insiders tab lists recent Form 4 transactions (date, name, type, shares, price,
-value) and a **90-day summary** of open-market buys and sells (purchases and sales only; grants, option exercises,
-tax withholding and gifts are listed but not counted). Without the key the section says how to enable it.
+#### Opinions: investors, insiders and funds
+- **Investors.** Press *Load from SEC EDGAR*; the first time takes about a minute. Reports come up to 45 days after the quarter ends, so
+  this is a look back. *Of the portfolio* shows how much the stake matters to that investor. Under *Edit the list of investors* you can
+  add a manager by its CIK (company search on sec.gov) or go back to the standard list.
+- **Owners above 5%** come from their own statements. *Older than a year* means that today's stake may be quite different.
+- **Insiders and Funds.** Purchases with own money, sales by own decision and sales under a plan fixed in advance are counted apart. Below:
+  short positions and the largest funds and institutions.
+- **Company Outlook.** Short quotes with figures from the last results release, with a link. *Promised and delivered* sets earlier ranges for
+  revenue and earnings per share against what was reported. Only ranges that can be read without doubt count, so the table is empty for
+  many companies. Results above the range are usual: companies choose ranges they expect to reach.
+- **Letters and Documents.** *Add an opinion or a document* keeps a report, article or letter you have read: who, when, target, link, PDF, your
+  own words. Everything stays on this computer. Below are links to public letters of funds.
 
 ### Peer Comparison
 Compare a company with its sector peers on growth, profitability, valuation and price performance. The page

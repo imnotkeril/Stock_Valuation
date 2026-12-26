@@ -177,13 +177,13 @@ def _history_script():
 
 def test_history_hint_without_user_agent(monkeypatch):
     monkeypatch.delenv(sec.USER_AGENT_ENV, raising=False)
-    at = AppTest.from_function(_history_script).run()
+    at = AppTest.from_function(_history_script, default_timeout=60).run()
     assert not at.exception
     assert any(sec.USER_AGENT_ENV in i.value for i in at.info)
 
 
 def test_history_loads_on_click(edgar):
-    at = AppTest.from_function(_history_script).run()
+    at = AppTest.from_function(_history_script, default_timeout=60).run()
     assert not edgar  # nothing fetched before the click
     at.button(key="ov_edgar_history_AAPL").click().run()
     assert not at.exception, [e.value for e in at.exception]

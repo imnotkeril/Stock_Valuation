@@ -58,7 +58,7 @@ Pages call the valuation factory and the analysis models; all market data goes t
 |---|---|
 | **Company analysis** | Price chart with moving averages and volume, key statistics, business profile, performance vs. the sector ETF, technical indicators |
 | **Rating and events** | Company rating with percentiles per metric, analyst consensus next to the model value, next earnings and dividend dates, price reaction to past reports, dividend and buyback history |
-| **Company sections** | SEC EDGAR filings, 10-year XBRL history, segments and risk-factor changes from the last two 10-K reports (needs `SEC_EDGAR_USER_AGENT`); insider transactions with a 90-day open-market buy/sell summary (needs `FINNHUB_API_KEY`) |
+| **Company sections** | SEC EDGAR filings, 10-year XBRL history, segments and risk-factor changes from the last two 10-K reports (needs `SEC_EDGAR_USER_AGENT`); holdings of known investors (13F), owners above 5%, insider trades (Form 4) and forecasts of the company against what came (8-K results releases) from the same source |
 | **Financials** | Income statement, balance sheet, cash flow, margins, growth/CAGR, common-size statements, financial health score, ratios with sector benchmarks, A1-A4 / P1-P4 liquidity grouping |
 | **Valuation** | Weighted fair value, where the price stands against it, and a confidence level; DCF tab on unlevered FCF with growth fade and SBC; APV; relative multiples on live sector medians; asset-based value and liquidation value; sector model; precedent transactions (cross-check) |
 | **Sector models** | A dedicated model for every GICS sector, with subsector methods and adjustable assumptions (see below) |
@@ -135,7 +135,7 @@ Copy `.env.example` to `.env` (repository root or `StockAnalysisSystem/`). Every
 | Variable | Purpose |
 |---|---|
 | `ALPHA_VANTAGE_API_KEY` | Fallback for prices and symbol search; company overview and news sentiment only with a premium key |
-| `FINNHUB_API_KEY` | Company news and peers; insider transactions |
+| `FINNHUB_API_KEY` | Company news and peers |
 | `FINANCIAL_MODELING_PREP_API_KEY` | Recent M&A announcements on Valuation > Precedents |
 | `SEC_EDGAR_USER_AGENT` | Your name and e-mail (SEC requirement) for filings and 10-year XBRL history; required for the Market Screener ratings |
 | `STOCK_ANALYSIS_OFFLINE` | `1` = never call external APIs, serve cached data only |
@@ -185,7 +185,8 @@ StockAnalysisSystem/
 │   │   ├── rates.py               # Risk-free rate (override -> FRED DGS10 -> fallback)
 │   │   ├── filing_facts.py        # Segments and risk-factor changes from 10-K reports
 │   │   ├── financial_data.py      # Robust statement line-item lookup, canonical data bundle
-│   │   ├── insider.py             # Finnhub insider transactions (optional key)
+│   │   ├── guidance.py            # Forecasts of the company in its results releases
+│   │   ├── insider.py             # Insider transactions from SEC Form 4
 │   │   ├── news_sentiment.py      # Finnhub and Alpha Vantage news
 │   │   ├── sec_edgar.py           # SEC EDGAR filings and XBRL history
 │   │   ├── visualization.py       # Shared Plotly charts
@@ -209,7 +210,7 @@ StockAnalysisSystem/
 
 ## Data sources and limitations
 - Market data and fundamentals come from Yahoo Finance via `yfinance` (unofficial API: availability and field coverage vary by company).
-- The risk-free rate is FRED `DGS10`; SEC filings come from SEC EDGAR; insider and news data come from Finnhub and Alpha Vantage when their keys are set.
+- The risk-free rate is FRED `DGS10`; SEC filings, holdings of known investors and insider trades come from SEC EDGAR; news comes from Finnhub and Alpha Vantage when their keys are set.
 - Statement history is limited to what the provider returns (typically 4-5 annual periods; SEC EDGAR adds up to 10 years).
 - Peer Comparison, Stock Screener and Valuation Filter use a curated list of about 130 large-cap US companies (`src/industry/universe.py`); the Market Screener covers about 3500.
 - Valuation outputs depend heavily on assumptions and on known simplifications; the open items are listed in [docs/METHODOLOGY.md §10](docs/METHODOLOGY.md#10-known-biases-and-open-items).

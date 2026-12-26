@@ -105,6 +105,11 @@ def colored_text(text: str, color: str, bold: bool = True) -> str:
     return f"<span style='color:{color};{weight}'>{text}</span>"
 
 
+def plain_text(text: str) -> str:
+    """Text from outside (a filing, the user) for ``st.markdown`` without Markdown, formula or HTML effects."""
+    return "".join(f"\\{c}" if c in "\\`*_{}[]<>#|~:$" else c for c in text)
+
+
 def show_colored(text: str, color: str) -> None:
     st.markdown(colored_text(text, color), unsafe_allow_html=True)
 

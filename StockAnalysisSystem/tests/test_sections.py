@@ -14,7 +14,7 @@ OLD_BLOCKS = {
     "Financial Snapshot": ("Overview",), "Key Ratios vs Sector Benchmark": ("Overview",),
     "Technical Indicators": ("Overview",),
     "Business Description": ("Business",), "Products and regions": ("Business",),
-    "Analyst consensus": ("Opinions", "Brokers"), "Insider transactions": ("Opinions", "Insiders"),
+    "Analyst consensus": ("Opinions", "Brokers"), "Bets against the company": ("Opinions", "Insiders and Funds"),
     "Events and earnings reactions": ("Reports and News", "Earnings and Dates"),
     "SEC filings": ("Reports and News", "SEC Filings"), "News and sentiment": ("Reports and News", "News"),
     "Ten-year history": ("Financials", "10-Year History"),

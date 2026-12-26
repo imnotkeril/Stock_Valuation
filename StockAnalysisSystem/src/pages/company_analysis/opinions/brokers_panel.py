@@ -79,10 +79,10 @@ def targets_table(current: pd.DataFrame, record: pd.DataFrame) -> pd.DataFrame:
 
 
 def styled_targets(table: pd.DataFrame) -> Any:
-    """Money and percentages in words where a figure is missing; the cells stay numbers for sorting."""
-    return (table.style.format("${:,.2f}", subset=["Old target", "New target"], na_rep="No data")
-            .format("{:+.1f}%", subset=["Change", "To price", "To our value"], na_rep="No data")
-            .format("{:.0f}%", subset=["Usual miss", "Miss if price stays"], na_rep="Little history"))
+    """Money and percentages as text on the screen; the cells stay numbers for sorting."""
+    return (table.style.format("${:,.2f}", subset=["Old target", "New target"])
+            .format("{:+.1f}%", subset=["Change", "To price", "To our value"])
+            .format("{:.0f}%", subset=["Usual miss", "Miss if price stays"]))
 
 
 def targets_figure(prices: pd.DataFrame, history: pd.DataFrame, today: Optional[pd.Timestamp] = None) -> go.Figure:
@@ -172,10 +172,12 @@ def _render_targets(ticker: str, data: Dict[str, Any], price: Optional[float], f
     if shown.empty:
         st.caption("No target passes these filters.")
     else:
-        st.dataframe(styled_targets(targets_table(shown, record)), hide_index=True, width="stretch", key=f"{KEY}table")
+        st.dataframe(styled_targets(targets_table(shown, record)), hide_index=True, width="stretch", key=f"{KEY}table",
+                     placeholder="No data")
     st.caption("The last target of every firm. Targets older than 12 months are out of the middle target. All figures are "
                "on today's share basis (after splits). Usual miss: distance between the earlier targets of the firm on this "
-               "company and the price 12 months later, next to the same distance if the price had not moved.")
+               "company and the price 12 months later, next to the same distance if the price had not moved; it "
+               f"needs {broker_targets.MIN_RECORD} earlier targets.")
 
     everyone = broker_targets.record_of_all(data["outcomes"])
     st.markdown("**How often the targets came true**")
@@ -187,7 +189,7 @@ def _render_targets(ticker: str, data: Dict[str, Any], price: Optional[float], f
                    "\"Usually\" is the median: half of the targets missed by more.")
         if not record.empty:
             with st.expander(f"Record of {len(record)} firms"):
-                st.dataframe(_record_table(record), hide_index=True, width="stretch", key=f"{KEY}record_table",
+                st.dataframe(_record_table(record), hide_index=True, width="stretch", key=f"{KEY}record_table", placeholder="No data",
                              column_config={c: st.column_config.NumberColumn(format="%.0f%%") for c in
                                             ("Usual miss", "Miss if the price stays", "Targets reached")})
     show_chart(targets_figure(data["prices"], data["history"]), key=f"{KEY}chart")

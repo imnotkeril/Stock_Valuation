@@ -25,7 +25,7 @@ import pandas as pd
 
 from StockAnalysisSystem.src.config import DATA_DIR
 from StockAnalysisSystem.src.utils import cusip_map, sec_edgar, user_store
-from StockAnalysisSystem.src.utils.parallel import parallel_map
+from StockAnalysisSystem.src.utils.parallel import RateLimiter, parallel_map
 
 logger = logging.getLogger(__name__)
 
@@ -204,25 +204,28 @@ def _reports(manager: Manager) -> List[Dict[str, Any]]:
 def load_quarters(managers: Sequence[Manager], progress: Optional[Callable[[int, int, str], None]] = None
                   ) -> List[Dict[str, Any]]:
     """
-    ``{status, filed: {quarter: date}, quarters: {quarter: rows}}`` for every manager. The first run reads some 250 filings
-    (about a minute), later ones only what is new.
+    ``{status, filed: {quarter: date}, quarters: {quarter: rows}, unread: [quarter]}`` for every manager. The first run
+    reads some 250 filings (about a minute), later ones only what is new. A quarter with a filing that could not be read
+    is left out and named in ``unread``: half a report would look like a sale.
     """
     lists = parallel_map(_reports, managers, label=lambda m: m.firm)
     jobs = [(i, row) for i, rows in enumerate(lists) for row in rows or [] if row["form"] != "13F-NT"]
     parsed = parallel_map(lambda job: sec_edgar.parsed_submission(str(job[1]["cik"]), job[1]["accession"], "13f", parse_13f),
-                          jobs, workers=8, progress_callback=progress, label=lambda job: managers[job[0]].firm)
+                          jobs, workers=8, progress_callback=progress, label=lambda job: managers[job[0]].firm,
+                          limiter=RateLimiter(0))  # sec_edgar spaces the requests itself
     found = []
     for i, _ in enumerate(managers):
         by_quarter: Dict[str, List[Dict[str, Any]]] = {}
+        unread = sorted({row["report_date"] for (owner, row), report in zip(jobs, parsed) if owner == i and not report})
         for (owner, row), report in zip(jobs, parsed):
-            if owner == i and report:
+            if owner == i and report and row["report_date"] not in unread:
                 by_quarter.setdefault(row["report_date"], []).append(
                     {**report, "filed": row["filed"], "form": row["form"], "cik": row["cik"]})
         quarters, filed = {}, {}
         for quarter in sorted(by_quarter, reverse=True):
             reports = sorted(by_quarter[quarter], key=lambda r: (r["filed"], r["form"].endswith("/A")))
             quarters[quarter], filed[quarter] = _merge(reports), reports[-1]["filed"]
-        found.append({"status": _status(lists[i] or [], quarters), "filed": filed, "quarters": quarters})
+        found.append({"status": _status(lists[i] or [], quarters), "filed": filed, "quarters": quarters, "unread": unread})
     return found
 
 
@@ -309,7 +312,11 @@ def company_positions(ticker: str, names: Sequence[str], managers: Sequence[Mana
 
 def _position(manager: Manager, data: Mapping[str, Any], ticker: str, cusips: set, splits: Sequence[Sequence[Any]]
               ) -> Optional[Position]:
-    quarters = list(data["quarters"])  # newest first
+    quarters: List[str] = []  # newest first, up to the first gap: across it neither a change nor a holding time is known
+    for quarter in data["quarters"]:
+        if quarters and pd.Timestamp(quarter) != pd.Timestamp(quarters[-1]) - pd.offsets.QuarterEnd(1):
+            break
+        quarters.append(quarter)
     if not quarters:
         return None
 
@@ -405,6 +412,7 @@ def large_holders(ticker: str, today: Optional[date] = None) -> pd.DataFrame:
     """
     The newest statement of every owner in the last three years: ``holder, percent, shares, filed, kind, url``, largest
     first. Owners whose newest statement is below 5 % are left out; an unreadable percentage stays as missing.
+    ``attrs["unread"]`` counts filings that could not be loaded.
     """
     columns = ["holder", "percent", "shares", "filed", "event", "kind", "url"]
     cik = sec_edgar.get_cik(ticker)
@@ -416,7 +424,7 @@ def large_holders(ticker: str, today: Optional[date] = None) -> pd.DataFrame:
     filings = [{**row, "cik": c} for c in ciks for row in sec_edgar.list_filings(c, FORMS_5_PERCENT, since, max_pages=12)
                if row["file_number"].startswith("005-")]
     parsed = parallel_map(lambda f: sec_edgar.parsed_submission(f["cik"], f["accession"], "5pct5", parse_schedule), filings,
-                          label=lambda f: f["accession"])
+                          label=lambda f: f["accession"], limiter=RateLimiter(0))
     names = [name for c in ciks for name in sec_edgar.registrant_names(c)]
     newest: Dict[str, Dict[str, Any]] = {}
     for filing, found in sorted(zip(filings, parsed), key=lambda pair: pair[0]["filed"], reverse=True):
@@ -428,9 +436,13 @@ def large_holders(ticker: str, today: Optional[date] = None) -> pd.DataFrame:
             "url": f"https://www.sec.gov/Archives/edgar/data/{int(filing['cik'])}/{filing['accession'].replace('-', '')}/"
                    f"{filing['accession']}-index.htm"})
     frame = pd.DataFrame(newest.values(), columns=columns)
+    unread = sum(found is None for found in parsed)
     if frame.empty:
+        frame.attrs["unread"] = unread
         return frame
     frame["percent"] = pd.to_numeric(frame["percent"], errors="coerce")
     frame = frame[frame["percent"].isna() | (frame["percent"] >= 0.05)]
     frame = frame[~(frame["shares"].notna() & frame.duplicated(["percent", "shares"]))]  # one stake under a new name
-    return frame.sort_values("percent", ascending=False, na_position="last").reset_index(drop=True)
+    frame = frame.sort_values("percent", ascending=False, na_position="last").reset_index(drop=True)
+    frame.attrs["unread"] = unread
+    return frame

@@ -295,3 +295,15 @@ def make_extras(prices: pd.DataFrame) -> dict:
         "revenue_estimate": {"0y": {"growth": 0.08, "analysts": 20.0}, "+1y": {"growth": 0.06, "analysts": 18.0}},
         "calendar": {"earnings": f"{upcoming:%Y-%m-%d}", "ex_dividend": f"{now - pd.Timedelta(days=20):%Y-%m-%d}"},
     }
+
+
+def make_ownership() -> dict:
+    """Payload of ``DataLoader.get_ownership``."""
+    def rows(names):
+        return [{"Date Reported": "2025-03-31", "Holder": name, "pctHeld": 0.08 / i, "Shares": 8e8 / i, "Value": 1.6e11 / i,
+                 "pctChange": 0.01 * i} for i, name in enumerate(names, start=1)]
+
+    return {"short": {"sharesShort": 1.2e8, "sharesShortPriorMonth": 1.0e8, "shortPercentOfFloat": 0.008, "shortRatio": 2.1,
+                      "dateShortInterest": 1743379200, "sharesShortPreviousMonthDate": 1740700800,
+                      "heldPercentInsiders": 0.02, "heldPercentInstitutions": 0.63},
+            "institutions": rows(["Index House", "Large Bank"]), "funds": rows(["Total Market Fund", "Growth Fund"])}

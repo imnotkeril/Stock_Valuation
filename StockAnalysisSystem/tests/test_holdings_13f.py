@@ -163,6 +163,12 @@ def test_unknown_cusip_counts_by_name_only_at_the_same_price():
     assert "111111111" not in lines(200, title="NOTE 2.5% 2030") and "111111111" not in lines(200, issuer="APPLE HOSPITALITY REIT")
 
 
+def test_a_missing_quarter_is_no_sale_and_no_purchase():
+    row = [APPLE, "APPLE INC", "COM", "", 100.0, 1000.0]
+    found = _positions(_loaded(q2026_09_30=[row], q2026_03_31=[[*row[:4], 10.0, 100.0]]))[0]
+    assert found.change == "No earlier report" and found.quarters_held == 1 and found.held_at_least
+
+
 # ---------------------------------------------------------------------------
 # List of managers
 # ---------------------------------------------------------------------------
@@ -223,7 +229,8 @@ def test_a_report_that_cannot_be_read_is_not_kept(edgar):
     due = h.last_due_quarter()
     filings.append({"form": "13F-HR", "filed": due, "report_date": due, "accession": "a-1"})
     texts["a-1"] = "<informationTable><infoTable></informationTable>"
-    assert h.load_quarters([MANAGER])[0]["status"] == h.NOT_LOADED
+    found = h.load_quarters([MANAGER])[0]
+    assert found["status"] == h.NOT_LOADED and found["unread"] == [due]
     texts["a-1"] = _report([_row()])
     assert h.load_quarters([MANAGER])[0]["quarters"]
 
@@ -273,6 +280,13 @@ def test_large_holders(edgar):
     found = h.large_holders("AAPL", today)
     assert list(found["holder"]) == ["Active LLC", "Big Fund"] and list(found["kind"]) == ["Active (13D)", "Passive (13G)"]
     assert found["percent"].tolist() == pytest.approx([0.09, 0.07]) and found["url"][0].endswith("n1-index.htm")
+
+
+def test_large_holders_count_what_was_not_loaded(edgar):
+    filings, _, _ = edgar
+    filings.append({"form": "SCHEDULE 13G", "filed": "2026-10-01", "accession": "lost", "file_number": "005-1"})
+    found = h.large_holders("AAPL", date(2026, 12, 27))
+    assert found.empty and found.attrs["unread"] == 1
 
 
 def test_large_holders_without_edgar(monkeypatch):

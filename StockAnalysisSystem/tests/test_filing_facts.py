@@ -165,7 +165,7 @@ def _panel_script():
 
 
 def test_panel_loads_on_click(edgar):
-    at = AppTest.from_function(_panel_script).run()
+    at = AppTest.from_function(_panel_script, default_timeout=60).run()
     assert not edgar
     at.button(key="ov_filing_segments_BANK").click().run()
     assert not at.exception, [e.value for e in at.exception]

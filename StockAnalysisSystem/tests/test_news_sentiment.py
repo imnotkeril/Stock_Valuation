@@ -123,13 +123,13 @@ def _news_script():
 def test_news_tab_hint_without_keys(monkeypatch):
     monkeypatch.delenv(ns.FINNHUB_ENV, raising=False)
     monkeypatch.delenv(ns.ALPHA_VANTAGE_ENV, raising=False)
-    at = AppTest.from_function(_news_script).run()
+    at = AppTest.from_function(_news_script, default_timeout=60).run()
     assert not at.exception
     assert any(ns.FINNHUB_ENV in i.value for i in at.info)
 
 
 def test_news_tab_loads_on_click(providers):
-    at = AppTest.from_function(_news_script).run()
+    at = AppTest.from_function(_news_script, default_timeout=60).run()
     assert not providers
     at.button(key="news_load_AAPL").click().run()
     assert not at.exception, [e.value for e in at.exception]

@@ -20,7 +20,6 @@ from datetime import date
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
-import requests
 from lxml import etree
 from lxml import html as lxml_html
 
@@ -265,10 +264,7 @@ def profitability_stability(history: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 def _fetch_document(url: str) -> bytes:
     """HTTP GET of a filing (network only; patched in tests)."""
-    response = requests.get(url, headers={"User-Agent": sec_edgar._user_agent(), "Accept-Encoding": "gzip, deflate"},
-                            timeout=TIMEOUT_SECONDS)
-    response.raise_for_status()
-    return response.content
+    return sec_edgar.get(url, timeout=TIMEOUT_SECONDS).content
 
 
 def _parsed(url: str) -> Optional[Dict[str, Any]]:

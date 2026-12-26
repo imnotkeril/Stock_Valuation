@@ -23,7 +23,8 @@ Nareit FFO White Paper (2018 restatement); Sheremet & Negashev, *Metodika finans
 | Prices, company info, statements | Yahoo Finance (`yfinance`) | Unofficial API; statements cover 4-5 years. Canonical line items in `utils/financial_data.py` |
 | 10-year Treasury yield | FRED `DGS10` (public CSV, no key) | Risk-free rate, see section 2 |
 | SEC filings and 10-year XBRL history | SEC EDGAR (`SEC_EDGAR_USER_AGENT`) | Company Analysis (Business, Financials, Reports and News) |
-| Insider transactions | Finnhub `stock/insider-transactions` (`FINNHUB_API_KEY`) | Section 9 |
+| Insider trades, 13F holdings, owners above 5% | SEC EDGAR (`SEC_EDGAR_USER_AGENT`); security numbers through OpenFIGI (no key) | Sections 9.6, 9.20 |
+| Short interest, largest funds | Yahoo Finance | Section 9.20 |
 | News sentiment | Finnhub, Alpha Vantage (keys) | Lexicon score on headlines; context, not a signal |
 | Precedent deals | User table, optional FMP M&A feed | Section 6 |
 | Sector benchmarks | Static table in `industry/benchmarks.py` | Section 8 |
@@ -368,24 +369,13 @@ balanced sheet and is checked as a consistency test). Also shown: current liquid
 and prospective liquidity A3 - P3.
 
 ### 9.6 Insider transactions (`utils/insider.py`)
-
-- Requires `FINNHUB_API_KEY`. Without it no request is made and the section explains how to enable it.
-  Provider errors show an empty table and never raise.
-- Lists Form 4 transactions from the last 365 days (date, name, code, shares, price, value, holdings after).
-- The 90-day summary counts only open-market trades: code **P** (purchase) and code **S** (sale). Value =
-  shares x transaction price. Grants (A), option exercises (M, X), tax withholding (F) and gifts (G) are
-  listed but not counted as buying or selling.
-- Responses are cached like the news feed; the key is never part of a cache file name.
-
-### 9.6a Annual report facts (`utils/filing_facts.py`)
-
-- Source: the last two 10-K documents on SEC EDGAR. A parsed report is cached for good, because a filed report never changes.
-- Segments: inline XBRL facts of a full year (330-400 days) tagged with exactly one axis (segment, product or region). Facts
-  with two axes are skipped, so a segment is not mixed with its split by product. Some reports then show a part only.
-- Risk factors: paragraphs of Item 1A with at least 12 words. A paragraph is new when no paragraph of the other year shares
-  half of its distinct words, or 80 % of them in one longer paragraph.
-- Stability: median, worst, best and latest year of operating margin, return on assets, return on equity and free cash flow
-  margin, with five or more years. Nothing here is scored or feeds the fair value or the rating.
+- **Source:** SEC Form 4 and 4/A of the last two years, read from EDGAR and kept for good (a filing never changes). No key.
+- **Kinds:** purchases with own money (code P) and sales on the market (S) are apart from grants, exercised options, tax
+  withholding and gifts. A sale counts as made *under a plan* when its footnote names Rule 10b5-1; without such a footnote the box
+  on the cover counts for all market trades of the filing.
+- **Double reports:** an amendment replaces the lines of the same person, day and code; one market trade reported by several members
+  of a group counts once. Forms in which the company itself reports about another issuer are left out.
+- **Summary:** value, trades and people over 12 months. It feeds neither the fair value nor the rating.
 
 ### 9.7 Company rating (`scoring/`, `universe/`)
 
@@ -562,6 +552,46 @@ Outside opinion: it never enters the fair value, the rating or the label.
   Not for banks, insurers and regulated utilities, whose main method does not start from revenue.
 - *The rest* (later growth, margins, discount rate, multiples) is not split, because brokers do not publish these figures here. The
   two parts are calculated one at a time, so they need not add up exactly.
+
+### 9.20 Known investors and large owners (`utils/holdings_13f.py`, `utils/cusip_map.py`, `utils/ownership.py`)
+Outside opinion: it never enters the fair value, the rating or the label.
+- **13F:** the last 12 quarters of 20 managers (`data/reference/known_investors.csv`; the list can be edited in the app). Due 45 days
+  after a quarter; it shows long US positions and options, no short positions and no cash.
+- **Values** are dollars in filings since 2023-01-03 and thousands before. Some managers kept thousands longer: a median price per share
+  below $0.50 marks them.
+- **Amendments:** a restatement replaces the report, "new holdings" are added, unless they repeat half of the list or more. Two entities
+  of one manager in the same quarter: the larger figure per security.
+- **Which line is the company:** the security number (CUSIP) is translated by OpenFIGI. A number unknown there counts only when the issuer
+  name fits strictly, the class looks like ordinary shares and its price per share is within 10 % of the confirmed line.
+- **Change and holding time** compare neighbouring quarters only, on today's split basis. A quarter with a filing that could not be read is
+  left out and named, because half a report would look like a sale. Options never count as shares.
+- **No longer files:** no report for two quarters that were due. *Reports through another manager:* the newest filing is a 13F-NT.
+- **Owners above 5 %:** the newest 13D or 13G of each owner in three years; below 5 % it is left out. A statement older than a year is
+  marked: passive owners have to update it rarely. Statements filed under the wrong company are dropped by the issuer name.
+- **Short interest:** exchange figures through Yahoo with their date; days to cover = shares sold short / usual daily volume.
+- **SEC limits:** at most 8 requests a second; after a refusal (403, 429) the application asks nothing for ten minutes and says so.
+
+### 9.21 Own entries and letters (`utils/own_documents.py`)
+- An own entry (author, date, target, link, notes, PDF) stays in `src/data/user` on this computer. Its target appears in the overall picture
+  as "Added by me" for 12 months and never enters the middle target, our value or the rating.
+- A PDF is checked by its first bytes and size (25 MB) and stored under a random name. The program downloads no reports and copies no fund
+  letters; `data/reference/fund_letters.csv` holds links to public pages only.
+
+### 9.22 Forecasts of the company (`utils/guidance.py`)
+- Source: results releases, exhibits 99 of form 8-K with item 2.02, the last nine. No language model: fixed patterns only.
+- **Quotes**: at most six short passages with a figure that speak of the future or stand under a heading such as "Fiscal 2026 Guidance".
+  A period in front of a passage comes from that heading. Standard warnings and sentences about past results are left out.
+- **Ranges that count**: total revenue in dollars and GAAP diluted earnings per share, for the next quarter or the running fiscal year,
+  with both bounds in the text ("$73-76 billion", "$65 billion, plus or minus 2%"). The period is the only one named in the sentence, else
+  the one of the last sentence before it in the paragraph, else the one of the closest heading. Not counted: growth rates, adjusted,
+  comparable or organic figures, parts of the company, single values, two different ranges for one period, a middle below 0.4 or above
+  2.5 times the figure a year before.
+- **Result**: the figure of the 10-Q or 10-K as first filed, below, inside or above at the precision of the bounds. A fourth quarter of
+  revenue is the year less nine months; earnings per share cannot be split that way and stay without a result. For a fiscal year the
+  earliest range that could be read counts, and none given after the third quarter.
+- Checked on 45 companies on 2026-12-27 (173 ranges, 135 with a result): every reported figure but one was
+  found in the next release of the company (the other differs by rounding). 25 of the 45 publish no range that counts; many name figures only in the call.
+- Companies choose ranges they expect to reach: "above" is the custom. The record feeds neither the value nor the rating.
 
 ## 10. Known biases and open items
 

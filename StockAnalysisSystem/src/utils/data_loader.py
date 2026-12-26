@@ -400,6 +400,44 @@ class DataLoader:
                             lambda: self._fetch_broker_history(ticker), force_refresh,
                             lambda d: isinstance(d, dict) and bool(d)) or {}
 
+    def get_ownership(self, ticker: str, force_refresh: bool = False) -> Dict:
+        """
+        Short interest (``short``: Yahoo's figures and dates), largest ``institutions`` and ``funds``, cached for a day.
+        Prepared for the screen by ``ownership``.
+        """
+        ticker = ticker.strip().upper()
+        return self._cached(self._cache_path(f"{ticker}_ownership.json"), self.cache_expiry_days,
+                            lambda: self._fetch_ownership(ticker), force_refresh,
+                            lambda d: isinstance(d, dict) and bool(d)) or {}
+
+    def _fetch_ownership(self, ticker: str) -> Dict:
+        import yfinance as yf
+
+        self.api_call_counts['yfinance'] += 1
+        stock = yf.Ticker(provider_symbol(ticker))
+        fields = ('sharesShort', 'sharesShortPriorMonth', 'shortPercentOfFloat', 'shortRatio', 'floatShares',
+                  'dateShortInterest', 'sharesShortPreviousMonthDate', 'heldPercentInsiders', 'heldPercentInstitutions')
+
+        def holders(name: str) -> List[Dict]:
+            table = getattr(stock, name)
+            if table is None or table.empty:
+                return []
+            return [{str(c): f'{v:%Y-%m-%d}' if isinstance(v, pd.Timestamp) else v if isinstance(v, str) else to_float(v)
+                     for c, v in row.items()} for _, row in table.iterrows()]
+
+        parts = {'short': lambda: {k: v for k in fields if (v := to_float(stock.info.get(k))) is not None},
+                 'institutions': partial(holders, 'institutional_holders'), 'funds': partial(holders, 'mutualfund_holders')}
+        found = {}
+        for name, fetch in parts.items():
+            try:
+                value = fetch()
+            except Exception as e:  # noqa: BLE001 - one missing block must not hide the others
+                logger.warning(f"{name} for {ticker} unavailable: {e}")
+                continue
+            if value:
+                found[name] = value
+        return found
+
     def _fetch_broker_history(self, ticker: str) -> Dict:
         import yfinance as yf
 

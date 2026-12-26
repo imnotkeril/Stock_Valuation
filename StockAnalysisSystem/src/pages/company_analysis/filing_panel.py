@@ -7,20 +7,13 @@ from typing import Any, Dict, List
 import pandas as pd
 import streamlit as st
 
-from StockAnalysisSystem.src.pages.company_analysis.page_helpers import fmt_pct
+from StockAnalysisSystem.src.pages.company_analysis.page_helpers import fmt_pct, plain_text
 from StockAnalysisSystem.src.utils import filing_facts as ff
 from StockAnalysisSystem.src.utils import sec_edgar
 
 KEY = "ov_filing_"
 MAX_PARAGRAPHS = 40
 EXCERPT = 700
-
-
-def _plain(text: str) -> str:
-    """Filing text without Markdown meaning (``$`` starts a formula in Streamlit)."""
-    for char in "\\`*_{}[]<>#$~|":
-        text = text.replace(char, "\\" + char)
-    return text
 
 
 def edgar_loaded(ticker: str, place: str) -> bool:
@@ -86,7 +79,7 @@ def _render_segments(rows: List[Dict[str, Any]]) -> None:
 def _render_paragraphs(title: str, paragraphs: List[str], icon: str) -> None:
     with st.expander(f"{title}: {len(paragraphs)}", icon=icon):
         for text in paragraphs[:MAX_PARAGRAPHS]:
-            st.markdown("- " + _plain(text[:EXCERPT] + (" ..." if len(text) > EXCERPT else "")))
+            st.markdown("- " + plain_text(text[:EXCERPT] + (" ..." if len(text) > EXCERPT else "")))
         if len(paragraphs) > MAX_PARAGRAPHS:
             st.caption(f"The first {MAX_PARAGRAPHS} are shown. Read the rest in the report.")
         if not paragraphs:

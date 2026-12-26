@@ -2,6 +2,17 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Known investors, insiders and funds (2026-12-27)
+- **Opinions, Investors**: shares of the company held by 20 known investors (SEC form 13F) with the weight in their portfolio, the change
+  to the last quarter and up to 12 quarters of history; owners above 5% with the age of their statement. The list can be edited.
+- **Opinions, Insiders and Funds**: trades of directors straight from SEC Form 4, purchases and own sales apart from sales under a plan;
+  short positions; largest funds and institutions. The Finnhub key is no longer needed for it.
+- **Opinions, Letters and Documents**: own entries with a link, a PDF, a target and notes, kept on this computer; a target appears in the
+  overall picture as "Added by me". Links to public letters of 12 funds and companies.
+- **Opinions, Company Outlook**: what the company forecasts in its last results release, as short quotes, and "Promised and delivered":
+  its earlier ranges for revenue and earnings per share against the reported figures.
+- After a refusal by SEC the application pauses for ten minutes and names the reports that are missing.
+
 ## What brokers think (2026-12-27)
 - **Opinions** starts with **Overall Picture**: price, our value with its usual miss and every current broker target on one scale,
   and "Where we differ and why" with the parts that can be calculated (time, growth).

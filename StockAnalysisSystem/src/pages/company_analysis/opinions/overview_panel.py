@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -20,12 +20,12 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     get_statement,
     is_quarterly,
 )
-from StockAnalysisSystem.src.utils import broker_targets
+from StockAnalysisSystem.src.utils import broker_targets, own_documents
 from StockAnalysisSystem.src.utils.financial_data import to_float
 from StockAnalysisSystem.src.valuation.accuracy import typical_range
 
 KEY = "op_picture_"
-OURS, BROKERS = "Our model", "Brokers"
+OURS, BROKERS, MINE = "Our model", "Brokers", "Added by me"
 #: A smaller distance between the middle target and our value, relative to the price, is not taken apart
 SMALL_GAP = 0.05
 
@@ -100,8 +100,8 @@ def difference_text(price: float, fair: float, summary: Dict[str, Any], grown: O
 # Chart
 # ---------------------------------------------------------------------------
 def picture_figure(price: Optional[float], fair: Optional[float], spread: Optional[Dict[str, float]],
-                   targets: pd.DataFrame, median: Optional[float]) -> go.Figure:
-    """One price axis: our value with its usual miss, every current target as a point, the price as a line."""
+                   targets: pd.DataFrame, median: Optional[float], mine: Sequence[Dict[str, Any]] = ()) -> go.Figure:
+    """One price axis: our value with its usual miss, every current target as a point, own entries, the price as a line."""
     fig = go.Figure()
     if spread:
         fig.add_trace(go.Scatter(x=[spread["low"], spread["high"]], y=[OURS, OURS], mode="lines", name="Usual miss of our value",
@@ -119,14 +119,26 @@ def picture_figure(price: Optional[float], fair: Optional[float], spread: Option
         fig.add_trace(go.Scatter(x=[median], y=[BROKERS], mode="markers+text", name="Middle target", text=[fmt_price(median)],
                                  textposition="bottom center", hovertemplate="Middle target: %{x:$,.2f}<extra></extra>",
                                  marker={"color": COLORS["warning"], "size": 15, "symbol": "diamond"}))
-    style_figure(fig, height=300, hovermode="closest")
+    if mine:
+        fig.add_trace(go.Scatter(x=[m["target"] for m in mine], y=[MINE] * len(mine), mode="markers", name=MINE,
+                                 marker={"color": COLORS["secondary"], "size": 13, "symbol": "square"},
+                                 text=[f"{m['author']}, {m['date']}" for m in mine],
+                                 hovertemplate="%{text}: %{x:$,.2f}<extra></extra>"))
+    rows = [MINE, BROKERS, OURS] if mine else [BROKERS, OURS]
+    style_figure(fig, height=300 + 60 * bool(mine), hovermode="closest")
     if price:
         fig.add_vline(x=price, line_dash="dash", line_color=VIZ_SETTINGS["text_color"], annotation_text=f"Price {fmt_price(price)}",
                       annotation_position="top")
     fig.update_xaxes(tickprefix="$", rangemode="tozero")
-    fig.update_yaxes(categoryorder="array", categoryarray=[BROKERS, OURS], range=[-0.6, 1.6], automargin=True)
+    fig.update_yaxes(categoryorder="array", categoryarray=rows, range=[-0.6, len(rows) - 0.4], automargin=True)
     fig.update_layout(margin={"t": 90})
     return fig
+
+
+def own_targets(ticker: str, today: Optional[pd.Timestamp] = None) -> List[Dict[str, Any]]:
+    """Own entries with a target that is not older than 12 months, like the targets of the brokers."""
+    since = f"{(today or pd.Timestamp.now()) - pd.DateOffset(months=12):%Y-%m-%d}"
+    return [e for e in own_documents.entries(ticker) if e.get("target") and str(e.get("date")) >= since]
 
 
 # ---------------------------------------------------------------------------
@@ -152,8 +164,11 @@ def render_overall_picture(ticker: str, financial_data: Dict[str, Any], company_
     if not (price or fair or summary["count"]):
         st.caption(f"There is neither a price nor an opinion for {ticker}.")
         return
+    mine = own_targets(ticker)
     show_chart(picture_figure(price, fair, typical_range(fair, canonical_sector(company_info, financial_data)), fresh,
-                              summary["median"]), key=f"{KEY}chart")
+                              summary["median"], mine), key=f"{KEY}chart")
+    if mine:
+        st.caption(f"{MINE}: {len(mine)} of your own entries from the last 12 months. They are not part of the middle target.")
     st.caption("Pale bar: half of our past values in this sector missed the price 12 months later by more than that. External "
                "opinions never change our value or rating.")
 

@@ -42,7 +42,10 @@ SUBMISSION_URL = "https://www.sec.gov/Archives/edgar/data/{cik_int}/{folder}/{ac
 CACHE_TTL_SECONDS = 24 * 3600
 TIMEOUT_SECONDS = 20
 #: SEC allows ten requests a second from one address
-_LIMITER = RateLimiter(0.13)
+_LIMITER = RateLimiter(0.15)
+#: After a refusal nothing is asked for this long: every further request would prolong the block
+BLOCK_SECONDS = 600
+_REFUSAL: Dict[str, Any] = {"until": 0.0, "response": None}
 #: Two concepts report the same thing when most of their common years differ by no more than this
 CONCEPT_TOLERANCE = 0.02
 
@@ -117,12 +120,28 @@ def _cache_path(name: str) -> Path:
     return Path(config.CACHE_DIR) / "sec" / f"{name}.json"
 
 
+def refused() -> bool:
+    """Whether SEC refused requests a short while ago, so that nothing is asked for now."""
+    return time.monotonic() < _REFUSAL["until"]
+
+
+def get(url: str, timeout: float = TIMEOUT_SECONDS) -> requests.Response:
+    """HTTP GET with the shared pause between requests; stops asking for a while once SEC answers 403 or 429."""
+    if refused():
+        raise requests.HTTPError("SEC refused earlier requests, waiting", response=_REFUSAL["response"])
+    _LIMITER.wait()
+    response = requests.get(url, headers={"User-Agent": _user_agent(), "Accept-Encoding": "gzip, deflate"},
+                            timeout=timeout)
+    if response.status_code in (403, 429):
+        _REFUSAL.update(until=time.monotonic() + BLOCK_SECONDS, response=response)
+        logger.warning("SEC refuses requests (%s): pausing for %s minutes", response.status_code, BLOCK_SECONDS // 60)
+    response.raise_for_status()
+    return response
+
+
 def _fetch_json(url: str) -> Any:
     """HTTP GET -> JSON (network only; patched in tests)."""
-    response = requests.get(url, headers={"User-Agent": _user_agent(), "Accept-Encoding": "gzip, deflate"},
-                            timeout=TIMEOUT_SECONDS)
-    response.raise_for_status()
-    return response.json()
+    return get(url).json()
 
 
 def _cached_json(name: str, url: str) -> Optional[Any]:
@@ -152,12 +171,8 @@ def _cached_json(name: str, url: str) -> Optional[Any]:
 
 
 def _fetch_text(url: str) -> str:
-    """HTTP GET -> text with the shared pause between requests (network only; patched in tests)."""
-    _LIMITER.wait()
-    response = requests.get(url, headers={"User-Agent": _user_agent(), "Accept-Encoding": "gzip, deflate"},
-                            timeout=TIMEOUT_SECONDS)
-    response.raise_for_status()
-    return response.content.decode("utf-8", errors="replace")
+    """HTTP GET -> text (network only; patched in tests)."""
+    return get(url).content.decode("utf-8", errors="replace")
 
 
 def parsed_submission(cik: str, accession: str, kind: str, parser: Callable[[str], Any]) -> Optional[Any]:
@@ -188,7 +203,8 @@ def parsed_submission(cik: str, accession: str, kind: str, parser: Callable[[str
 
 def list_filings(cik: str, forms: Sequence[str], since: str = "", max_pages: int = 4) -> List[Dict[str, str]]:
     """
-    Filings of a registrant whose form is in ``forms``, newest first: form, filed, report_date, accession, file_number.
+    Filings of a registrant whose form is in ``forms``, newest first: form, filed, report_date, accession,
+    file_number, items (of an 8-K).
 
     Older pages of the list are read until ``since`` (ISO date) is reached, at most ``max_pages``.
     """
@@ -201,8 +217,8 @@ def list_filings(cik: str, forms: Sequence[str], since: str = "", max_pages: int
         name = str(page.get("name") or "")
         older = _cached_json(name.removesuffix(".json"), OLDER_FILINGS_URL.format(name=name)) if name else None
         pages.append(older if isinstance(older, dict) else {})
-    columns = ("form", "filingDate", "reportDate", "accessionNumber", "fileNumber")
-    rows = [dict(zip(("form", "filed", "report_date", "accession", "file_number"), values))
+    columns = ("form", "filingDate", "reportDate", "accessionNumber", "fileNumber", "items")
+    rows = [dict(zip(("form", "filed", "report_date", "accession", "file_number", "items"), values))
             for page in pages if page.get("form") for values in zip(*(page.get(c) or [""] * len(page["form"]) for c in columns))]
     wanted = set(forms)
     return sorted((r for r in rows if r["form"] in wanted and r["filed"] >= since), key=lambda r: r["filed"], reverse=True)
@@ -333,11 +349,15 @@ def _agree(a: pd.Series, b: pd.Series) -> bool:
     return bool(((a - b).abs() <= CONCEPT_TOLERANCE * a.abs()).mean() > 0.5)
 
 
+def get_company_facts(cik: str) -> Dict[str, Any]:
+    """All tagged figures of one registrant as SEC publishes them; empty when there are none."""
+    facts = _cached_json(f"facts_{cik}", FACTS_URL.format(cik=cik))
+    return facts if isinstance(facts, dict) else {}
+
+
 def _annual_rows(cik: str) -> Dict[str, pd.Series]:
     """Line item -> annual values of one registrant; items without data are left out."""
-    facts = _cached_json(f"facts_{cik}", FACTS_URL.format(cik=cik))
-    if not isinstance(facts, dict):
-        return {}
+    facts = get_company_facts(cik)
     rows = {item: _annual_series(facts, concepts) for item, concepts in ANNUAL_CONCEPTS.items()}
     return {item: series for item, series in rows.items() if not series.empty}
 
