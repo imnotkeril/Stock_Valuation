@@ -21,12 +21,13 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import pandas as pd
 import requests
 
 from StockAnalysisSystem.src import config
+from StockAnalysisSystem.src.utils.parallel import RateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -36,8 +37,12 @@ OLDER_FILINGS_URL = "https://data.sec.gov/submissions/{name}"
 MAX_OLDER_PAGES = 12
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 ARCHIVE_URL = "https://www.sec.gov/Archives/edgar/data/{cik_int}/{accession}/{document}"
+#: One text file with every document of a filing
+SUBMISSION_URL = "https://www.sec.gov/Archives/edgar/data/{cik_int}/{folder}/{accession}.txt"
 CACHE_TTL_SECONDS = 24 * 3600
 TIMEOUT_SECONDS = 20
+#: SEC allows ten requests a second from one address
+_LIMITER = RateLimiter(0.13)
 #: Two concepts report the same thing when most of their common years differ by no more than this
 CONCEPT_TOLERANCE = 0.02
 
@@ -144,6 +149,72 @@ def _cached_json(name: str, url: str) -> Optional[Any]:
     except OSError:
         logger.warning("Could not cache SEC EDGAR response %s", name)
     return data
+
+
+def _fetch_text(url: str) -> str:
+    """HTTP GET -> text with the shared pause between requests (network only; patched in tests)."""
+    _LIMITER.wait()
+    response = requests.get(url, headers={"User-Agent": _user_agent(), "Accept-Encoding": "gzip, deflate"},
+                            timeout=TIMEOUT_SECONDS)
+    response.raise_for_status()
+    return response.content.decode("utf-8", errors="replace")
+
+
+def parsed_submission(cik: str, accession: str, kind: str, parser: Callable[[str], Any]) -> Optional[Any]:
+    """
+    ``parser(full text of a filing)``, kept for good: a filing never changes. ``kind`` names the parser in the cache
+    file; change it when the parser changes. None when the filing cannot be loaded or read.
+    """
+    path = _cache_path(f"{kind}_{accession}")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    if config.OFFLINE_MODE or not is_configured():
+        return None
+    try:
+        parsed = parser(_fetch_text(SUBMISSION_URL.format(cik_int=int(cik), folder=accession.replace("-", ""),
+                                                          accession=accession)))
+    except Exception as exc:  # noqa: BLE001 - network, HTTP errors, a damaged document
+        logger.info("SEC filing %s could not be read: %s", accession, exc)
+        return None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(parsed), encoding="utf-8")
+    except OSError:
+        logger.warning("Could not cache SEC filing %s", accession)
+    return parsed
+
+
+def list_filings(cik: str, forms: Sequence[str], since: str = "", max_pages: int = 4) -> List[Dict[str, str]]:
+    """
+    Filings of a registrant whose form is in ``forms``, newest first: form, filed, report_date, accession, file_number.
+
+    Older pages of the list are read until ``since`` (ISO date) is reached, at most ``max_pages``.
+    """
+    data = _cached_json(f"submissions_{cik}", SUBMISSIONS_URL.format(cik=cik))
+    filings = data.get("filings", {}) if isinstance(data, dict) else {}
+    pages = [filings.get("recent") or {}]
+    for page in (filings.get("files") or [])[:max_pages]:
+        if not since or str(page.get("filingTo") or "") < since:
+            break
+        name = str(page.get("name") or "")
+        older = _cached_json(name.removesuffix(".json"), OLDER_FILINGS_URL.format(name=name)) if name else None
+        pages.append(older if isinstance(older, dict) else {})
+    columns = ("form", "filingDate", "reportDate", "accessionNumber", "fileNumber")
+    rows = [dict(zip(("form", "filed", "report_date", "accession", "file_number"), values))
+            for page in pages if page.get("form") for values in zip(*(page.get(c) or [""] * len(page["form"]) for c in columns))]
+    wanted = set(forms)
+    return sorted((r for r in rows if r["form"] in wanted and r["filed"] >= since), key=lambda r: r["filed"], reverse=True)
+
+
+def registrant_names(cik: str) -> List[str]:
+    """Name of a registrant and its former names."""
+    data = _cached_json(f"submissions_{cik}", SUBMISSIONS_URL.format(cik=cik)) if cik else None
+    if not isinstance(data, dict):
+        return []
+    former = [str(row.get("name") or "") for row in data.get("formerNames") or [] if isinstance(row, dict)]
+    return [name for name in [str(data.get("name") or ""), *former] if name]
 
 
 def get_cik(ticker: str) -> Optional[str]:
