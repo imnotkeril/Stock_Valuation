@@ -769,7 +769,7 @@ def lazy_tabs(sections: Sequence[Tuple[str, Callable[[], None]]], key: str) -> N
 #: Key prefix of tab groups on the company page
 TABS_PREFIX = "ca_tabs_"
 #: Key prefixes of the inputs on the company page
-INPUT_PREFIXES = (TABS_PREFIX, "ov_", "fin_", "val_", "risk_", "sh_", "op_")
+INPUT_PREFIXES = (TABS_PREFIX, "ov_", "fin_", "val_", "risk_", "sh_", "op_", "jr_")
 
 
 def keep_inputs() -> None:

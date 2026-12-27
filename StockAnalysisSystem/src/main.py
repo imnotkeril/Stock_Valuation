@@ -62,6 +62,7 @@ DEFAULT_RANGE = "1 Year"
 #: Page name -> (module, function) rendered for that page (Company Analysis is built in)
 PAGE_RENDERERS = {
     nav.HOME: ("StockAnalysisSystem.src.pages.home", "render_home_page"),
+    nav.IDEA_JOURNAL: ("StockAnalysisSystem.src.pages.idea_journal", "render_idea_journal"),
     nav.PEER_COMPARISON: ("StockAnalysisSystem.src.pages.comparison.peer_comparison", "run_peer_comparison_page"),
     nav.SECTOR_ANALYSIS: ("StockAnalysisSystem.src.pages.comparison.sector_analysis", "run_sector_analysis_page"),
     nav.MARKET_SCREENER: ("StockAnalysisSystem.src.pages.screening.market_screener", "run_market_screener_page"),
@@ -96,7 +97,7 @@ CUSTOM_CSS = f"""
 
     /* Tabs */
     .stTabs [role="tablist"] {{
-        gap: 5px;
+        gap: 4px;
         background-color: #1f1f1f;
         border-radius: 10px;
         padding: 5px;
@@ -104,7 +105,7 @@ CUSTOM_CSS = f"""
     }}
     .stTabs [role="tab"] {{
         height: 44px;
-        padding: 0 16px !important;
+        padding: 0 11px !important;
         background-color: #1f1f1f;
         color: #e0e0e0;
         border-radius: 8px;
@@ -388,7 +389,7 @@ SYNCED_TICKER_KEY = "_ca_synced_ticker"
 #: Widget-key prefixes of per-company inputs (pages/company_analysis/valuation.py, risk.py; the sector
 #: model's keys start with "val_sector") and lists whose options depend on the statements (financials.py).
 #: Cleared when the analysed company changes, or the switch between annual and quarterly statements.
-COMPANY_WIDGET_PREFIXES = ("val_", "risk_", "fin_ratio_trend", "fin_growth_metrics")
+COMPANY_WIDGET_PREFIXES = ("val_", "risk_", "fin_ratio_trend", "fin_growth_metrics", "jr_")
 
 
 SEARCH_SUBMITTED_KEY = "_ca_search_submitted"

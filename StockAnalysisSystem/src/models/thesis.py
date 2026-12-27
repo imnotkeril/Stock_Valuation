@@ -433,6 +433,13 @@ def propose_limit(metric: Metric, past: Sequence[float], cyclical: bool = False)
     return round(limit, 6)
 
 
+def propose(key: str, years: Sequence[rf.Year], kinds: FrozenSet[str]) -> Optional[Condition]:
+    """A condition for one metric with the limit taken from the own past; None when the data gives no sensible one."""
+    metric = METRIC[key]
+    limit = propose_limit(metric, _own_past(metric, years), bool(kinds & _CYCLICAL)) if metric.run else None
+    return None if limit is None else Condition(key, metric.direction, limit)
+
+
 def draft(years: Sequence[rf.Year], kinds: FrozenSet[str]) -> List[Condition]:
     """
     Three to five conditions from own figures, most important first; fewer when the data does not give them. None is
@@ -450,10 +457,8 @@ def draft(years: Sequence[rf.Year], kinds: FrozenSet[str]) -> List[Condition]:
         # beyond the list of the kind only up to the smallest useful number
         if len(out) >= (MAX_DRAFT if key in chosen else MIN_DRAFT):
             continue
-        metric = METRIC[key]
-        limit = propose_limit(metric, _own_past(metric, years), bool(kinds & _CYCLICAL))
-        if limit is not None:
-            out.append(Condition(key, metric.direction, limit))
+        if found := propose(key, years, kinds):
+            out.append(found)
     return out
 
 

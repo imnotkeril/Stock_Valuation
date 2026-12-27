@@ -19,6 +19,7 @@ from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.config import COLORS, VIZ_SETTINGS
 from StockAnalysisSystem.src.models import implied
 from StockAnalysisSystem.src.models import red_flags as rf
+from StockAnalysisSystem.src.models.thesis import BROKEN
 from StockAnalysisSystem.src.pages.company_analysis.charts import show_chart, style_figure
 from StockAnalysisSystem.src.pages.company_analysis.events_panel import load_events
 from StockAnalysisSystem.src.pages.company_analysis.expectations_panel import (
@@ -27,6 +28,7 @@ from StockAnalysisSystem.src.pages.company_analysis.expectations_panel import (
     show_value,
     size_share,
 )
+from StockAnalysisSystem.src.pages.company_analysis.journal_panel import STORE_ERRORS, badges
 from StockAnalysisSystem.src.pages.company_analysis.opinions.brokers_panel import load_brokers, price_and_value
 from StockAnalysisSystem.src.pages.company_analysis.opinions.investors_panel import owner_count, read_positions
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
@@ -43,7 +45,7 @@ from StockAnalysisSystem.src.pages.company_analysis.rating_panel import find_rat
 from StockAnalysisSystem.src.pages.company_analysis.red_flags_panel import count_states, known_flags, shown_checks
 from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import base_valuation
 from StockAnalysisSystem.src.scoring.scorecard import BLOCK_LABELS, BLOCKS, MIN_COVERAGE
-from StockAnalysisSystem.src.utils import broker_targets
+from StockAnalysisSystem.src.utils import broker_targets, journal
 from StockAnalysisSystem.src.utils.financial_data import to_float
 from StockAnalysisSystem.src.valuation.accuracy import method_agreement, typical_range, weighted_values
 
@@ -190,7 +192,7 @@ def rating_block(ticker: str) -> Block:
     if block.data["rating"] is None:
         block.lines = [f"Not rated: {row['coverage']:.0%} of the metrics are available, {MIN_COVERAGE:.0%} are needed."]
     else:
-        block.lines = [f"**{row['rating']:.0f}** of 100 in the market, **{row['sector_rating']:.0f}** in the sector"]
+        block.lines = [f"**{row['rating']:.0f}** of 100, **{row['sector_rating']:.0f}** in the sector"]
     block.lines.append("".join(_score_row(BLOCK_LABELS[name], score, COLORS["info"]) for name, score in scores.items()))
     return block
 
@@ -268,6 +270,30 @@ def report_block(ticker: str, sector: str) -> Block:
     return block
 
 
+def idea_block(ticker: str) -> Block:
+    """The last open idea about the company as it was checked last; reads only the journal."""
+    block = Block("My idea", ("Journal",))
+    try:
+        idea = next(iter(journal.ideas(ticker, only_open=True)), None)
+        table = journal.states(idea.id) if idea else None
+    except STORE_ERRORS as exc:
+        block.lines = [f"The journal could not be read: {plain_text(str(exc))}"]
+        return block
+    if idea is None:
+        block.lines = ["Nothing written yet. Write down why it is good and what would prove you wrong."]
+        return block
+    now, counts = journal.latest(table), journal.count_states(table)
+    broken = now.loc[now["state"] == BROKEN, "text"].tolist()
+    block.data = {"id": idea.id, "written": idea.created[:10], "price": idea.price, "states": counts, "broken": broken}
+    then = f", price {fmt_price(idea.price)}" if idea.price else ""
+    block.lines = [_money(f"Written {pd.Timestamp(idea.created):%b %d, %Y}{then}"), badges(counts)]
+    if broken:
+        block.lines.append(f"Broken: {plain_text(broken[0])}" + (f" and {len(broken) - 1} more" if len(broken) > 1 else ""))
+    if len(now):
+        block.lines.append(f":gray[By the report to {pd.Timestamp(now['period'].max()):%b %d, %Y}]")
+    return block
+
+
 # ---------------------------------------------------------------------------
 # Ruler
 # ---------------------------------------------------------------------------
@@ -315,7 +341,8 @@ def collect(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str,
     return {"value": value, "needs": needs_block(ticker, financial_data, company_info), "rating": rating_block(ticker),
             "flags": flags_block(ticker, financial_data, company_info),
             "opinions": opinions_block(ticker, value.data["price"], value.data["fair"]),
-            "report": report_block(ticker, canonical_sector(company_info, financial_data)), "strong": strong, "weak": weak}
+            "report": report_block(ticker, canonical_sector(company_info, financial_data)), "strong": strong, "weak": weak,
+            "idea": idea_block(ticker)}
 
 
 def _draw(place: Any, name: str, block: Block) -> None:
@@ -331,8 +358,8 @@ def render_passport(ticker: str, financial_data: Dict[str, Any], company_info: D
     st.html(CSS)
     with st.container(key=f"{KEY}page"):
         top = st.columns([2, 3])
-        grid = [*st.columns(3), *st.columns(4)]
-        names = ("value", "ruler", "needs", "rating", "flags", "opinions", "report", "strong", "weak")
+        grid = [*st.columns(4), *st.columns(4)]
+        names = ("value", "ruler", "needs", "rating", "flags", "idea", "opinions", "report", "strong", "weak")
         places = {name: column.container(border=True, height="stretch", key=f"{KEY}card_{name}")
                   for name, column in zip(names, (*top, *grid))}
         st.caption("Titles open the details. In brackets: place in the sector, 100 is the best. For research and education only, not "
@@ -364,6 +391,7 @@ def render_passport(ticker: str, financial_data: Dict[str, Any], company_info: D
     for label, step in (
             ("Fair value", partial(fill, "value", partial(value_block, *company, price_data))),
             ("Red flags", partial(fill, "flags", partial(flags_block, *company))),
+            ("My idea", partial(fill, "idea", partial(idea_block, ticker))),
             ("Rating", partial(fill, "rating", partial(rating_block, ticker))),
             ("Strongest and weakest", fill_standing),
             ("What the price needs", partial(fill, "needs", partial(needs_block, *company))),

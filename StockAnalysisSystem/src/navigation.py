@@ -21,6 +21,7 @@ SECTION_KEY = "ca_tabs_main"
 
 HOME = "Home"
 COMPANY_ANALYSIS = "Company Analysis"
+IDEA_JOURNAL = "Idea Journal"
 PEER_COMPARISON = "Peer Comparison"
 SECTOR_ANALYSIS = "Sector Analysis"
 MARKET_SCREENER = "Market Screener"
@@ -33,6 +34,7 @@ REPORTS = "Reports"
 PAGES = {
     HOME: ":material/home:",
     COMPANY_ANALYSIS: ":material/query_stats:",
+    IDEA_JOURNAL: ":material/menu_book:",
     PEER_COMPARISON: ":material/compare_arrows:",
     SECTOR_ANALYSIS: ":material/donut_large:",
     MARKET_SCREENER: ":material/leaderboard:",
@@ -61,6 +63,7 @@ COMPANY_SECTIONS: Dict[str, Tuple[str, str]] = {
     "Management": (_PACKAGE + "sections", "render_management"),
     "Risk": (_PACKAGE + "risk", "render_company_risk"),
     "Reports and News": (_PACKAGE + "sections", "render_reports_and_news"),
+    "Journal": (_PACKAGE + "journal_panel", "render_journal"),
 }
 
 

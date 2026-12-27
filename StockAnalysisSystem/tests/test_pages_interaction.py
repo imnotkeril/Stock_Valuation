@@ -36,7 +36,7 @@ def test_company_sections_have_no_errors(ticker):
         paths.append(path)
         assert not _problems(at), (path, _problems(at))
         assert not at.warning, (path, [w.value for w in at.warning])
-    assert len(paths) == 35, paths
+    assert len(paths) == 36, paths
 
 
 def test_dcf_and_apv_use_the_shared_cost_of_capital(aapl):

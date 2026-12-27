@@ -44,8 +44,8 @@ def pending(symbols: List[str], day: Optional[str] = None) -> List[str]:
     return [s for s in symbols if s not in done]
 
 
-def value_company(symbol: str, loader: Any, factory: ValuationFactory) -> Dict[str, Any]:
-    """The same valuation the company page shows before any change. Raises when the data is incomplete."""
+def company_data(symbol: str, loader: Any) -> Dict[str, Any]:
+    """Profile, prices and annual statements as the valuation takes them. Raises when the data is incomplete."""
     today = date.today()
     info = loader.get_company_info(symbol) or {}
     if not info:
@@ -55,8 +55,13 @@ def value_company(symbol: str, loader: Any, factory: ValuationFactory) -> Dict[s
                   (("income_statement", "income"), ("balance_sheet", "balance"), ("cash_flow", "cash"))}
     if missing := history_store.missing_data(statements, prices):
         raise ValueError(f"No {', '.join(missing)} for {symbol}")
-    data = build_financial_data(company_info=info, price_data=prices, **statements)
-    return factory.get_company_valuation(symbol, sector=info.get("sector"), financial_data=data)
+    return build_financial_data(company_info=info, price_data=prices, **statements)
+
+
+def value_company(symbol: str, loader: Any, factory: ValuationFactory, data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The same valuation the company page shows before any change. Raises when the data is incomplete."""
+    data = data or company_data(symbol, loader)
+    return factory.get_company_valuation(symbol, sector=data["company_info"].get("sector"), financial_data=data)
 
 
 def run(symbols: List[str], loader: Any, progress: Optional[Callable[[int, int, str], None]] = None) -> List[str]:
