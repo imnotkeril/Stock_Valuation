@@ -56,6 +56,14 @@ P/E. Prices are as of the date shown under the header.
 ### Home
 Feature overview, company search, quick-start tickers (one per sector) and a sector ETF snapshot.
 - **Market line**: S&P 500, Nasdaq, VIX, 10-year Treasury yield and oil, latest price and change.
+- **What is new**: what changed at the companies on your watchlist, and at those with an open idea, since the last check: a broken
+  condition, a red flag, an SEC document, a new report, our value (from 5%), a known investor in or out, broker targets. The most important
+  stands first. The button with the ticker opens the place. A line stays until you click **Mark all as read**, at most 60 days.
+  The first look at a company only stores how it is now.
+- **When it is checked**: on opening Home once 24 hours have passed, or by **Check now**. Nothing runs while the app is closed. If you
+  click elsewhere meanwhile, the next visit goes on with the rest. When SEC or Yahoo refuses, the page says when to try again.
+- **Reports in the next 4 weeks**: dates are estimates until the company confirms them.
+- **My ideas**: how many open ideas hold, weaken or are broken; the worst condition of an idea decides.
 - **Watchlist**: click **Watch** next to a company name on Company Analysis to add it. The table shows rating and price from
   the last Market Screener update.
 - **Recently viewed**: the last ten companies you opened.
@@ -76,7 +84,8 @@ tables) stay while you look at another section. A new company starts from its ow
 | Opinions | What others think: **Overall Picture** (everyone on one price scale, where we differ), **Brokers** (targets firm by firm with their record), **Investors** (known investors from form 13F, owners above 5%), **Insiders and Funds** (trades of directors, short positions, largest funds), **Company Outlook** (forecasts of the company and how earlier ones came out), **Letters and Documents** (your own entries, public letters of funds); the SEC parts need `SEC_EDGAR_USER_AGENT` |
 | Management | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
 | Risk | **Red Flags** (checks by fiscal year), **Financial Health** (score, Altman Z / Springate / Zmijewski, earnings quality, productivity, liquidity and solvency vs. sector), **Stress Tests** (revenue stress test, macro shocks, 2008 / 2020 / 2022, sensitivity by button), **Market Risk** with the risk-adjusted ratios, **Crises and Economy** (results in past crises, sensitivity to the economy) |
-| Reports and News | **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
+| Reports and News | **After the Report** (what a report brought), **Events** (SEC documents by weight), **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
+| Journal | Your idea about the company and the conditions that can prove you wrong; see below |
 | Peers | Comparison with sector peers |
 
 #### Passport
@@ -91,6 +100,7 @@ The first section of every company. Each title opens the section the figures com
 - **Red flags**: counters of today. "Annual statements only" means that the SEC documents were not loaded under Risk yet.
 - **Who thinks what**: broker targets, and known investors once they were loaded under Opinions, Investors.
 - **Reports**: the last report against the estimate, the move of the price, the next date (an estimate).
+- **My idea**: the state of your conditions, or a way to write the first idea.
 
 #### Reading the Valuation summary
 - **Fair value** is the weighted average of the methods that ran, for the default method weights of the
@@ -224,6 +234,22 @@ Loads annual reports from SEC EDGAR on request (needs `SEC_EDGAR_USER_AGENT`) an
 - **Events and earnings reactions**: next earnings and dividend dates, and how the share moved after past reports compared
   with its sector ETF.
 
+#### Reports and News: after the report, events
+Needs `SEC_EDGAR_USER_AGENT`.
+- **After the Report.** Choose one of the last eight reports. Nine parts tell what it brought: results against forecasts, changes that are unusual
+  for this company, promises of the company, red flags that came or went, SEC documents since the report before, our value before and after,
+  broker targets in the two weeks after, the move of the price against its usual move, and your idea. A part without data says why.
+- "Our value" can only be compared when the app stored a value before and after the report, so it fills up with time.
+- **Events.** SEC documents of the company, newest first; the filter shows serious ones, those to watch, or all.
+
+#### Journal
+- **Write**: why the company, in your own words, and three to five conditions such as "Operating margin at least 28%". The app proposes them
+  from the company's own past; change the figure, take another metric, or mark the one that would prove you wrong.
+- **States**: *holding*; *weakening* is beyond the limit by at most a tenth of it; *broken* is further; *no data* never counts as broken.
+- **Checks** happen when you open the company, by **Check for new reports** on the Idea Journal page, and with What is new on Home. Earlier states
+  are never rewritten.
+- **Close** an idea with an outcome and a lesson. You can open it again.
+
 #### SEC filings, segments and risks
 Needs `SEC_EDGAR_USER_AGENT`; click **Load from SEC EDGAR**.
 - **Annual history**: ten years of reported figures, growth, and how stable the returns were (median, worst and best year).
@@ -244,6 +270,12 @@ Needs `SEC_EDGAR_USER_AGENT`; click **Load from SEC EDGAR**.
   many companies. Results above the range are usual: companies choose ranges they expect to reach.
 - **Letters and Documents.** *Add an opinion or a document* keeps a report, article or letter you have read: who, when, target, link, PDF, your
   own words. Everything stays on this computer. Below are links to public letters of funds.
+
+### Idea Journal
+All ideas in one table: price and our value then and now, how many conditions hold, weaken or are broken, the next report. The filter shows
+only broken ones. Closed ideas show which conditions broke most often when you were wrong. **Save or load the journal as a file** makes a
+copy; an idea that is already here is never overwritten. It is not a portfolio: it holds no quantities and no money. The journal stays on
+this computer, in `StockAnalysisSystem/src/data/user`.
 
 ### Peer Comparison
 Compare a company with its sector peers on growth, profitability, valuation and price performance. The page

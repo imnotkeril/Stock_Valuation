@@ -632,6 +632,31 @@ statements run.
 - **Limits**: V, MA and other card companies count as financials, so most checks do not apply. Bad loans and Tier 1 capital have no free
   structured source. The limits are common rules of thumb and were not tested for predictive power. They never change the fair value.
 
+### 9.24 Conditions of an idea (`models/trailing.py`, `models/thesis.py`, `utils/journal.py`)
+- **Figures** are sums of the last twelve months at the end of a quarter: last fiscal year, plus this year so far, less the same months of last
+  year. Only what had been filed by that day counts. When a part was restated by more than 2% between two filings, the figure is missing.
+- **States**: holding within the limit, weakening beyond it by at most 10% of the limit, broken further, no data otherwise. The band is a rule
+  of thumb and was not tested.
+- **Proposals** come from the last five years of the company and its kind (banks, real estate, loss-making and raw-material companies have
+  their own metrics), rounded to a plain number.
+- **History**: a state belongs to one report and is never rewritten, only followed by a new one.
+
+### 9.25 After a report (`models/report_review.py`)
+- **Unusual change**: the change of a figure since the report before, divided by the median change of the 20 reports before it (at least 8).
+- **Our value** before and after are the stored values of those days. The new one is taken from the seventh day on when there is one, because Yahoo Finance shows new
+  statements with a delay. Other reasons of a move are named: the risk-free rate (from 0.1 points) or a new method of this application.
+- **Broker targets** count for 14 days after the results. **Red flags** compare the twelve months to the report with those to the report before.
+
+### 9.26 What is new (`utils/whats_new.py`)
+- A check compares a company with its state at the last check. The first state brings no news. A part that could not be read keeps its earlier
+  state, so a gap is never news.
+- **Order**: condition that proves you wrong, other broken condition, serious SEC document, serious flag, report, our value, weakening
+  condition, other flag, other document, known investor, broker targets.
+- **Our value** counts from 5% since it was last told, so small steps add up. SEC documents count up to 150 days after their date, because letters
+  are published late. An investor counts only when reports of both quarters were read. The limits are rules of thumb.
+
+None of 9.24-9.26 changes a fair value, a rating or a label.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed

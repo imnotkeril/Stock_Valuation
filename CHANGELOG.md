@@ -2,6 +2,18 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Memory: ideas, reports and what is new (2026-12-28)
+- **Journal** is a new section of every company: why you follow it and three to five conditions that can prove you wrong, proposed from
+  the company's own past. After each report every condition is judged: holding, weakening, broken or no data.
+- **Idea Journal** is a new page: all ideas with price and value then and now, their conditions, the next report, lessons of closed ideas,
+  save and load as a file. The Passport shows your idea too.
+- **Reports and News, After the Report**: what any of the last eight reports brought, in nine parts: results against forecasts, changes that are
+  unusual for the company, promises, red flags, SEC documents, our value, broker targets, reaction of the price, your idea.
+- **Reports and News, Events**: SEC documents of the company with a filter by weight.
+- **Home, What is new**: what changed at the companies you watch since the last check, most important first; a click opens the place. Next to
+  it the reports of the next four weeks and the state of your ideas. Checked on opening after 24 hours or by button.
+- Fair values, ratings and labels do not change.
+
 ## Company passport (2026-12-27)
 - **Passport** is the new first section of Company Analysis: fair value, a ruler with the price and the broker targets, what the price
   needs, rating, red flags, opinions, reports, strongest and weakest metrics on one screen of 1440x900. A click on a title opens

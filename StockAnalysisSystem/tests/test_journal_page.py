@@ -43,8 +43,8 @@ def _add(symbol="AAPL", conditions=(GROWTH, MARGIN), **options):
 
 def _page():
     at = AppTest.from_file(MAIN, default_timeout=600)
-    at.run()
-    return at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.IDEA_JOURNAL).run()
+    at.session_state[nav.NAV_KEY] = nav.IDEA_JOURNAL  # not through Home, which would store a value of today
+    return at.run()
 
 
 def _clean(at):

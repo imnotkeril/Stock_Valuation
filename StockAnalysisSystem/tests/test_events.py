@@ -63,6 +63,6 @@ def test_upcoming_events_are_sorted_and_not_past():
 
 
 def test_overview_section():
-    at = open_company("AAPL", "Reports and News")
+    at = open_company("AAPL", "Reports and News", "Earnings and Dates")
     labels = [m.label for m in at.metric]
     assert "Typical move" in labels and "Reports above estimates" in labels
