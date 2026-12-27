@@ -67,16 +67,16 @@ COMPANY_SECTIONS: Dict[str, Tuple[str, str]] = {
 }
 
 
-def go_to(page: str, ticker: Optional[str] = None, section: Optional[str] = None) -> None:
+def go_to(page: str, ticker: Optional[str] = None, section: Optional[str] = None, tab: Optional[str] = None) -> None:
     """
     Switch to ``page``, optionally selecting ``ticker`` and, on Company Analysis, the ``section`` to open (the first
-    one by default). Use as an ``on_click`` callback.
+    one by default) with its ``tab``. Use as an ``on_click`` callback.
     """
     if page not in PAGES:
         raise ValueError(f"Unknown page: {page}")
     st.session_state[NAV_KEY] = page
     if section:
-        st.session_state[SECTION_KEY] = section
+        open_tab(section, tab)
     elif page == COMPANY_ANALYSIS and ticker:
         st.session_state.pop(SECTION_KEY, None)
     if ticker:

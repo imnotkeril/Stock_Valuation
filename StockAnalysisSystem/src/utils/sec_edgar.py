@@ -354,6 +354,15 @@ def _agree(a: pd.Series, b: pd.Series) -> bool:
     return bool(((a - b).abs() <= CONCEPT_TOLERANCE * a.abs()).mean() > 0.5)
 
 
+def expire(ticker: str) -> None:
+    """Ask SEC again for the list of filings and the figures of a company; the stored copies stay for the case that it fails."""
+    cik = get_cik(ticker)
+    for name in (f"submissions_{cik}", f"facts_{cik}") if cik else ():
+        path = _cache_path(name)
+        if path.exists():
+            os.utime(path, (0, 0))
+
+
 def get_company_facts(cik: str) -> Dict[str, Any]:
     """All tagged figures of one registrant as SEC publishes them; empty when there are none."""
     facts = _cached_json(f"facts_{cik}", FACTS_URL.format(cik=cik))

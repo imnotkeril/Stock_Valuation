@@ -26,9 +26,11 @@ from StockAnalysisSystem.src.industry.universe import (
     lookup_company,
     search_universe,
 )
+from StockAnalysisSystem.src.models import thesis
 from StockAnalysisSystem.src.navigation import (
     COMPANY_ANALYSIS,
     FORECASTING,
+    IDEA_JOURNAL,
     MARKET_SCREENER,
     PAGES,
     PEER_COMPARISON,
@@ -39,9 +41,10 @@ from StockAnalysisSystem.src.navigation import (
     get_active_ticker,
     go_to,
 )
-from StockAnalysisSystem.src.pages.company_analysis.page_helpers import close_series
+from StockAnalysisSystem.src.pages.company_analysis.journal_panel import badges
+from StockAnalysisSystem.src.pages.company_analysis.page_helpers import close_series, plain_text
 from StockAnalysisSystem.src.pages.comparison.macro_view import render_macro_summary
-from StockAnalysisSystem.src.utils import watchlist
+from StockAnalysisSystem.src.utils import journal, watchlist, whats_new
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.export import price_performance
 
@@ -51,6 +54,7 @@ logger = logging.getLogger(__name__)
 FEATURES = [
     (COMPANY_ANALYSIS, "Financial statements, ratios, bankruptcy risk and a sector-specific valuation "
                        "(DCF, multiples, dividend, asset and sector models) for any company."),
+    (IDEA_JOURNAL, "Your ideas with measurable conditions: after each report you see which hold and which are broken."),
     (PEER_COMPARISON, "Compare a company with its sector peers on growth, profitability, valuation and "
                       "price performance."),
     (SECTOR_ANALYSIS, "Sector ETF performance against the market and the fundamentals of each sector's "
@@ -271,6 +275,113 @@ def _render_watchlist() -> None:
     st.divider()
 
 
+# ---------------------------------------------------------------------------
+# What is new
+# ---------------------------------------------------------------------------
+#: Lines shown at once; the rest is folded
+NEWS_SHOWN = 8
+COLORS_OF_KIND = {"disproved": "red", "broken": "red", "serious document": "red", "serious flag": "red", "weakening": "orange",
+                  "flag": "orange", "document": "orange", "report": "blue", "value": "blue"}
+LABELS_OF_KIND = {"disproved": "idea", "broken": "idea", "weakening": "idea", "serious document": "document", "serious flag": "flag",
+                  "investor": "investors", "targets": "brokers"}
+
+
+def _render_news(names: Dict[str, str]) -> None:
+    """Lines nobody marked as read; each opens its section."""
+    found = whats_new.lines(list(names))
+    if not found:
+        first = [s for s, last in whats_new.checked(list(names)).items() if last is None]
+        st.markdown("Nothing new." if not first else "The first look at a company only stores how it is now. News shows from the next check on.")
+        return
+    for number, line in enumerate(found[:NEWS_SHOWN]):
+        _news_line(number, line)
+    if len(found) > NEWS_SHOWN:
+        with st.expander(f"{len(found) - NEWS_SHOWN} more"):
+            for number, line in enumerate(found[NEWS_SHOWN:], NEWS_SHOWN):
+                _news_line(number, line)
+
+
+def _news_line(number: int, line: whats_new.Line) -> None:
+    section, tab = line.place
+    button, text = st.columns([1, 7], vertical_alignment="center")
+    button.button(line.symbol, key=f"home_news_{number}", on_click=go_to, args=(COMPANY_ANALYSIS, line.symbol, section, tab),
+                  help=f"Open {section}{f', {tab}' if tab else ''}", width="stretch")
+    badge = f":{COLORS_OF_KIND.get(line.kind, 'gray')}-badge[{LABELS_OF_KIND.get(line.kind, line.kind)}]"
+    text.markdown(f"{badge} {plain_text(line.text)}")
+
+
+def _render_calendar(names: Dict[str, str]) -> None:
+    st.markdown("**Reports in the next 4 weeks**")
+    table, unknown = whats_new.calendar(names)
+    if len(table):
+        st.dataframe(pd.DataFrame({"Date": table["date"].dt.strftime("%b %d, %Y"), "In days": table["days"], "Company": table["symbol"],
+                                   "Name": table["name"]}), hide_index=True, width="stretch", key="home_calendar")
+    else:
+        st.markdown("None of your companies.")
+    st.caption("Dates are estimates until the company confirms them." + (f" No date known: {', '.join(unknown)}." if unknown else ""))
+
+
+def _render_ideas() -> None:
+    """How many open ideas hold, weaken or are broken; the worst condition decides."""
+    ideas = journal.ideas(only_open=True)
+    if not ideas:
+        return
+    counts = dict.fromkeys(thesis.STATES, 0)
+    for idea in ideas:
+        states = journal.count_states(journal.states(idea.id))
+        counts[next((s for s in (thesis.BROKEN, thesis.WEAKENING, thesis.HOLDING) if states[s]), thesis.NO_DATA)] += 1
+    text, button = st.columns([3, 2], vertical_alignment="center")
+    text.markdown(f"**My ideas:** {badges(counts)}")
+    button.button("Open the journal", key="home_ideas", on_click=go_to, args=(IDEA_JOURNAL,), width="stretch")
+
+
+def _refresh_news(names: Dict[str, str], symbols: List[str], fresh: bool) -> None:
+    """Check the companies with a progress line; a click elsewhere stops it, and the next visit goes on with the rest."""
+    bar = st.progress(0.0, "Looking what is new...")
+    outcome = whats_new.refresh(names, symbols, _get_data_loader(), fresh=fresh,
+                                progress=lambda share, text: bar.progress(min(share, 1.0), f"Looking what is new: {text}"))
+    st.session_state["home_news_outcome"] = outcome
+    st.session_state["home_news_tried"] = True  # companies without data are not asked again on every click
+    st.rerun()
+
+
+def _ask_for_news() -> None:
+    st.session_state["home_news_asked"] = True
+
+
+def _render_whats_new() -> Any:
+    """News, calendar and ideas of the followed companies; returns the refresh to run once the page is drawn, if one is due."""
+    names = whats_new.followed()
+    if not names:
+        st.caption("Press Watch on the page of a company: what changes there and the dates of its reports will appear here.")
+        return None
+    left, right = st.columns([3, 2], gap="large")
+    with left:
+        st.subheader("What is new")
+        _render_news(names)
+        place = st.container()
+        with st.container(horizontal=True):
+            st.button("Check now", key="home_news_check", icon=":material/refresh:", on_click=_ask_for_news)
+            if whats_new.lines(list(names)):
+                st.button("Mark all as read", key="home_news_read", icon=":material/done_all:", on_click=whats_new.mark_read)
+        times = [t for t in whats_new.checked(list(names)).values() if t]
+        outcome = st.session_state.get("home_news_outcome")
+        if outcome and outcome.stopped:
+            st.info(outcome.stopped, icon=":material/cloud_off:")
+        elif outcome and outcome.failed:
+            st.caption(f"Not reached: {', '.join(outcome.failed)}.")
+        st.caption((f"Last check {max(times):%b %d, %Y, %H:%M}. " if times else "")
+                   + f"Checked once a day when you open this page. Our value counts as changed from {whats_new.VALUE_STEP:.0%} on, a rule of "
+                     "thumb. For research and education only, not investment advice.")
+    with right:
+        _render_calendar(names)
+        _render_ideas()
+    st.divider()
+    asked = st.session_state.pop("home_news_asked", False)
+    symbols = list(names) if asked else [] if st.session_state.get("home_news_tried") else whats_new.due(list(names))
+    return (lambda: _refresh_news(names, symbols, asked), place) if symbols else None
+
+
 def _render_recent() -> None:
     entries = watchlist.recent()
     if not entries:
@@ -321,6 +432,7 @@ def render_home_page() -> None:
     st.title("Stock Analysis System")
     st.markdown("Sector-aware fundamental analysis, valuation, forecasting and reporting for US equities.")
     _safe(_render_market_strip)
+    refresh = _safe(_render_whats_new)
     _safe(_render_watchlist)
     left, right = st.columns([3, 2], gap="large")
     sections = ((left, _render_features), (right, _render_search), (right, _render_recent),
@@ -334,14 +446,19 @@ def render_home_page() -> None:
     _safe(render_macro_summary)
     st.caption("Data: Yahoo Finance / Alpha Vantage (cached locally). For informational purposes only - "
                "not investment advice.")
+    if refresh:  # last, so that the page is there while the companies are read
+        run, place = refresh
+        with place:
+            _safe(run)
 
 
-def _safe(render) -> None:
+def _safe(render) -> Any:
     try:
-        render()
+        return render()
     except Exception:  # never show a traceback to users
         logger.exception("Home page section %s failed", getattr(render, "__name__", render))
         st.warning("This section is temporarily unavailable.")
+        return None
 
 
 if __name__ == "__main__":  # pragma: no cover

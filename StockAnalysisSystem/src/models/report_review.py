@@ -212,16 +212,23 @@ class FlagChanges:
     unknown: List[rf.Check]
 
 
+def flag_cells(figures: Figures, report: Report) -> Dict[str, rf.Cell]:
+    """Every check of the statements that applies to the company, over the twelve months to a report."""
+    years = figures.years(report)
+    return {check.key: rf._statement_cell(check, years, figures.sec.link) for check in rf.CHECKS
+            if check.run and rf._applies(check, figures.kinds)}
+
+
 def flag_changes(figures: Figures, report: Report, earlier: Optional[Report]) -> Optional[FlagChanges]:
     """Checks of the statements at this report against the report before; None without a report before."""
     if earlier is None:
         return None
-    now, before = figures.years(report), figures.years(earlier)
+    now, before = flag_cells(figures, report), flag_cells(figures, earlier)
     found = FlagChanges([], [], [], [])
     for check in rf.CHECKS:
-        if check.run is None or not rf._applies(check, figures.kinds):
+        if check.key not in now:
             continue
-        old, new = rf._statement_cell(check, before, figures.sec.link), rf._statement_cell(check, now, figures.sec.link)
+        old, new = before[check.key], now[check.key]
         if rf.NO_DATA in (old.state, new.state):
             found.unknown.append(check)
         elif _RANK[new.state] > _RANK[old.state]:
