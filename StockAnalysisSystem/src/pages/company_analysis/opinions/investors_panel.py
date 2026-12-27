@@ -60,6 +60,18 @@ def _positions(ticker: str, company_info: Dict[str, Any], managers: Sequence[hol
     return memo["positions"][ticker], memo["loaded"]
 
 
+def read_positions(ticker: str) -> Optional[Tuple[List[holdings_13f.Position], int]]:
+    """Positions and the number of investors read, if this session has read them for ``ticker``. No request."""
+    memo = st.session_state.get(f"{KEY}memo") or {}
+    if ticker not in memo.get("positions", {}):
+        return None
+    return memo["positions"][ticker], sum(1 for data in memo["loaded"] if data["quarters"])
+
+
+def owner_count(positions: Sequence[holdings_13f.Position]) -> int:
+    return len({p.firm for p in positions if p.shares > 0})
+
+
 def positions_table(positions: Sequence[holdings_13f.Position]) -> pd.DataFrame:
     """The columns of the screen; percentages as numbers so that they sort."""
     several = len({p.ticker for p in positions}) > 1
@@ -94,8 +106,7 @@ def _render_positions(ticker: str, positions: List[holdings_13f.Position], manag
     if not positions:
         st.caption(f"None of the {read} investors on the list reported shares of {ticker} in the last two quarters.")
         return
-    owners = len({p.firm for p in positions if p.shares > 0})
-    st.markdown(f"**{owners} of {read} investors** on the list had shares of {ticker} at their last report.")
+    st.markdown(f"**{owner_count(positions)} of {read} investors** on the list had shares of {ticker} at their last report.")
     table = positions_table(positions)
     money = {"Shares": "{:,.0f}", "Value": "${:,.0f}", "Of the portfolio": "{:.1f}%", "Change": "{:+.1f}%"}
     styled = table.style.map(lambda word: f"color: {CHANGES[word]}" if word in CHANGES else "", subset=["Last quarter"])

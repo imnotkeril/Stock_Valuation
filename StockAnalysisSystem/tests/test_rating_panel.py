@@ -61,7 +61,7 @@ def test_second_share_class_uses_the_rated_one(snapshot):  # noqa: F811
 
 
 def test_overview_without_snapshot_explains_the_download():
-    at = open_company("AAPL")
+    at = open_company("AAPL", "Overview")
     assert any("Ratings need the company universe" in i.value for i in at.info)
     open_section(at, "Opinions", "Brokers")
     labels = {m.label: m.value for m in at.metric}
@@ -72,7 +72,7 @@ def test_overview_shows_the_rating_and_the_tab_fair_value(snapshot):  # noqa: F8
     data = snapshot.rename(index={"T0": "AAPL"})
     data.index.name = "symbol"
     UniverseStore().save_snapshot("2026-12-22", data.reset_index().to_dict("records"))
-    at = open_company("AAPL")
+    at = open_company("AAPL", "Overview")
     assert next(m.value for m in at.metric if m.label == "Rating").endswith("/ 100")
     open_section(at, "Opinions")
     ours = next(m.value for m in at.metric if m.label == "Our fair value")
@@ -82,7 +82,7 @@ def test_overview_shows_the_rating_and_the_tab_fair_value(snapshot):  # noqa: F8
 
 def test_overview_of_a_company_outside_the_universe(snapshot):  # noqa: F811
     UniverseStore().save_snapshot("2026-12-22", snapshot.reset_index().to_dict("records"))
-    assert any("not in the rated universe" in c.value for c in open_company("JPM").caption)
+    assert any("not in the rated universe" in c.value for c in open_company("JPM", "Overview").caption)
 
 
 class _Stock:

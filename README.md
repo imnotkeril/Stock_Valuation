@@ -56,7 +56,7 @@ Pages call the valuation factory and the analysis models; all market data goes t
 ## What it does
 | Area | What you get |
 |---|---|
-| **Company analysis** | Price chart with moving averages and volume, key statistics, business profile, performance vs. the sector ETF, technical indicators |
+| **Company analysis** | Passport of the company on one screen (value, what the price needs, rating, red flags, opinions, reports), price chart with moving averages and volume, key statistics, business profile, performance vs. the sector ETF, technical indicators |
 | **Rating and events** | Company rating with percentiles per metric, analyst consensus next to the model value, next earnings and dividend dates, price reaction to past reports, dividend and buyback history |
 | **Company sections** | SEC EDGAR filings, 10-year XBRL history, segments and risk-factor changes from the last two 10-K reports (needs `SEC_EDGAR_USER_AGENT`); holdings of known investors (13F), owners above 5%, insider trades (Form 4) and forecasts of the company against what came (8-K results releases) from the same source |
 | **Financials** | Income statement, balance sheet, cash flow, margins, growth/CAGR, common-size statements, financial health score, ratios with sector benchmarks, A1-A4 / P1-P4 liquidity grouping |

@@ -41,7 +41,7 @@ def _count_renderers(monkeypatch):
 def test_only_the_open_section_runs(monkeypatch):
     calls = _count_renderers(monkeypatch)
     at = open_company("AAPL")
-    assert set(calls) == {"Overview"}
+    assert set(calls) == {"Passport"}
     for label in list(nav.COMPANY_SECTIONS)[1:]:
         calls.clear()
         open_section(at, label)

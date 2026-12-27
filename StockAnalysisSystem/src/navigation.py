@@ -42,12 +42,17 @@ PAGES = {
     FORECASTING: ":material/trending_up:",
 }
 
+#: Session key of the open tab inside a section
+TAB_KEYS = {"Valuation": "ca_tabs_valuation", "Opinions": "ca_tabs_opinions", "Risk": "ca_tabs_risk",
+            "Reports and News": "ca_tabs_reports"}
+
 _PACKAGE = "StockAnalysisSystem.src.pages.company_analysis."
 
 #: Sections of Company Analysis -> (module, function), in the order of the page. Every renderer takes ``(ticker,
 #: financial_data, company_info, price_data, sector_data=...)``; only the open one runs. A section is listed here once
 #: it has something to show. main.py adds "Peers" at the end.
 COMPANY_SECTIONS: Dict[str, Tuple[str, str]] = {
+    "Passport": (_PACKAGE + "passport", "render_passport"),
     "Overview": (_PACKAGE + "overview", "render_company_overview"),
     "Business": (_PACKAGE + "sections", "render_business"),
     "Financials": (_PACKAGE + "financials", "render_company_financials"),
@@ -73,6 +78,13 @@ def go_to(page: str, ticker: Optional[str] = None, section: Optional[str] = None
         st.session_state.pop(SECTION_KEY, None)
     if ticker:
         st.session_state[ACTIVE_TICKER_KEY] = ticker.upper()
+
+
+def open_tab(section: str, tab: Optional[str] = None) -> None:
+    """Open a section of the shown company and, when given, one of its tabs. Use as an ``on_click`` callback."""
+    st.session_state[SECTION_KEY] = section
+    if tab:
+        st.session_state[TAB_KEYS[section]] = tab
 
 
 def get_active_ticker(default: Optional[str] = None) -> Optional[str]:

@@ -58,6 +58,14 @@ def gap_is_small(fair_value: Any, price: Any, sector: Optional[str]) -> bool:
                 and abs(math.log(to_float(fair_value) / price)) < math.log(1 + found["miss"]))
 
 
+def weighted_values(valuation: Mapping[str, Any]) -> Dict[str, float]:
+    """Positive value per share of every method that has a weight in the fair value, by the name of the method."""
+    weights = (valuation.get("valuation_summary") or {}).get("weights") or {}
+    methods = valuation.get("valuation_methods") or {}
+    return {str(methods[key].get("method") or key): value for key in weights if key in methods
+            and (value := to_float(methods[key].get("value_per_share"))) is not None and value > 0}
+
+
 def method_agreement(valuation: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     """
     How far apart the weighted methods of a valuation result are; it never changes the fair value.
@@ -66,10 +74,7 @@ def method_agreement(valuation: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     highest value to the lowest. ``color`` is gray where past agreement did not go with a smaller miss. None without a
     fair value.
     """
-    weights = (valuation.get("valuation_summary") or {}).get("weights") or {}
-    methods = valuation.get("valuation_methods") or {}
-    values = {str(methods[key].get("method") or key): value for key in weights if key in methods
-              and (value := to_float(methods[key].get("value_per_share"))) is not None and value > 0}
+    values = weighted_values(valuation)
     if not values or typical_range(valuation.get("value_per_share"), valuation.get("sector")) is None:
         return None
     if len(values) == 1:

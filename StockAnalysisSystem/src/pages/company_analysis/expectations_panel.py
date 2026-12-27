@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import math
 from functools import partial
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -64,6 +64,14 @@ def share_text(share: float) -> str:
     return "under 1%" if share < 0.01 else f"{share:.0%}"
 
 
+def size_share(answer: Implied, revenue: Optional[float]) -> Optional[Tuple[int, Dict[str, Any]]]:
+    """Years and base rate of the growth the price needs: the longest period with companies of this size."""
+    for years in (10, 5):
+        if rate := base_rates.lookup(revenue, answer.needed_average.get(years), years):
+            return years, rate
+    return None
+
+
 def growth_sentence(answer: Implied, revenue: Optional[float]) -> str:
     """What the price needs, what we assume and how often companies of the size managed it."""
     text = f"The price of {fmt_price(answer.price)} fits revenue growth of **{fmt_pct(answer.needed)}** in the first year"
@@ -72,15 +80,13 @@ def growth_sentence(answer: Implied, revenue: Optional[float]) -> str:
         return text + f". Our model assumes {fmt_pct(answer.base)}."
     text += (f", slowing down later: **{fmt_pct(average)} a year** on average over 10 years. Our model assumes "
              f"{fmt_pct(answer.base)} and {fmt_pct(answer.base_average.get(10))}.")
-    for years in (10, 5):
-        rate = base_rates.lookup(revenue, answer.needed_average.get(years), years)
-        if rate:
-            size = rate["size"] if rate["size"].startswith("over") else f"of {rate['size']}"
-            text += (f" Of companies with revenue {size}, **{share_text(rate['share'])}** grew by "
-                     f"{fmt_pct(answer.needed_average[years])} a year or more over {years} years "
-                     f"({rate['observations']:,} periods of {rate['companies']} companies, started in "
-                     f"{rate['first_start']}-{rate['last_start']}).")
-            break
+    if found := size_share(answer, revenue):
+        years, rate = found
+        size = rate["size"] if rate["size"].startswith("over") else f"of {rate['size']}"
+        text += (f" Of companies with revenue {size}, **{share_text(rate['share'])}** grew by "
+                 f"{fmt_pct(answer.needed_average[years])} a year or more over {years} years "
+                 f"({rate['observations']:,} periods of {rate['companies']} companies, started in "
+                 f"{rate['first_start']}-{rate['last_start']}).")
     return text
 
 

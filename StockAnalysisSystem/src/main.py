@@ -143,6 +143,10 @@ CUSTOM_CSS = f"""
         color: {COLORS['info']};
         margin-top: -0.6rem;
     }}
+    .company-subtitle span {{ color: #9e9e9e; font-size: 0.85rem; margin-left: 0.8rem; }}
+
+    /* Less empty space above the title */
+    .stMainBlockContainer {{ padding-top: 2.75rem; }}
 
     /* Indicator colours */
     .indicator-positive {{ color: {COLORS['primary']}; }}
@@ -309,10 +313,11 @@ def render_company_header(bundle: Dict[str, Any]) -> None:
                 help="Remove from the watchlist on Home" if watched else "Add to the watchlist on Home")
     subtitle = " · ".join(str(x) for x in (info.get('sector'), info.get('industry'), info.get('exchange'),
                                             info.get('currency')) if x and x != 'N/A')
-    if subtitle:
-        st.markdown(f"<p class='company-subtitle'>{subtitle}</p>", unsafe_allow_html=True)
-
     close = prices['Close'].dropna() if prices is not None and not prices.empty else pd.Series(dtype=float)
+    loaded = (f"Prices through {pd.Timestamp(close.index[-1]):%Y-%m-%d} · {bundle['period']} statements · "
+              f"loaded {bundle['loaded_at']}") if not close.empty else ""
+    if subtitle or loaded:
+        st.markdown(f"<p class='company-subtitle'>{subtitle} <span>{loaded}</span></p>", unsafe_allow_html=True)
     day_change = _pct_change(close, 1)
     month_change = _pct_change(close, 21)
     range_change = _pct_change(close, len(close) - 1) if len(close) > 1 else None
@@ -330,10 +335,6 @@ def render_company_header(bundle: Dict[str, Any]) -> None:
 
     for warning in bundle.get('warnings', []):
         st.warning(warning)
-    if not close.empty:
-        last_date = close.index[-1]
-        st.caption(f"Prices through {pd.Timestamp(last_date):%Y-%m-%d} · {bundle['period']} statements · "
-                   f"loaded {bundle['loaded_at']}")
 
 
 @st.cache_data(ttl=86400, show_spinner=False)

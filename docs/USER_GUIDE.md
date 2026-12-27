@@ -68,6 +68,7 @@ tables) stay while you look at another section. A new company starts from its ow
 
 | Section | What you see |
 |---|---|
+| Passport | The company on one screen; see below |
 | Overview | Price chart with moving averages, key statistics, **company rating**, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators |
 | Business | What the company does; **products and regions**: revenue by segment, product and region from the last annual report (button) |
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, ratios vs. sector benchmarks with the **A1-A4 / P1-P4 liquidity grouping**, **10-year history** from SEC EDGAR (button) |
@@ -77,6 +78,19 @@ tables) stay while you look at another section. A new company starts from its ow
 | Risk | **Red Flags** (checks by fiscal year), **Financial Health** (score, Altman Z / Springate / Zmijewski, earnings quality, productivity, liquidity and solvency vs. sector), **Stress Tests** (revenue stress test, macro shocks, 2008 / 2020 / 2022, sensitivity by button), **Market Risk** with the risk-adjusted ratios, **Crises and Economy** (results in past crises, sensitivity to the economy) |
 | Reports and News | **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
 | Peers | Comparison with sector peers |
+
+#### Passport
+The first section of every company. Each title opens the section the figures come from; the figures are the same there.
+
+- **Fair value**: our value, distance to the price, label with confidence, how far the methods agree, a possible value trap.
+- **Ruler**: price, our value with its usual miss in the sector, and the lowest, middle and highest broker target on one scale.
+- **What the price needs**: the growth, return or multiple at which our model gives the market price, next to our assumption, the
+  past and how many companies of this size managed it.
+- **Rating**: place in the market and in the sector, and the blocks behind it. **Strongest** and **weakest metrics**: up to three
+  figures in the better and in the worse half of the sector; the number in brackets is the place, 100 is the best.
+- **Red flags**: counters of today. "Annual statements only" means that the SEC documents were not loaded under Risk yet.
+- **Who thinks what**: broker targets, and known investors once they were loaded under Opinions, Investors.
+- **Reports**: the last report against the estimate, the move of the price, the next date (an estimate).
 
 #### Reading the Valuation summary
 - **Fair value** is the weighted average of the methods that ran, for the default method weights of the

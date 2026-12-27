@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any, Dict
+
 import pandas as pd
 import streamlit as st
 
@@ -16,12 +18,25 @@ HISTORY_YEARS = 5
 SHOWN_REPORTS = 12
 
 
+def load_events(ticker: str, sector: str) -> Dict[str, Any]:
+    """``upcoming`` dates, ``reactions`` to past reports (newest first) and whether any report is ``known``."""
+    loader = DataLoader()
+    extras = loader.get_company_extras(ticker)
+    found = {"upcoming": events.upcoming_events(extras), "known": bool(extras.get("earnings")), "reactions": pd.DataFrame()}
+    if found["known"]:
+        start = (pd.Timestamp.now() - pd.DateOffset(years=HISTORY_YEARS)).strftime("%Y-%m-%d")
+        close = close_series(loader.get_historical_prices(ticker, start))
+        etf = SECTOR_ETFS.get(sector)
+        sector_close = close_series(loader.get_historical_prices(etf, start)) if etf else None
+        found["reactions"] = events.earnings_reactions(extras["earnings"], close, sector_close)
+    return found
+
+
 def render_events(ticker: str, sector: str) -> None:
     """Upcoming dates, then what the price did after past reports."""
     st.subheader("Events and earnings reactions")
-    loader = DataLoader()
-    extras = loader.get_company_extras(ticker)
-    upcoming = events.upcoming_events(extras)
+    found = load_events(ticker, sector)
+    upcoming, reactions = found["upcoming"], found["reactions"]
     if upcoming:
         for column, event in zip(st.columns(max(len(upcoming), 3)), upcoming):
             column.metric(event["event"], f"{event['date']:%b %d, %Y}",
@@ -31,14 +46,9 @@ def render_events(ticker: str, sector: str) -> None:
     else:
         st.caption("No upcoming earnings or dividend date is known.")
 
-    if not extras.get("earnings"):
+    if not found["known"]:
         st.caption("No earnings history is available.")
         return
-    start = (pd.Timestamp.now() - pd.DateOffset(years=HISTORY_YEARS)).strftime("%Y-%m-%d")
-    close = close_series(loader.get_historical_prices(ticker, start))
-    etf = SECTOR_ETFS.get(sector)
-    sector_close = close_series(loader.get_historical_prices(etf, start)) if etf else None
-    reactions = events.earnings_reactions(extras["earnings"], close, sector_close)
     summary = events.reaction_summary(reactions)
     if not summary:
         st.caption("No past report falls into the price history.")

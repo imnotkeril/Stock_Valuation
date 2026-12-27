@@ -2,6 +2,12 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Company passport (2026-12-27)
+- **Passport** is the new first section of Company Analysis: fair value, a ruler with the price and the broker targets, what the price
+  needs, rating, red flags, opinions, reports, strongest and weakest metrics on one screen of 1440x900. A click on a title opens
+  the section; the figures are the same there.
+- The company header is shorter: the date of the data stands next to the sector.
+
 ## Red flags by year (2026-12-27)
 - **Risk, Red Flags**: 29 checks of debt, liquidity, profit, quality of earnings, dilution, documents, market and price, with
   exceptions for banks, real estate, utilities, shops, raw materials and biotech. One column per fiscal year, up to ten with SEC

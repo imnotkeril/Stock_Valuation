@@ -76,12 +76,24 @@ def _all_flags(ticker: str, financial_data: Dict[str, Any], company_info: Dict[s
     return flags
 
 
+def known_flags(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any]) -> Tuple[rf.RedFlags, bool]:
+    """The full flags once they were read in this session (True), else those of the statements (False). No request."""
+    stored = st.session_state.get(f"{KEY}all") or {}
+    if stored.get("ticker") == ticker:
+        return stored["flags"], True
+    return statement_flags(ticker, financial_data, company_info), False
+
+
+def count_states(flags: rf.RedFlags, full: bool) -> Dict[str, int]:
+    """How many of the shown checks are in each state today."""
+    states = [flags.current(c.key).state for c in shown_checks(flags, full)[0]]
+    return {state: states.count(state) for state in (rf.SERIOUS, rf.WATCH, rf.CLEAR, rf.NO_DATA)}
+
+
 def trap_note(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any], fair_value: Any,
               price: Any) -> Optional[str]:
     """Markdown line for the place next to the fair value, or None. Uses the full flags once they were read."""
-    stored = st.session_state.get(f"{KEY}all") or {}
-    full = stored.get("ticker") == ticker
-    flags = stored["flags"] if full else statement_flags(ticker, financial_data, company_info)
+    flags, full = known_flags(ticker, financial_data, company_info)
     text = rf.value_trap(flags, fair_value, price)
     if not text:
         return None
@@ -184,11 +196,9 @@ def _render_flags(ticker: str, flags: rf.RedFlags, full: bool) -> None:
     if not flags.ends and not full:
         st.info("The checks need annual statements, and there are none for this company.")
         return
-    states = [flags.current(c.key).state for c in checks]
-    columns = st.columns(4)
-    for column, label, state in zip(columns, ("Serious", "Watch", "Clear", "No data"),
-                                    (rf.SERIOUS, rf.WATCH, rf.CLEAR, rf.NO_DATA)):
-        column.metric(label, states.count(state))
+    counts = count_states(flags, full)
+    for column, (state, count) in zip(st.columns(4), counts.items()):
+        column.metric(state.capitalize(), count)
     st.caption("Today: the last fiscal year and, for documents, the time since." +
                (f" Revenue has fallen for {flags.revenue_falls} years in a row." if (flags.revenue_falls or 0) > 1 else ""))
     for state, title in ((rf.SERIOUS, "Serious today"), (rf.WATCH, "To watch today")):

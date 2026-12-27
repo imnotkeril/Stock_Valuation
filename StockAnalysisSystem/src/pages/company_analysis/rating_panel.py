@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -53,6 +53,16 @@ def rated_symbol(ticker: str, cards: pd.DataFrame) -> Optional[str]:
     return other if other in cards.index else None
 
 
+def find_rating(ticker: str) -> Tuple[pd.DataFrame, Optional[str], str]:
+    """The scorecard, the row of ``ticker`` in it, and why there is none (empty when there is one)."""
+    cards = load_scorecard()
+    if cards.empty:
+        return cards, None, "Ratings need the company universe. Open Market Screener and download it once."
+    symbol = rated_symbol(ticker, cards)
+    missing = f"{ticker} is not in the rated universe: US-listed companies with a market cap of $300M or more."
+    return cards, symbol, "" if symbol else missing
+
+
 def metric_table(cards: pd.DataFrame, symbol: str) -> pd.DataFrame:
     """Every metric behind the rating: value, percentile in the sector and in the whole market (100 = best)."""
     row = cards.loc[symbol]
@@ -88,14 +98,12 @@ def block_figure(row: pd.Series) -> go.Figure:
 def render_rating(ticker: str) -> None:
     """Rating, block scores and the metrics behind them, from the universe snapshot."""
     st.subheader("Company rating")
-    cards = load_scorecard()
+    cards, symbol, problem = find_rating(ticker)
     if cards.empty:
-        st.info("Ratings need the company universe. Open Market Screener and download it once.",
-                icon=":material/info:")
+        st.info(problem, icon=":material/info:")
         return
-    symbol = rated_symbol(ticker, cards)
     if symbol is None:
-        st.caption(f"{ticker} is not in the rated universe: US-listed companies with a market cap of $300M or more.")
+        st.caption(problem)
         return
     row = cards.loc[symbol]
     as_of = cards.attrs.get("as_of")
