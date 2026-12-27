@@ -9,11 +9,10 @@ schema version.
 from __future__ import annotations
 
 import sqlite3
-import threading
-from contextlib import contextmanager
+from contextlib import AbstractContextManager
 from datetime import date
 from pathlib import Path
-from typing import Any, Iterator, List, Mapping, Optional, Set
+from typing import Any, List, Mapping, Optional, Set
 
 import pandas as pd
 
@@ -35,32 +34,12 @@ MIGRATIONS = (
 )
 
 
-_MIGRATION_LOCK = threading.Lock()
-
-
-class NewerHistoryFile(RuntimeError):
-    """The file was written by a later version of the application."""
-
-
 def path() -> Path:
     return Path(user_store.USER_DIR) / FILE
 
 
-@contextmanager
-def _connect() -> Iterator[sqlite3.Connection]:
-    path().parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(path(), timeout=10)
-    try:
-        with _MIGRATION_LOCK:  # the S&P 500 run writes from several threads
-            version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if version > len(MIGRATIONS):
-                raise NewerHistoryFile("The value history was written by a newer version of this application.")
-            for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
-                connection.executescript(f"BEGIN; {script} PRAGMA user_version = {number}; COMMIT;")
-        with connection:  # commit or roll back
-            yield connection
-    finally:
-        connection.close()
+def _connect() -> AbstractContextManager[sqlite3.Connection]:
+    return user_store.database(path(), MIGRATIONS)
 
 
 def missing_data(financial_data: Mapping[str, Any], prices: Any) -> List[str]:

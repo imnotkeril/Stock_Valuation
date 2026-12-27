@@ -62,6 +62,8 @@ FLOWS: Dict[str, Sequence[str]] = {
                             "PaymentsToAcquireOilAndGasPropertyAndEquipment", "PaymentsForCapitalImprovements",
                             "PaymentsToDevelopRealEstateAssets", "PaymentsToAcquireAndDevelopRealEstate"),
     "share_repurchases": ("PaymentsForRepurchaseOfCommonStock",),
+    "dividends_paid": ("PaymentsOfDividendsCommonStock", "PaymentsOfDividends"),
+    "rd_expense": ("ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"),
     "diluted_shares": ("WeightedAverageNumberOfDilutedSharesOutstanding",
                        "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
                        "WeightedAverageNumberOfSharesOutstandingBasic"),
@@ -96,7 +98,7 @@ YAHOO_ROWS: Dict[str, Tuple[str, fd.ItemSpec]] = {
     "treasury_stock": ("balance_sheet", ["Treasury Stock"]),
     "loan_provision": ("income_statement", ["Credit Losses Provision", "Provision For Loan Lease And Other Losses"]),
 }
-_CASH_ITEMS = ("operating_cash_flow", "capital_expenditure", "share_repurchases")
+_CASH_ITEMS = ("operating_cash_flow", "capital_expenditure", "share_repurchases", "dividends_paid")
 SAME_YEAR_DAYS = 15
 FULL_YEAR_DAYS = (330, 400)
 
@@ -311,6 +313,12 @@ class Year:
         if len(chain) <= years or not all(_full_year_apart(a, b) for a, b in zip(chain[:years], chain[1:years + 1])):
             return None
         return Year(self.source, chain[years], self.kinds, chain[years + 1:])
+
+
+def year_of(source: Any, end: pd.Timestamp, kinds: FrozenSet[str]) -> Optional[Year]:
+    """The fiscal year of ``source`` that ends around ``end``."""
+    own = _nearest(source.ends, end)
+    return None if own is None else Year(source, own, kinds, tuple(e for e in reversed(source.ends) if e < own))
 
 
 Outcome = Optional[Tuple[str, str, str]]  # state, figure, detail
@@ -797,12 +805,7 @@ def assess(financial_data: Optional[Mapping[str, Any]] = None, facts: Sequence[M
     ends = sorted(ends + [e for e in sources[0].ends if _nearest(ends, e) is None])[-years:]
 
     def views(end: pd.Timestamp) -> List[Year]:
-        found = []
-        for source in sources:
-            own = _nearest(source.ends, end)
-            if own is not None:
-                found.append(Year(source, own, kinds, tuple(e for e in reversed(source.ends) if e < own)))
-        return found
+        return [y for y in (year_of(source, end, kinds) for source in sources) if y]
 
     def link(end: pd.Timestamp) -> str:
         own = _nearest(sec.ends, end)
@@ -870,8 +873,5 @@ def get_red_flags(ticker: str, financial_data: Optional[Mapping[str, Any]] = Non
     from StockAnalysisSystem.src.utils.sec_events import get_events
 
     info = company_info or {}
-    cik = sec_edgar.get_cik(ticker)
-    predecessor = sec_edgar.PREDECESSOR_CIKS.get(int(cik)) if cik else None
-    facts = [sec_edgar.get_company_facts(c) for c in ([cik] if cik else []) + ([f"{predecessor:010d}"] if predecessor else [])]
-    return assess(financial_data, facts, info.get("sector"), info.get("industry"), get_events(ticker),
+    return assess(financial_data, sec_edgar.get_facts(ticker), info.get("sector"), info.get("industry"), get_events(ticker),
                   get_officer_changes(ticker), **known)

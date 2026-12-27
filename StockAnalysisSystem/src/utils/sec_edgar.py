@@ -360,6 +360,14 @@ def get_company_facts(cik: str) -> Dict[str, Any]:
     return facts if isinstance(facts, dict) else {}
 
 
+def get_facts(ticker: str) -> List[Dict[str, Any]]:
+    """Tagged figures of a company and of the registrant before it, those that there are."""
+    cik = get_cik(ticker)
+    predecessor = PREDECESSOR_CIKS.get(int(cik)) if cik else None
+    ciks = ([cik] if cik else []) + ([f"{predecessor:010d}"] if predecessor else [])
+    return [facts for facts in map(get_company_facts, ciks) if facts]
+
+
 def _annual_rows(cik: str) -> Dict[str, pd.Series]:
     """Line item -> annual values of one registrant; items without data are left out."""
     facts = get_company_facts(cik)

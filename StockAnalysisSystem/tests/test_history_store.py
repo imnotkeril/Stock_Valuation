@@ -8,6 +8,7 @@ import streamlit as st
 
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils import history_store as hs
+from StockAnalysisSystem.src.utils import user_store
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.tests.app_driver import open_company
 from StockAnalysisSystem.tests.offline import OfflineDataLoader
@@ -76,7 +77,7 @@ def test_newer_or_damaged_file_is_left_alone():
     hs.record("A", RESULT, "2026-12-01")
     with sqlite3.connect(hs.path()) as db:
         db.execute("PRAGMA user_version = 99")
-    with pytest.raises(hs.NewerHistoryFile):
+    with pytest.raises(user_store.NewerFile):
         hs.record("A", RESULT)
     hs.path().write_bytes(b"not a database" * 100)
     before = hs.path().read_bytes()
