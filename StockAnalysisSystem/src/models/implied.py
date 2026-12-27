@@ -3,9 +3,11 @@ What the market price implies (SPEC F53): the growth, margin or return at which 
 
 One assumption is changed and all others stay as in our valuation. Growth and margin are solved on the cash flow method
 of the sector model, because multiples do not depend on them; regulated utilities on the growth of the rate base; banks,
-insurers and diversified financials on the long-run return on equity of the excess return method.
+insurers and diversified financials on the long-run return on equity of the excess return method; real estate trusts on
+the price per dollar of FFO and on the cap rate, because depreciation of buildings makes a cash flow model misleading there.
 
-:func:`expectations` returns one :class:`Implied` per question. It never changes the fair value.
+:func:`expectations` returns one :class:`Implied` per question. :func:`durations` answers another one: how many years must
+growth at a given pace last. Neither changes the fair value.
 """
 
 from __future__ import annotations
@@ -34,6 +36,10 @@ TOLERANCE_DAYS = 45
 #: Cash flow methods in the order they are looked for
 CASH_FLOW_METHODS = ("dcf", "rd_adjusted_dcf", "revenue_dcf", "fcf_dcf")
 ROE_SUBSECTORS = ("bank", "insurance", "diversified")
+#: Longest period of growth that is still searched, in years
+MAX_YEARS = 40
+#: A growth rate must be this much above the long-run rate, or lasting longer means nothing
+MIN_ABOVE_TERMINAL = 0.005
 
 ValueOf = Callable[[float], Optional[float]]
 
@@ -42,7 +48,7 @@ ValueOf = Callable[[float], Optional[float]]
 class Implied:
     """The assumption the price needs. ``needed`` is None when ``problem`` says why there is none."""
 
-    kind: str  # growth | rate_base | margin | roe
+    kind: str  # growth | rate_base | margin | roe | ffo | cap_rate
     label: str
     method: str
     base: Optional[float]
@@ -57,6 +63,25 @@ class Implied:
     #: Average yearly growth over 5 and 10 years: of our forecast and of the one the price needs
     base_average: Dict[int, float] = field(default_factory=dict)
     needed_average: Dict[int, float] = field(default_factory=dict)
+    unit: str = "percent"  # percent | multiple
+
+
+@dataclass
+class Duration:
+    """Years of growth at ``rate`` the price needs. ``needed`` is None when even ``MAX_YEARS`` are too few."""
+
+    source: str
+    rate: float
+    price: float
+    #: Years at this pace in the forecast of our model before growth slows down
+    ours: int
+    #: Value per share when growth lasts ``ours``, ``ours + 1``, ... ``MAX_YEARS`` years
+    values: List[float]
+    needed: Optional[int] = None
+
+    @property
+    def highest(self) -> float:
+        return max(self.values)
 
 
 # ---------------------------------------------------------------------------
@@ -142,7 +167,8 @@ def _why_missing(result: Mapping[str, Any]) -> str:
 def _describe(answer: Implied, found: Mapping[str, Any]) -> Implied:
     """Copy the outcome of :func:`solve` and put a failure into words."""
     answer.needed, answer.value = found["needed"], found["value"]
-    span = f"between {answer.low:.0%} and {answer.high:.0%}"
+    show = "{:.0f}x" if answer.unit == "multiple" else "{:.0%}"
+    span = f"between {show.format(answer.low)} and {show.format(answer.high)}"
     if found["reason"] == "below" and found["highest"] <= 0:
         answer.problem = f"The model does not reach the price: it gives no positive value per share at any value {span}."
     elif found["reason"] == "below":
@@ -190,6 +216,10 @@ def expectations(factory: Any, model: Any, ticker: str, sector: str, subsector: 
     if "regulated_asset_base" in methods:
         return [_solved("rate_base", "Growth of the regulated assets", "regulated_asset_base", "rate_base_growth",
                         methods, parameters, rerun, price)]
+    if "ffo_multiple" in methods:
+        return [_solved("ffo", "Price per dollar of FFO", "ffo_multiple", "ffo_multiple", methods, parameters, rerun, price,
+                        unit="multiple"),
+                _solved("cap_rate", "Cap rate", "nav", "cap_rate", methods, parameters, rerun, price)]
     key = next((k for k in CASH_FLOW_METHODS if k in methods), None)
     if key is None:
         return []
@@ -205,12 +235,12 @@ def expectations(factory: Any, model: Any, ticker: str, sector: str, subsector: 
 
 
 def _solved(kind: str, label: str, key: str, name: str, methods: Mapping[str, Any], parameters: Mapping[str, Any],
-            rerun: Callable[..., Dict[str, Any]], price: float) -> Implied:
+            rerun: Callable[..., Dict[str, Any]], price: float, unit: str = "percent") -> Implied:
     """Solve a declared parameter of the model on one method."""
-    used = methods[key]
+    used = methods.get(key) or {}
     base = to_float(used.get(name), to_float(used.get("growth_rate")) if kind == "growth" else None)
     low, high = _limits(parameters.get(name), GROWTH_RANGE)
-    answer = Implied(kind, label, used.get("method") or key, base, method_value(used), price, low, high)
+    answer = Implied(kind, label, used.get("method") or key, base, method_value(used), price, low, high, unit=unit)
     if answer.base_value is None or base is None:
         answer.problem = _why_missing(used)
         return answer
@@ -232,16 +262,21 @@ def _growth_of_plain_dcf(model: Any, ticker: str, sector: str, financial_data: D
         answer.problem = _why_missing(used)
         return answer
 
-    def run(rate: float) -> Dict[str, Any]:
-        return model.discounted_cash_flow_valuation(
-            ticker, financial_data, sector, discount_rate=used["discount_rate"], growth_rate=rate,
-            terminal_growth=used["terminal_growth"], forecast_years=used["forecast_years"])
-
+    run = _plain_dcf(model, ticker, sector, financial_data, used)
     _describe(answer, solve(lambda x: method_value(run(x)), low, high, base, price))
     answer.base_average = _averages(used)
     if answer.needed is not None:
         answer.needed_average = _averages(run(answer.needed))
     return answer
+
+
+def _plain_dcf(model: Any, ticker: str, sector: str, financial_data: Dict[str, Any],
+               used: Mapping[str, Any]) -> Callable[[float], Dict[str, Any]]:
+    def run(rate: float) -> Dict[str, Any]:
+        return model.discounted_cash_flow_valuation(
+            ticker, financial_data, sector, discount_rate=used["discount_rate"], growth_rate=rate,
+            terminal_growth=used["terminal_growth"], forecast_years=used["forecast_years"])
+    return run
 
 
 def _margin(key: str, methods: Mapping[str, Any], parameters: Mapping[str, Any], rerun: Callable[..., Dict[str, Any]],
@@ -278,6 +313,80 @@ def _margin(key: str, methods: Mapping[str, Any], parameters: Mapping[str, Any],
         answer.problem = (f"The model does not reach the price: it would need a margin of {needed:.0%}, "
                           f"more than {MAX_CASH_MARGIN:.0%} of revenue.")
     return answer
+
+
+# ---------------------------------------------------------------------------
+# How long growth must last
+# ---------------------------------------------------------------------------
+def longer_growth(result: Mapping[str, Any]) -> Optional[Tuple[int, List[float]]]:
+    """
+    Value per share of a cash flow method when its first-year growth lasts longer: ``(years in the forecast, values)``.
+
+    ``values[k]`` is the value with ``k`` more years at the first-year rate; the slowdown and the terminal value of the
+    model follow after them. One more year multiplies every later cash flow by (1 + growth) and moves it one year away.
+    Margins stay those of the last year at that pace. None when the method gives no positive cash flow or value.
+    """
+    flows = result.get("projections") or []
+    rate = to_float(result.get("discount_rate"))
+    business, equity = to_float(result.get("enterprise_value")), to_float(result.get("equity_value"))
+    value = to_float(result.get("value_per_share"), to_float(result.get("implausible_value")))
+    if len(flows) < 2 or rate is None or business is None or not equity or not value or not to_float(flows[0].get("growth")):
+        return None
+    growth = to_float(flows[0]["growth"])
+    pace = 0
+    while pace < len(flows) - 1 and abs(to_float(flows[pace].get("growth"), 9.0) - growth) < 1e-9:
+        pace += 1
+    flow, factor = to_float(flows[pace - 1].get("fcf")), to_float(flows[pace].get("discount_factor"))
+    if flow is None or flow <= 0 or factor is None:
+        return None
+    counted = sum(to_float(f.get("present_value"), 0.0) for f in flows[:pace])
+    later, step, shares = business - counted, (1 + growth) / (1 + rate), equity / value
+    values, extra = [value], 0.0
+    for k in range(1, max(MAX_YEARS - pace, 0) + 1):
+        extra += flow * (1 + growth) * factor * step ** (k - 1)
+        # Shareholders cannot lose more than the shares
+        values.append(max((equity + extra + later * (step ** k - 1)) / shares, 0.0))
+    return pace, values
+
+
+def durations(factory: Any, model: Any, ticker: str, sector: str, subsector: Optional[str], financial_data: Dict[str, Any],
+              base: Mapping[str, Any], rates: Mapping[str, Optional[float]]) -> List[Duration]:
+    """
+    How many years growth must last at our first-year rate and at each of ``rates`` (name: rate).
+
+    Empty for companies that are not valued on revenue and cash flows. A rate near or below the long-run rate, outside
+    the range of the model or equal to an earlier one is left out.
+    """
+    price, methods = to_float(base.get("current_price")), base.get("valuation_methods") or {}
+    key = next((k for k in CASH_FLOW_METHODS if k in methods), None)
+    if (not price or price <= 0 or key is None or "ffo_multiple" in methods or "regulated_asset_base" in methods
+            or (subsector in ROE_SUBSECTORS and "excess_return" in methods)):
+        return []
+    used, parameters = methods[key], model.get_parameters(subsector)
+    ours = to_float(used.get("revenue_growth"), to_float(used.get("growth_rate")))
+    terminal = to_float(used.get("terminal_growth"))
+    if ours is None or terminal is None:
+        return []
+    if "revenue_growth" in parameters:
+        low, high = _limits(parameters["revenue_growth"], GROWTH_RANGE)
+
+        def run(rate: float) -> Dict[str, Any]:
+            result = factory.get_company_valuation(ticker, sector=sector, subsector=subsector, methods=[key],
+                                                   financial_data=financial_data, revenue_growth=rate) or {}
+            return (result.get("valuation_methods") or {}).get(key) or {}
+    else:
+        (low, high), run = GROWTH_RANGE, _plain_dcf(model, ticker, sector, financial_data, used)
+    out: List[Duration] = []
+    for source, rate in {"Our model": ours, **rates}.items():
+        if (rate is None or rate < terminal + MIN_ABOVE_TERMINAL or not low <= rate <= high
+                or any(abs(rate - d.rate) < 0.0025 for d in out)):
+            continue
+        longer = longer_growth(used if source == "Our model" else run(rate))
+        if longer:
+            pace, values = longer
+            needed = next((pace + k for k, v in enumerate(values) if v >= price * (1 - TOLERANCE)), None)
+            out.append(Duration(source, rate, price, pace, values, needed))
+    return out
 
 
 # ---------------------------------------------------------------------------

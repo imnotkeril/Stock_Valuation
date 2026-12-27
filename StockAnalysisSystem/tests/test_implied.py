@@ -8,6 +8,8 @@ from StockAnalysisSystem.src.models import implied
 from StockAnalysisSystem.src.models.implied import Implied, average_growth, expectations, past_growth, solve
 from StockAnalysisSystem.src.pages.company_analysis import expectations_panel as panel
 from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
+from StockAnalysisSystem.src.valuation.sector_specific.common import run_revenue_dcf, series_by_period
+from StockAnalysisSystem.src.valuation.sector_specific.real_estate import _outside_ffo, ffo_per_share_history
 from StockAnalysisSystem.tests.app_driver import open_company
 
 #: The method each kind of company is solved on, in the order of the module
@@ -88,7 +90,9 @@ def test_price_equal_to_the_model_needs_our_own_assumptions(any_synthetic_compan
     if not answers:
         pytest.skip("the solved method gives no value for this company")
     for answer in answers:
-        if answer.low <= answer.base <= answer.high:
+        if answer.kind == "ffo" or answer.kind == "cap_rate":  # two methods with values of their own: not both equal the price
+            assert (answer.needed is None) == bool(answer.problem)
+        elif answer.low <= answer.base <= answer.high:
             assert answer.problem is None, answer
             assert answer.value == pytest.approx(answer.price, rel=0.005)
             assert answer.needed == pytest.approx(answer.base, abs=0.01) or answer.note
@@ -119,6 +123,98 @@ def test_banks_get_a_return_on_equity(make_company):
     result = factory.get_company_valuation(ticker, sector=sector, subsector=subsector, financial_data=data,
                                            methods=["excess_return"], sustainable_roe=answers[0].needed)
     assert result["valuation_methods"]["excess_return"]["value_per_share"] == pytest.approx(answers[0].price, rel=0.005)
+
+
+def test_real_estate_is_solved_on_ffo_and_cap_rate(make_company):
+    reit = make_company("reit")
+    answers, (factory, ticker, sector, subsector, data) = answers_for(reit)
+    assert [a.kind for a in answers] == ["ffo", "cap_rate"] and answers[0].unit == "multiple"
+    for answer, method, name in ((answers[0], "ffo_multiple", "ffo_multiple"), (answers[1], "nav", "cap_rate")):
+        if answer.needed is None:
+            assert "does not reach" in answer.problem or "stays above" in answer.problem
+            continue
+        result = factory.get_company_valuation(ticker, sector=sector, subsector=subsector, financial_data=data, methods=[method],
+                                               **{name: answer.needed})
+        assert result["valuation_methods"][method]["value_per_share"] == pytest.approx(answer.price, rel=0.005)
+    assert any(a.needed is not None for a in answers)
+
+
+def test_out_of_range_multiple_is_not_written_as_a_percentage():
+    answer = Implied("ffo", "Price per dollar of FFO", "P/FFO", 15.0, 50.0, 900.0, 5, 35, unit="multiple")
+    implied._describe(answer, solve(lambda x: 3 * x, 5, 35, 15, 900.0))
+    assert "between 5x and 35x" in answer.problem
+
+
+def test_ffo_per_share_of_a_year(make_company):
+    data = make_company("reit")["financial_data"]
+    history = ffo_per_share_history(data)
+    income, flows = data["income_statement"], data["cash_flow"]
+    gains, impairments = _outside_ffo(income, flows, history.index[-1])
+    expected = (series_by_period(income, "net_income_common").iloc[-1] + series_by_period(flows, "cash_flow_depreciation").iloc[-1]
+                - (gains or 0) + abs(impairments or 0)) / series_by_period(income, "diluted_shares").iloc[-1]
+    assert history.is_monotonic_increasing or len(history) > 1
+    assert history.iloc[-1] == pytest.approx(expected)
+    without = {**data, "income_statement": income.drop(index=[i for i in income.index if "Shares" in str(i)])}
+    fallback, year_end = ffo_per_share_history(without), series_by_period(data["balance_sheet"], "shares_outstanding")
+    assert len(fallback) == len(history) - 1  # the first year has no opening share count
+    assert fallback.iloc[-1] * year_end.iloc[-2:].mean() == pytest.approx(
+        history.iloc[-1] * series_by_period(income, "diluted_shares").iloc[-1])
+
+
+# --- how long growth must last -------------------------------------------------
+def run_dcf(rates, elapsed=0.4):
+    dcf = run_revenue_dcf(1000.0, rates, [0.2] * len(rates), 0.08, 0.02, elapsed)
+    return {**dcf, "equity_value": dcf["enterprise_value"] - 300, "value_per_share": (dcf["enterprise_value"] - 300) / 10,
+            "discount_rate": 0.08}
+
+
+@pytest.mark.parametrize("fade, elapsed", [([0.08, 0.06, 0.04, 0.02], 0.4), ([0.08, 0.05, 0.02], None), ([0.02], 0.9)])
+@pytest.mark.parametrize("pace", [1, 5])
+def test_more_years_equal_a_model_with_that_path(pace, fade, elapsed):
+    """The shortcut gives the same value as the cash flow model run on the longer path."""
+    ours, values = implied.longer_growth(run_dcf([0.10] * pace + fade, elapsed))
+    assert ours == pace and len(values) == implied.MAX_YEARS - pace + 1
+    for extra in (0, 1, 7, 25):
+        assert values[extra] == pytest.approx(run_dcf([0.10] * (pace + extra) + fade, elapsed)["value_per_share"])
+
+
+def test_no_years_without_a_positive_cash_flow_or_value():
+    assert implied.longer_growth({}) is None
+    result = run_dcf([0.1, 0.05, 0.02])
+    assert implied.longer_growth({**result, "projections": [{**p, "fcf": -1.0} for p in result["projections"]]}) is None
+
+
+def durations_for(company, factor, rates):
+    _, (factory, ticker, sector, subsector, data) = answers_for(company)
+    model = factory.get_valuation_model(sector, company["company_info"].get("industry"))
+    base = factory.get_company_valuation(ticker, sector=sector, subsector=subsector, financial_data=data)
+    key = next((k for k in implied.CASH_FLOW_METHODS if k in base["valuation_methods"]), None)
+    value = implied.method_value(base["valuation_methods"][key]) if key else None
+    return implied.durations(factory, model, ticker, sector, subsector, data,
+                             {**base, "current_price": (value or 100.0) * factor}, rates)
+
+
+def test_years_needed_reach_the_price_and_one_year_less_does_not(make_company):
+    items = durations_for(make_company("industrial"), 1.5, {"Fast": 0.15, "Same": 0.15, "Too slow": 0.021, "Unknown": None, "Too fast": 3.0})
+    assert [d.source for d in items] == ["Our model", "Fast"]
+    for item in items:
+        assert item.needed > item.ours
+        assert item.values[item.needed - item.ours] >= item.price * 0.995 > item.values[item.needed - item.ours - 1]
+    assert items[1].needed < items[0].needed
+
+
+def test_years_when_the_price_is_low_or_out_of_reach(aapl, make_company):
+    assert durations_for(aapl, 1.5, {}) == []  # our growth of the recorded Apple is not above the long-run rate
+    company = make_company("industrial")
+    assert (low := durations_for(company, 0.5, {})[0]).needed == low.ours
+    assert "does not need more" in panel.duration_sentence(low)
+    high = durations_for(company, 1000, {})[0]
+    assert high.needed is None and "Even 40 years" in panel.duration_sentence(high)
+
+
+@pytest.mark.parametrize("kind", ["bank", "reit", "utility"])
+def test_no_years_for_companies_not_valued_on_growth(make_company, kind):
+    assert durations_for(make_company(kind), 1.5, {"Fast": 0.15}) == []
 
 
 def test_no_price_no_answer(aapl):
@@ -160,6 +256,24 @@ def test_sentence_without_a_base_rate_for_small_companies():
     assert "Of companies" not in panel.growth_sentence(_answer(), 5e8)
 
 
+def test_ffo_sentence_counts_the_years():
+    answer = Implied("ffo", "Price per dollar of FFO", "P/FFO", 22.0, 100.0, 121.0, 5, 35, needed=26.6, unit="multiple")
+    text = panel.ffo_sentence(answer, 0.10)
+    assert "**21% higher**" in text and "about 2 years" in text and "22.0x" in text
+    assert "did not grow (-3.0% a year)" in panel.ffo_sentence(answer, -0.03)
+    assert "already supports" in panel.ffo_sentence(Implied("ffo", "", "", 22.0, 130.0, 121.0, 5, 35, unit="multiple"), 0.1)
+    assert "**26.6x**" in panel.simple_sentence(answer)
+
+
+def test_duration_table_says_when_the_years_are_not_enough():
+    items = [implied.Duration("Our model", 0.05, 100.0, 1, [50.0, 51.0]), implied.Duration("Analysts", 0.1, 100.0, 1, [101.0], 1),
+             implied.Duration("X", 0.12, 100.0, 5, [50.0] * 9, 12)]
+    table = panel.duration_table(items, 50e9)
+    assert table["Years the price needs"].tolist() == ["More than 40", "1 or fewer", "12"]
+    assert table.iloc[0, 3] != "No data" and panel.duration_table(items, 5e8).iloc[0, 3] == "No data"
+    assert len(panel.duration_figure(items).data) == 3
+
+
 def test_rows_have_shares_only_for_horizons_with_base_rates():
     rows = panel.growth_rows(_answer(), 50e9, {3: 0.04, 5: None, 10: 0.03}, {"0y": {"growth": 0.07}})
     labels = {r["label"]: r for r in rows}
@@ -170,7 +284,8 @@ def test_rows_have_shares_only_for_horizons_with_base_rates():
 
 
 @pytest.mark.parametrize("ticker, words", [("AAPL", "Growth"), ("JPM", "Long-run return on equity"),
-                                           ("NEE", "Growth of the regulated assets")])
+                                           ("AAPL", "How long growth must last"), ("PLD", "Cap rate"),
+                                           ("PLD", "Price per dollar of FFO"), ("NEE", "Growth of the regulated assets")])
 def test_page_shows_the_question_of_the_sector(ticker, words):
     at = open_company(ticker, "Valuation", "Expectations")
     assert not at.exception

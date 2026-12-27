@@ -143,11 +143,15 @@ share 0 the method is not run and does not affect the fair value.
 #### Expectations
 
 What you would have to believe to pay the market price. The app changes one assumption until the model gives exactly that price:
-revenue growth and margin for most companies, return on equity for banks and insurers, growth of the assets for regulated utilities.
+revenue growth and margin for most companies, return on equity for banks and insurers, growth of the assets for regulated utilities,
+price per dollar of FFO and cap rate for real estate trusts.
 
 - The chart puts the needed growth next to our assumption, the past of the company and the estimate of analysts. "2% of companies" means:
   so many US companies with revenue of the same size grew at least that fast over the same number of years.
 - Growth over 5 and 10 years appears after **Load from SEC EDGAR**.
+- **How long growth must last** keeps a growth rate for more years until the value reaches the price: our rate, the past of the company,
+  the analysts and 10 %. The last column shows how many companies of this size kept that pace for 10 years.
+- **FFO** (funds from operations) is profit plus depreciation without gains from sold buildings: the usual profit measure of real estate.
 - "The model does not reach the price" means that no value in the allowed range explains the price with this method.
 - The page needs annual statements. It never changes the fair value.
 

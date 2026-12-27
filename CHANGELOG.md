@@ -2,6 +2,12 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## How long growth must last (2026-12-27)
+- **Valuation, Expectations**: how many years growth must last before the value reaches the price, at our rate, at the past rate of the
+  company, at the rate analysts expect and at 10%, with the share of companies that kept that pace for 10 years.
+- Real estate trusts are explained by the price per dollar of FFO and by the cap rate instead of the cash flow model, with FFO per share
+  by year. Fair values do not change.
+
 ## Known investors, insiders and funds (2026-12-27)
 - **Opinions, Investors**: shares of the company held by 20 known investors (SEC form 13F) with the weight in their portfolio, the change
   to the last quarter and up to 12 quarters of history; owners above 5% with the age of their statement. The list can be edited.

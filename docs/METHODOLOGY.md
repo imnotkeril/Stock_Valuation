@@ -524,6 +524,7 @@ valuation. It never changes the fair value.
 | Most sectors, payments, asset managers | the cash flow method (DCF) | first-year revenue growth; margin at our growth |
 | Banks, insurers, diversified financials | excess return method | long-run return on equity |
 | Regulated utilities | regulated asset base | growth of the regulated assets |
+| Real estate trusts | P/FFO method and net asset value | price per dollar of FFO; cap rate |
 
 - Multiples do not depend on growth, so the weighted fair value is not used for the search.
 - Search: 25 points over the range the model allows (for example -10 % to 60 % growth in Technology), then bisection. The value
@@ -531,6 +532,17 @@ valuation. It never changes the fair value.
 - When the model does not reach the price inside the range, the page says so and names the highest or lowest value.
 - Free cash flow margin: the value of the business is proportional to it, so the answer is exact; searched up to 70 % of revenue.
 - Growth is compared with other companies (9.17) as an average over 5 and 10 years, not by the first year.
+- **How long growth must last.** The growth of the first year is kept for `k` more years, then the slowdown and the terminal value of
+  the model follow. Each extra year multiplies all later cash flows by `(1 + g)` and moves them one year away:
+  `V(k) = V + Σ(j=1..k) CF·(1+g)^j·d/(1+r)^(j-1) + L·(q^k - 1)`, with `q = (1+g)/(1+r)`, `CF` the last cash flow at that pace, `d` the
+  discount factor of the next year and `L` the present value of everything after it. Up to 40 years. Margins stay. In the method for
+  oil and materials with three price scenarios this uses the base scenario, so it is an approximation there.
+- It is shown for our growth, the past of the company, the analysts' estimate for the next fiscal year and 10 % for comparison. Rates
+  less than 0.5 points above the long-run rate are left out. The share of companies is the one for 10 years (9.17).
+- **Real estate trusts.** Depreciation of buildings and purchases of new ones make free cash flow a poor base, so the cash flow
+  method is not used here. The needed rise of FFO per share is `price / value at our multiple - 1`; the number of years is that rise at
+  the yearly FFO growth of the reported years, without discounting. FFO per share of past years uses average diluted shares, or
+  the mean of the opening and closing shares of the year where Yahoo gives no average (then without the first year).
 
 ### 9.19 Price targets of brokers (`utils/broker_targets.py`, `pages/company_analysis/opinions/`)
 Outside opinion: it never enters the fair value, the rating or the label.

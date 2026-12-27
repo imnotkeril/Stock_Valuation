@@ -12,7 +12,9 @@ Methods (keys of ``RealEstateValuation.METHODS``):
 """
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
+
+import pandas as pd
 
 from StockAnalysisSystem.src.utils.financial_data import safe_divide
 from StockAnalysisSystem.src.valuation.base_valuation import BaseValuation
@@ -47,6 +49,51 @@ _PFFO = {"industrial": 22.0, "residential": 19.0, "retail": 13.0, "office": 9.0,
 _BENCHMARK_MULTIPLES = {"real_estate_services": (14.0, 25.0, 2.0)}
 #: Maintenance capex as a share of real estate D&A when deriving AFFO.
 _MAINTENANCE_SHARE_OF_DA = 0.25
+
+
+def _outside_ffo(income: Any, cash_flow: Any, period: Any) -> Tuple[Optional[float], Optional[float]]:
+    """
+    (gains on sale of property, impairments) of ``period``; None where not reported.
+
+    Gains: income-statement row (positive = gain), else the cash-flow reconciliation row (sign flipped); impairments:
+    cash-flow "Asset Impairment Charge", else the income-statement row.
+    """
+    def at_period(frame: Any, item: str) -> Optional[float]:
+        series = series_by_period(frame, item)
+        return float(series[period]) if period in series.index else None
+
+    gains = at_period(income, "gain_on_sale_of_assets")
+    if gains is None:
+        cash_flow_gain = at_period(cash_flow, "gain_loss_on_sale_of_ppe")
+        gains = -cash_flow_gain if cash_flow_gain is not None else None
+    impairments = at_period(cash_flow, "asset_impairment_charge")
+    if impairments is None:
+        impairments = at_period(income, "impairment")
+    return gains, impairments
+
+
+def ffo_per_share_history(financial_data: Dict[str, Any]) -> pd.Series:
+    """
+    FFO per share of every reported period, oldest first; periods with a missing part are left out.
+
+    Average diluted shares. Where the source has none (Yahoo for some trusts), the mean of the shares at the start and at
+    the end of the year: a trust that paid for a purchase with new shares late in the year had them for a part of it only.
+    The first year has no start and is left out then.
+    """
+    income, cash_flow = financial_data.get("income_statement"), financial_data.get("cash_flow")
+    da = series_by_period(cash_flow, "cash_flow_depreciation")
+    if da.empty:
+        da = series_by_period(income, "depreciation")
+    shares = series_by_period(income, "diluted_shares")
+    if shares.empty:
+        shares = series_by_period(financial_data.get("balance_sheet"), "shares_outstanding").rolling(2).mean()
+    frame = pd.DataFrame({"net_income": series_by_period(income, "net_income_common"), "da": da, "shares": shares}).dropna()
+    frame = frame[frame["shares"] > 0]
+    out = {}
+    for period, row in frame.iterrows():
+        gains, impairments = _outside_ffo(income, cash_flow, period)
+        out[period] = (row["net_income"] - (gains or 0.0) + abs(impairments or 0.0) + row["da"]) / row["shares"]
+    return pd.Series(out, dtype=float)
 
 
 class RealEstateValuation(SectorValuationMixin, BaseValuation):
@@ -139,8 +186,6 @@ class RealEstateValuation(SectorValuationMixin, BaseValuation):
         Nareit FFO (2018 restatement) = net income to common - gains on sale of property
         + impairments + depreciation and amortisation, all from the latest net-income period.
 
-        Gains: income-statement row (positive = gain), else the cash-flow reconciliation row (sign
-        flipped); impairments: cash-flow "Asset Impairment Charge", else the income-statement row.
         Missing rows count as 0 and are listed in ``ffo_note``. Yahoo has no real-estate-only D&A,
         so total D&A is used (slightly overstates FFO for REITs with non-property assets).
         """
@@ -151,18 +196,7 @@ class RealEstateValuation(SectorValuationMixin, BaseValuation):
             return {"ffo": None, "affo": None}
         period = net_income_series.index[-1]
         net_income = float(net_income_series.iloc[-1])
-
-        def at_period(frame: Any, item: str) -> Optional[float]:
-            series = series_by_period(frame, item)
-            return float(series[period]) if period in series.index else None
-
-        gains = at_period(income, "gain_on_sale_of_assets")
-        if gains is None:
-            cash_flow_gain = at_period(cash_flow, "gain_loss_on_sale_of_ppe")
-            gains = -cash_flow_gain if cash_flow_gain is not None else None
-        impairments = at_period(cash_flow, "asset_impairment_charge")
-        if impairments is None:
-            impairments = at_period(income, "impairment")
+        gains, impairments = _outside_ffo(income, cash_flow, period)
         missing = [name for name, value in (("gains on sale", gains), ("impairments", impairments)) if value is None]
         ffo = net_income - (gains or 0.0) + abs(impairments or 0.0) + da
         return {"ffo": ffo, "affo": ffo - da * _MAINTENANCE_SHARE_OF_DA, "net_income_common": net_income,
