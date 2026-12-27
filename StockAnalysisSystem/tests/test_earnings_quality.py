@@ -108,6 +108,6 @@ def test_real_company(aapl):
 
 @pytest.mark.parametrize("ticker, shown", [("AAPL", True), ("JPM", False)])
 def test_risk_tab(ticker, shown):
-    at = open_company(ticker, "Risk")
+    at = open_company(ticker, "Risk", "Financial Health")
     assert any(m.label == "Beneish M-score" for m in at.metric) is shown
     assert any(m.label == "Revenue per employee" for m in at.metric)

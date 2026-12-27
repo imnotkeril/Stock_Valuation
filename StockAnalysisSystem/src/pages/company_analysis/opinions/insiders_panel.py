@@ -38,7 +38,7 @@ def render_insiders(ticker: str) -> None:
 # ---------------------------------------------------------------------------
 # Trades
 # ---------------------------------------------------------------------------
-def _trades(ticker: str) -> pd.DataFrame:
+def insider_trades(ticker: str) -> pd.DataFrame:
     """Trades of the company, read once per session."""
     stored = st.session_state.get(f"{KEY}memo") or {}
     if stored.get("ticker") != ticker:
@@ -74,7 +74,7 @@ def trades_figure(prices: pd.DataFrame, trades: pd.DataFrame) -> go.Figure:
 
 
 def _render_trades(ticker: str) -> None:
-    trades = _trades(ticker)
+    trades = insider_trades(ticker)
     unread, listed = trades.attrs.get("unread", 0), trades.attrs.get("filings", 0)
     if unread:
         why = "SEC limits requests and refused for now; try again in ten minutes" if sec_edgar.refused() else "try again later"

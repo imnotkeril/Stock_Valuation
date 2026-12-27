@@ -101,7 +101,7 @@ def test_too_short_history_is_empty():
 
 
 def test_risk_tab_shows_ratios_without_warnings():
-    at = open_company("AAPL", "Risk")
+    at = open_company("AAPL", "Risk", "Market Risk")
     assert not at.exception, [e.value for e in at.exception]
     assert not at.warning, [w.value for w in at.warning]
     labels = {m.label for m in at.metric}

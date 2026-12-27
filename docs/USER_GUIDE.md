@@ -74,7 +74,7 @@ tables) stay while you look at another section. A new company starts from its ow
 | Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Expectations** (what the price needs), **Adjustments** (what-if), **History** (what the app showed on earlier days) |
 | Opinions | What others think: **Overall Picture** (everyone on one price scale, where we differ), **Brokers** (targets firm by firm with their record), **Investors** (known investors from form 13F, owners above 5%), **Insiders and Funds** (trades of directors, short positions, largest funds), **Company Outlook** (forecasts of the company and how earlier ones came out), **Letters and Documents** (your own entries, public letters of funds); the SEC parts need `SEC_EDGAR_USER_AGENT` |
 | Management | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
-| Risk | Financial health score, Altman Z / Springate / Zmijewski, **earnings quality** (Piotroski, Beneish, accruals, Taffler), productivity, **sensitivity** (button), liquidity and solvency vs. sector, revenue stress test, **scenario analysis** (macro shocks, 2008 / 2020 / 2022), **market risk** with the risk-adjusted ratios, **results in past crises**, **sensitivity to the economy** |
+| Risk | **Red Flags** (checks by fiscal year), **Financial Health** (score, Altman Z / Springate / Zmijewski, earnings quality, productivity, liquidity and solvency vs. sector), **Stress Tests** (revenue stress test, macro shocks, 2008 / 2020 / 2022, sensitivity by button), **Market Risk** with the risk-adjusted ratios, **Crises and Economy** (results in past crises, sensitivity to the economy) |
 | Reports and News | **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
 | Peers | Comparison with sector peers |
 
@@ -163,6 +163,17 @@ price per dollar of FFO and cap rate for real estate trusts.
 - **Fill in claims from SEC EDGAR** lists pension deficits, site clean-up, legal claims and disputed taxes from the last annual
   report. Change amounts and probabilities, delete rows or add your own claims and assets.
 - **Control premium** shows an offer above the market price and the highest premium that the adjusted value covers.
+
+#### Risk: red flags
+- One row per check, one column per fiscal year. **!!** is serious, **!** is to watch, no mark is clear; "no data" is never counted
+  as clear. Click a cell to see the figure, the rule and the source.
+- At first the table shows about four years of statements. **Load from SEC EDGAR** adds up to ten years, changes of the auditor, late
+  or withdrawn reports, changes of CEO and CFO, letters with SEC, insiders, short positions and the price (up to two minutes the
+  first time).
+- Checks that have no meaning for the kind of company are left out and named under the table.
+- A flag is a reason to read further. The limits are rules of thumb and were not tested for predictive power.
+- **Possible value trap** next to the fair value means: the price is below the model value, but there are at least two serious flags or
+  three years of falling revenue.
 
 #### Risk: ratios
 The market risk block shows the classic measures and the risk-adjusted ratios with one-line definitions under them:

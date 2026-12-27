@@ -56,6 +56,6 @@ def test_historical_scenarios_beta_and_actual():
 
 @pytest.mark.parametrize("ticker", ["AAPL", "JPM"])
 def test_scenario_section_renders(ticker):
-    at = open_company(ticker, "Risk")
+    at = open_company(ticker, "Risk", "Stress Tests")
     assert not at.exception, [e.value for e in at.exception]
     assert any("Historical crises" in m.value for m in at.markdown)

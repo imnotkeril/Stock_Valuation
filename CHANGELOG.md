@@ -2,6 +2,14 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Red flags by year (2026-12-27)
+- **Risk, Red Flags**: 29 checks of debt, liquidity, profit, quality of earnings, dilution, documents, market and price, with
+  exceptions for banks, real estate, utilities, shops, raw materials and biotech. One column per fiscal year, up to ten with SEC
+  data; a click on a cell shows the figure, the rule and the source.
+- **Valuation, Summary** and **Sector Model**: a note "Possible value trap" when the price is below the model value and there are at
+  least two serious flags or three years of falling revenue. Fair values, ratings and labels do not change.
+- **Risk** has five tabs: Red Flags, Financial Health, Stress Tests, Market Risk, Crises and Economy.
+
 ## Agreement of methods (2026-12-27)
 - **Valuation, Summary** and **Sector Model**, valuation report: a badge next to the fair value tells whether the methods agree, differ or
   argue, and how far such values were from later prices in the sector. Fair values do not change.

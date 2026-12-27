@@ -61,7 +61,7 @@ def test_operating_break_even():
 
 
 def test_risk_tab_runs_on_demand():
-    at = open_company("AAPL", "Risk")
+    at = open_company("AAPL", "Risk", "Stress Tests")
     assert any(m.label == "Break-even revenue" for m in at.metric)
     at.button(key="risk_sensitivity_run").click().run()
     assert not at.exception

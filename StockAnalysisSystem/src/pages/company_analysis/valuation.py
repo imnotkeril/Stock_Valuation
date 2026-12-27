@@ -58,6 +58,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     render_section,
     unlevered_fcf_history,
 )
+from StockAnalysisSystem.src.pages.company_analysis.red_flags_panel import trap_note
 from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import (
     get_valuation_factory,
     render_sector_valuation,
@@ -151,6 +152,8 @@ def _render_summary(ticker: str, financial_data: Dict[str, Any], company_info: D
         f"{_confidence_line(recommendation)}</div>", unsafe_allow_html=True)
     if agreement := method_agreement(result):
         st.markdown(f":{agreement['color']}-badge[{agreement['label']}] {agreement['note']}")
+    if trap := trap_note(ticker, financial_data, company_info, fair, price):
+        st.markdown(trap)
     if recommendation.get("rationale"):
         st.caption(recommendation["rationale"])
     if recommendation.get("confidence_reasons") and recommendation.get("confidence") != "Low":

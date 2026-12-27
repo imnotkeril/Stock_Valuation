@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from StockAnalysisSystem.src.pages.company_analysis.risk import health_score
-from StockAnalysisSystem.tests.app_driver import open_company
+from StockAnalysisSystem.tests.app_driver import open_company, open_section
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 
@@ -31,9 +31,13 @@ def test_unique_sentences_drops_repeats():
 
 
 def _risk_texts(ticker):
-    at = open_company(ticker, "Risk")
-    assert not at.exception, [e.value for e in at.exception]
-    return [c.value for c in at.caption] + [i.value for i in at.info] + [m.value for m in at.markdown]
+    at = open_company(ticker)
+    texts = []
+    for tab in ("Financial Health", "Stress Tests"):
+        open_section(at, "Risk", tab)
+        assert not at.exception, [e.value for e in at.exception]
+        texts += [e.value for e in (*at.caption, *at.info, *at.markdown)]
+    return texts
 
 
 def test_bank_risk_tab_texts():

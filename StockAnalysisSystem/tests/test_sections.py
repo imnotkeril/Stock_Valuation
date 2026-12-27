@@ -59,7 +59,7 @@ def test_every_old_block_is_reachable():
 
 
 def test_section_stays_for_the_next_company_and_links_choose_it():
-    at = open_company("AAPL", "Risk")
+    at = open_company("AAPL", "Risk", "Market Risk")
     at.sidebar.selectbox(key="ca_popular").set_value("XOM").run()
     at.sidebar.button(key="ca_analyze").click().run()
     assert at.session_state[nav.SECTION_KEY] == "Risk"
@@ -88,7 +88,7 @@ def test_inputs_survive_a_visit_to_other_sections():
 
 
 def test_buttons_do_not_stay_pressed_after_a_visit():
-    at = open_company("AAPL", "Risk")
+    at = open_company("AAPL", "Risk", "Stress Tests")
     open_section(at, "Overview")
     open_section(at, "Risk")
     assert at.button(key="risk_sensitivity_run").value is False

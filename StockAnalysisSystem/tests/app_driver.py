@@ -10,7 +10,8 @@ from StockAnalysisSystem.src import navigation as nav
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 TAB_KEYS = {"Financials": "ca_tabs_financials", "Valuation": "ca_tabs_valuation", "Models": "ca_tabs_models",
-            "Opinions": "ca_tabs_opinions", "Reports and News": "ca_tabs_reports"}
+            "Opinions": "ca_tabs_opinions", "Risk": "ca_tabs_risk",
+            "Reports and News": "ca_tabs_reports"}
 
 
 def open_section(at: AppTest, *path: str) -> AppTest:
@@ -59,5 +60,6 @@ LABELS = {
     "ca_tabs_models": ("DCF", "APV", "Relative", "Asset-Based", "Sector Model", "Precedents"),
     "ca_tabs_opinions": ("Overall Picture", "Brokers", "Investors", "Insiders and Funds", "Company Outlook",
                          "Letters and Documents"),
+    "ca_tabs_risk": ("Red Flags", "Financial Health", "Stress Tests", "Market Risk", "Crises and Economy"),
     "ca_tabs_reports": ("Earnings and Dates", "SEC Filings", "News"),
 }

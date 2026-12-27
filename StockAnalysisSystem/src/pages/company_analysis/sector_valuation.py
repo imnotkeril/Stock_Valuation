@@ -20,6 +20,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from StockAnalysisSystem.src.config import COLORS, VIZ_SETTINGS, normalize_sector
+from StockAnalysisSystem.src.pages.company_analysis.red_flags_panel import trap_note
 from StockAnalysisSystem.src.utils.financial_data import format_large_number, to_float
 from StockAnalysisSystem.src.valuation.accuracy import accuracy_note, method_agreement
 from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
@@ -290,7 +291,7 @@ def base_valuation(ticker: str, financial_data: Dict[str, Any], company_info: Di
 # ---------------------------------------------------------------------------
 # Result rendering
 # ---------------------------------------------------------------------------
-def _render_headline(result: Dict[str, Any]) -> None:
+def _render_headline(result: Dict[str, Any], trap: Optional[str] = None) -> None:
     fair_value = to_float(result.get("value_per_share"))
     price = to_float(result.get("current_price"))
     upside = to_float(result.get("potential_upside"))
@@ -308,6 +309,8 @@ def _render_headline(result: Dict[str, Any]) -> None:
             f"{recommendation.get('label', 'N/A')}</div></div>", unsafe_allow_html=True)
     if agreement := method_agreement(result):
         st.markdown(f":{agreement['color']}-badge[{agreement['label']}] {agreement['note']}")
+    if trap:
+        st.markdown(trap)
     if recommendation.get("rationale"):
         st.caption(recommendation["rationale"])
     if note := accuracy_note(fair_value, result.get("sector"), price):
@@ -399,12 +402,13 @@ def _render_method_details(result: Dict[str, Any], key_prefix: str) -> None:
                 st.caption("No additional details reported by this method.")
 
 
-def _render_result(result: Dict[str, Any], sector: str, subsector: Optional[str], key_prefix: str) -> None:
+def _render_result(result: Dict[str, Any], sector: str, subsector: Optional[str], key_prefix: str,
+                   trap: Optional[str] = None) -> None:
     if result.get("error") and not result.get("valuation_methods"):
         st.error(f"Sector valuation could not be completed: {result['error']}")
         return
 
-    _render_headline(result)
+    _render_headline(result, trap)
 
     fig = _methods_chart(result)
     if fig is not None:
@@ -517,5 +521,6 @@ def render_sector_valuation(ticker: str, financial_data: Dict[str, Any], company
         st.error(f"Sector valuation failed: {e}")
         return None
 
-    _render_result(result, sector, subsector, prefix)
+    _render_result(result, sector, subsector, prefix, trap_note(
+        ticker, financial_data, company_info, result.get("value_per_share"), result.get("current_price")))
     return result

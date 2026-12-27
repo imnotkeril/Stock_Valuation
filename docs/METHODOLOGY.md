@@ -613,7 +613,8 @@ Outside opinion: it never enters the fair value, the rating or the label.
 
 ### 9.23 Red flags by year (`models/red_flags.py`, `utils/sec_events.py`, `utils/officers.py`)
 Each check gives clear, watch, serious, not applicable or no data for each of up to ten fiscal years. The table `CHECKS` holds
-the limits and the exceptions by kind of company. Not shown on a page yet.
+the limits and the exceptions by kind of company. Shown in Risk, Red Flags; without SEC data only the checks of the
+statements run.
 
 - **Source of a cell**: annual statements of Yahoo Finance first, else the figures tagged in 10-K reports. One cell never mixes them.
   From SEC, a year and the year before come out of one filing, so splits and restatements are not growth. Years are compared only
