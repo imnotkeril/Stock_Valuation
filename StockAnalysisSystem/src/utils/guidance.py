@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 #: Item of form 8-K under which results are published
 RESULTS_ITEM = "2.02"
 QUARTERS = 8
+#: Pages of the list of filings; only the largest banks need more than two
+MAX_PAGES = 20
 CACHE_KIND = "release1"
 _BLOCK_TAGS = {"p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "table", "tr", "br", "ul", "ol", "body", "td", "th", "hr"}
 
@@ -80,20 +82,25 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("\u200b", "").replace("\u2011", "-")).strip()
 
 
-def load_releases(ticker: str, count: int = QUARTERS + 1) -> List[Dict[str, Any]]:
-    """The last results releases, newest first: ``filed``, ``url``, ``exhibits`` (blocks; None when it was not read)."""
+def list_releases(ticker: str, count: int = QUARTERS + 1) -> List[Dict[str, Any]]:
+    """The last results releases without their text, newest first: ``filed``, ``url``, ``cik``, ``accession``."""
     cik = sec_edgar.get_cik(ticker)
     if not cik:
         return []
     ciks = [cik] + ([f"{sec_edgar.PREDECESSOR_CIKS[int(cik)]:010d}"] if int(cik) in sec_edgar.PREDECESSOR_CIKS else [])
-    filings = [{**row, "cik": c} for c in ciks for row in sec_edgar.list_filings(c, ("8-K",), max_pages=2)
+    since = f"{pd.Timestamp.now() - pd.DateOffset(months=3 * count + 6):%Y-%m-%d}"  # banks fill a page of the list in a few months
+    filings = [{**row, "cik": c} for c in ciks for row in sec_edgar.list_filings(c, ("8-K",), since, max_pages=MAX_PAGES)
                if RESULTS_ITEM in row["items"].split(",")]
-    filings = sorted(filings, key=lambda f: f["filed"], reverse=True)[:count]
+    return [{**f, "url": f"https://www.sec.gov/Archives/edgar/data/{int(f['cik'])}/{f['accession'].replace('-', '')}/{f['accession']}-index.htm"}
+            for f in sorted(filings, key=lambda f: f["filed"], reverse=True)[:count]]
+
+
+def load_releases(ticker: str, count: int = QUARTERS + 1) -> List[Dict[str, Any]]:
+    """The last results releases, newest first: ``filed``, ``url``, ``exhibits`` (blocks; None when it was not read)."""
+    filings = list_releases(ticker, count)
     texts = parallel_map(lambda f: sec_edgar.parsed_submission(f["cik"], f["accession"], CACHE_KIND, parse_release), filings,
                          label=lambda f: f["filed"], limiter=RateLimiter(0))
-    return [{"filed": f["filed"], "exhibits": text,
-             "url": f"https://www.sec.gov/Archives/edgar/data/{int(f['cik'])}/{f['accession'].replace('-', '')}/{f['accession']}-index.htm"}
-            for f, text in zip(filings, texts)]
+    return [{"filed": f["filed"], "exhibits": text, "url": f["url"]} for f, text in zip(filings, texts)]
 
 
 # ---------------------------------------------------------------------------

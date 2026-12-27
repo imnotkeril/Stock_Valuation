@@ -8,9 +8,10 @@ from typing import Any, Dict
 import pandas as pd
 import streamlit as st
 
+from StockAnalysisSystem.src.pages.company_analysis.after_report_panel import render_after_report
 from StockAnalysisSystem.src.pages.company_analysis.events_panel import render_events
 from StockAnalysisSystem.src.pages.company_analysis.filing_panel import edgar_loaded, render_filing_facts
-from StockAnalysisSystem.src.pages.company_analysis.news import render_company_news
+from StockAnalysisSystem.src.pages.company_analysis.news import render_company_news, render_event_feed
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     canonical_sector,
     lazy_tabs,
@@ -37,8 +38,10 @@ def render_management(ticker: str, financial_data: Dict[str, Any], company_info:
 
 def render_reports_and_news(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
                             price_data: pd.DataFrame, **_: Any) -> None:
-    """Dates and reactions, SEC filings, news."""
+    """The page after each report, events, dates and reactions, SEC filings, news."""
     lazy_tabs([
+        ("After the Report", partial(render_after_report, ticker, financial_data, company_info, price_data)),
+        ("Events", partial(render_event_feed, ticker)),
         ("Earnings and Dates", partial(render_events, ticker, canonical_sector(company_info, financial_data))),
         ("SEC Filings", partial(_render_filings, ticker)),
         ("News", partial(render_company_news, ticker, financial_data, company_info, price_data)),

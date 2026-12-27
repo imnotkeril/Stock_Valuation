@@ -24,6 +24,7 @@ FORMS = frozenset(form + tail for form in REPORT_FORMS for tail in ("", "/A"))
 #: Parts of a sum that differ by more than this between two filings follow different definitions
 RESTATED = 0.02
 _PART_DAYS = (75, 329)
+_QUARTER_DAYS = (75, 120)  # some shops count twelve or sixteen weeks
 _SAME_SPAN_DAYS = 10
 _ALWAYS = "9999"
 _SHARES = "diluted_shares"  # an average, so it can not be added up over quarters
@@ -175,6 +176,39 @@ class TrailingYears(rf.SecYears):
         if any(abs(values[0] - values[-1]) > RESTATED * abs(values[-1]) for values in found):
             return None
         return found[0][-1] + found[1][-1] - found[2][-1]
+
+    def quarter(self, concept: str, end: pd.Timestamp) -> Optional[float]:
+        """The quarter alone. No report tells the last quarter of a fiscal year: it is the year less its first nine months."""
+        def quarter_long(days: int) -> bool:
+            return _QUARTER_DAYS[0] <= days <= _QUARTER_DAYS[1]
+
+        alone = next((e for s, e in self._known_spans(concept, end).items() if quarter_long((end - s).days)), None)
+        if alone:
+            return self._values(alone)[-1]
+        year = self._full_year(concept, end)
+        if not year:
+            return None
+        rest = next((entries for e in self.spans[concept] if quarter_long((end - e).days)
+                     for s, entries in self._known_spans(concept, e).items() if abs((s - year[0]).days) <= _SAME_SPAN_DAYS), None)
+        if rest is None:
+            return None
+        found = [self._values(year[1]), self._values(rest)]
+        if any(abs(values[0] - values[-1]) > RESTATED * abs(values[-1]) for values in found):
+            return None
+        return found[0][-1] - found[1][-1]
+
+    def quarter_pair(self, item: str, end: pd.Timestamp) -> Tuple[Optional[float], Optional[float]]:
+        """An amount of the quarter and of the same quarter a year before, both from one concept when it has both."""
+        first: Tuple[Optional[float], Optional[float]] = (None, None)
+        before = self._year_before(end)
+        for concept in rf.CONCEPTS.get(item, ()):
+            now = self.quarter(concept, end)
+            then = self.quarter(concept, before) if before is not None else None
+            if None not in (now, then):
+                return now, then
+            if now is not None and first[0] is None:
+                first = (now, None)
+        return first
 
     def pair(self, item: str, end: pd.Timestamp) -> Optional[Tuple[float, float]]:
         """

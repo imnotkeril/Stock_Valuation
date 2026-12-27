@@ -294,6 +294,19 @@ def _parsed(url: str) -> Optional[Dict[str, Any]]:
     return data
 
 
+def get_risk_changes(ticker: str, filed: str) -> Dict[str, Any]:
+    """Risk-factor changes of the 10-K filed on a day against the one before it; ``{}`` when either cannot be read."""
+    filings = sec_edgar.get_annual_reports(ticker, limit=4)
+    place = next((i for i, day in enumerate(filings["filed"]) if day == filed), None)
+    if place is None or place + 1 >= len(filings):
+        return {}
+    now, before = (_parsed(filings["url"].iloc[i]) for i in (place, place + 1))
+    if not now or not before:
+        return {}
+    return {"report_date": filings["report_date"].iloc[place], "previous_report_date": filings["report_date"].iloc[place + 1],
+            "risks": risk_factor_changes(now["risks"], before["risks"])}
+
+
 def get_filing_facts(ticker: str) -> Dict[str, Any]:
     """Facts of the latest 10-K and its risk-factor changes; ``{}`` when no 10-K can be read."""
     filings = sec_edgar.get_annual_reports(ticker, limit=2)

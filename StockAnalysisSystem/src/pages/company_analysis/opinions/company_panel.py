@@ -22,7 +22,7 @@ def render_company_outlook(ticker: str) -> None:
     st.subheader("What the company expects")
     if not edgar_loaded(ticker, "company"):
         return
-    releases, record = _read(ticker)
+    releases, record = read_releases(ticker)
     if sec_edgar.refused():
         st.info("SEC refuses requests for the moment, so releases may be missing. Try again in about ten minutes.",
                 icon=":material/cloud_off:")
@@ -33,7 +33,7 @@ def render_company_outlook(ticker: str) -> None:
     _render_record(releases, record)
 
 
-def _read(ticker: str) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+def read_releases(ticker: str) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """Releases and the record made of them, read once per session."""
     stored = st.session_state.get(f"{KEY}memo") or {}
     if stored.get("ticker") != ticker:

@@ -61,5 +61,5 @@ LABELS = {
     "ca_tabs_opinions": ("Overall Picture", "Brokers", "Investors", "Insiders and Funds", "Company Outlook",
                          "Letters and Documents"),
     "ca_tabs_risk": ("Red Flags", "Financial Health", "Stress Tests", "Market Risk", "Crises and Economy"),
-    "ca_tabs_reports": ("Earnings and Dates", "SEC Filings", "News"),
+    "ca_tabs_reports": ("After the Report", "Events", "Earnings and Dates", "SEC Filings", "News"),
 }
