@@ -21,7 +21,7 @@ import streamlit as st
 
 from StockAnalysisSystem.src.config import COLORS, VIZ_SETTINGS, normalize_sector
 from StockAnalysisSystem.src.utils.financial_data import format_large_number, to_float
-from StockAnalysisSystem.src.valuation.accuracy import accuracy_note
+from StockAnalysisSystem.src.valuation.accuracy import accuracy_note, method_agreement
 from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
 
 logger = logging.getLogger('sector_valuation')
@@ -306,6 +306,8 @@ def _render_headline(result: Dict[str, Any]) -> None:
             f"<div class='metric-card'><div class='metric-label'>Price against the model</div>"
             f"<div class='metric-value' style='color:{recommendation.get('color', '#9e9e9e')}'>"
             f"{recommendation.get('label', 'N/A')}</div></div>", unsafe_allow_html=True)
+    if agreement := method_agreement(result):
+        st.markdown(f":{agreement['color']}-badge[{agreement['label']}] {agreement['note']}")
     if recommendation.get("rationale"):
         st.caption(recommendation["rationale"])
     if note := accuracy_note(fair_value, result.get("sector"), price):

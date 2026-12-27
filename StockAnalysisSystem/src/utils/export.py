@@ -65,7 +65,7 @@ from StockAnalysisSystem.src.utils.financial_data import (
     safe_divide,
     to_float,
 )
-from StockAnalysisSystem.src.valuation.accuracy import accuracy_note
+from StockAnalysisSystem.src.valuation.accuracy import accuracy_note, method_agreement
 
 logger = logging.getLogger(__name__)
 
@@ -1913,6 +1913,8 @@ class ReportGenerator:
                 summary.metric_formats[label] = kind
         if rec.get("rationale"):
             summary.text.append(str(rec["rationale"]))
+        if agreement := method_agreement(valuation):
+            summary.text.append(f"{agreement['label']}. {agreement['note']}")
         if note := accuracy_note(valuation.get("value_per_share"), valuation.get("sector"),
                                  valuation.get("current_price")):
             summary.text.append(note)

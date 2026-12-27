@@ -66,7 +66,7 @@ from StockAnalysisSystem.src.pages.company_analysis.value_history_panel import r
 from StockAnalysisSystem.src.utils.financial_data import cagr, get_latest, safe_divide, to_float
 from StockAnalysisSystem.src.valuation import capital
 from StockAnalysisSystem.src.valuation import liquidation as liq
-from StockAnalysisSystem.src.valuation.accuracy import accuracy_note
+from StockAnalysisSystem.src.valuation.accuracy import accuracy_note, method_agreement
 from StockAnalysisSystem.src.valuation.capital import MARGINAL_TAX_RATE
 from StockAnalysisSystem.src.valuation.timing import elapsed_since_report, non_operating_investments
 
@@ -149,6 +149,8 @@ def _render_summary(ticker: str, financial_data: Dict[str, Any], company_info: D
         f"<div class='metric-value' style='color:{recommendation.get('color', '#9e9e9e')}'>"
         f"{recommendation.get('label', 'N/A')}</div>"
         f"{_confidence_line(recommendation)}</div>", unsafe_allow_html=True)
+    if agreement := method_agreement(result):
+        st.markdown(f":{agreement['color']}-badge[{agreement['label']}] {agreement['note']}")
     if recommendation.get("rationale"):
         st.caption(recommendation["rationale"])
     if recommendation.get("confidence_reasons") and recommendation.get("confidence") != "Low":

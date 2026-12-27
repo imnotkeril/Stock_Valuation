@@ -244,6 +244,12 @@ test on 24 dates (2015-2026) with SEC data as filed; range = fair value / (1 + m
 55 %, against 21 % for "the price stays". Only companies still listed were tested, so the true miss is probably larger.
 The table is fixed; repeat the test after a change to a valuation model.
 
+**Agreement of methods** (`method_agreement`): highest value of the weighted methods / lowest. Up to 1.6 the methods roughly
+agree, from 3 they argue, between they differ (rounded thirds of the same test). Past miss of all sectors: 42 %, 50 % and
+71 %; a single method 107 %. Figures are shown for the six sectors where agreement went with a smaller miss both before and
+from 2020 (Consumer Discretionary, Consumer Staples, Financials, Real Estate, Technology, Utilities). In the others the test
+did not show it or had too few values, and the page says so. The note never changes the fair value, the label or Confidence.
+
 ### 7.4 Precedent transactions (not weighted)
 
 Valuation > Precedents applies the median and interquartile range of deal EV/Revenue and EV/EBITDA to the

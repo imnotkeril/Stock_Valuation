@@ -89,6 +89,9 @@ tables) stay while you look at another section. A new company starts from its ow
   terminal value above 80 % of a DCF, few usable methods, short statement history, or an implausible upside.
   With Low confidence the label is softened to "Below model value" or "Above model value", and the reasons are
   listed. An upside above +-100 % is marked as implausible: check the inputs before using it.
+- **Methods roughly agree, differ or argue** compares the highest and the lowest method behind the fair value. Where the
+  methods agreed, past values were closer to later prices in six sectors; in the others the badge is gray and the text says
+  that agreement did not help. The fair value itself does not change.
 - **Past accuracy** says how far the fair value usually was from the price 12 months later, by sector. In the historical
   test half of the values were further away than the range shown. The label compares price and model value; it is not
   a forecast.

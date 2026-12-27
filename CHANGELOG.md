@@ -2,6 +2,10 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Agreement of methods (2026-12-27)
+- **Valuation, Summary** and **Sector Model**, valuation report: a badge next to the fair value tells whether the methods agree, differ or
+  argue, and how far such values were from later prices in the sector. Fair values do not change.
+
 ## How long growth must last (2026-12-27)
 - **Valuation, Expectations**: how many years growth must last before the value reaches the price, at our rate, at the past rate of the
   company, at the rate analysts expect and at 10%, with the share of companies that kept that pace for 10 years.
