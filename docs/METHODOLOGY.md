@@ -611,6 +611,26 @@ Outside opinion: it never enters the fair value, the rating or the label.
   found in the next release of the company (the other differs by rounding). 25 of the 45 publish no range that counts; many name figures only in the call.
 - Companies choose ranges they expect to reach: "above" is the custom. The record feeds neither the value nor the rating.
 
+### 9.23 Red flags by year (`models/red_flags.py`, `utils/sec_events.py`, `utils/officers.py`)
+Each check gives clear, watch, serious, not applicable or no data for each of up to ten fiscal years. The table `CHECKS` holds
+the limits and the exceptions by kind of company. Not shown on a page yet.
+
+- **Source of a cell**: annual statements of Yahoo Finance first, else the figures tagged in 10-K reports. One cell never mixes them.
+  From SEC, a year and the year before come out of one filing, so splits and restatements are not growth. Years are compared only
+  when they are 330-400 days apart.
+- **Debt** excludes leases. EBITDA = operating profit + depreciation. Little or negative equity is "watch" instead of "serious" when
+  the company earned money over the known years and debt is within 3 times equity plus the shares it bought back.
+- **Exceptions**: banks and insurers skip debt, liquidity and margin checks; banks have their own. Real estate skips net debt / EBITDA,
+  debt / equity and the current ratio. For utilities debt due within a year and the current ratio are only watched, because they renew
+  their debt all the time. A balance below 1 % of revenue is too small for a comparison of growth.
+- **Documents**: an event stands in the fiscal year in which it was filed; "now" is the time since the last year end. Letters with SEC
+  staff can also concern an offering. Officers come from the certificates under each 10-K and 10-Q of three years: a change needs one
+  person to leave and another to come.
+- **Today**: the last fiscal year for statements, the worse of that year and "now" for documents.
+- **Possible value trap**: price below the model value and at least two serious flags or three years of falling revenue.
+- **Limits**: V, MA and other card companies count as financials, so most checks do not apply. Bad loans and Tier 1 capital have no free
+  structured source. The limits are common rules of thumb and were not tested for predictive power. They never change the fair value.
+
 ## 10. Known biases and open items
 
 From `research/METHODOLOGY_RESEARCH.md` (dispositions table) and the QA/backlog notes. Fixed items are listed

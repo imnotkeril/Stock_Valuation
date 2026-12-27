@@ -180,7 +180,13 @@ def parsed_submission(cik: str, accession: str, kind: str, parser: Callable[[str
     ``parser(full text of a filing)``, kept for good: a filing never changes. ``kind`` names the parser in the cache
     file; change it when the parser changes. None when the filing cannot be loaded or read.
     """
-    path = _cache_path(f"{kind}_{accession}")
+    return parsed_document(f"{kind}_{accession}", SUBMISSION_URL.format(
+        cik_int=int(cik), folder=accession.replace("-", ""), accession=accession), parser)
+
+
+def parsed_document(name: str, url: str, parser: Callable[[str], Any]) -> Optional[Any]:
+    """``parser(text of a page of a filing)``, kept for good in the cache file ``name``; None when it cannot be read."""
+    path = _cache_path(name)
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -188,16 +194,15 @@ def parsed_submission(cik: str, accession: str, kind: str, parser: Callable[[str
     if config.OFFLINE_MODE or not is_configured():
         return None
     try:
-        parsed = parser(_fetch_text(SUBMISSION_URL.format(cik_int=int(cik), folder=accession.replace("-", ""),
-                                                          accession=accession)))
+        parsed = parser(_fetch_text(url))
     except Exception as exc:  # noqa: BLE001 - network, HTTP errors, a damaged document
-        logger.info("SEC filing %s could not be read: %s", accession, exc)
+        logger.info("SEC document %s could not be read: %s", name, exc)
         return None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(parsed), encoding="utf-8")
     except OSError:
-        logger.warning("Could not cache SEC filing %s", accession)
+        logger.warning("Could not cache SEC document %s", name)
     return parsed
 
 
