@@ -97,20 +97,20 @@ def _numbers(data: pd.DataFrame, column: str) -> pd.Series:
     return pd.to_numeric(data[column], errors="coerce").astype(float)
 
 
-def with_debt_and_gross_profit(snapshot: pd.DataFrame) -> pd.DataFrame:
+def with_debt_and_gross_profit(snapshot: pd.DataFrame, lags: int = 4) -> pd.DataFrame:
     """A copy with ``debt_<lag>`` added and ``gross_profit_<lag>`` filled from revenue and its cost."""
-    data = snapshot.copy()
+    data, added = snapshot.copy(), {}
 
     def get(column: str) -> pd.Series:
         return _numbers(data, column)
 
-    for lag in range(4):
+    for lag in range(lags):
         parts = get(f"long_term_debt_{lag}").fillna(get(f"long_term_debt_total_{lag}"))
         short = get(f"current_debt_{lag}").fillna(get(f"short_term_borrowings_{lag}"))
-        data[f"debt_{lag}"] = parts.add(short, fill_value=0)  # missing only when both are missing
+        added[f"debt_{lag}"] = parts.add(short, fill_value=0)  # missing only when both are missing
         reported = get(f"gross_profit_{lag}")
-        data[f"gross_profit_{lag}"] = reported.fillna(get(f"revenue_{lag}") - get(f"cost_of_revenue_{lag}"))
-    return data
+        added[f"gross_profit_{lag}"] = reported.fillna(get(f"revenue_{lag}") - get(f"cost_of_revenue_{lag}"))
+    return pd.concat([data.drop(columns=[c for c in added if c in data.columns]), pd.DataFrame(added, index=data.index)], axis=1)
 
 
 def compute_metrics(snapshot: pd.DataFrame) -> pd.DataFrame:

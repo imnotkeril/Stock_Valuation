@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import AbstractContextManager
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, List, Mapping, Optional, Set
 
@@ -86,6 +86,16 @@ def history(symbol: str) -> pd.DataFrame:
                                   params=(symbol.strip().upper(),))
     frame["day"] = pd.to_datetime(frame["day"])
     return frame.set_index("day").drop(columns="symbol")
+
+
+def latest_values(max_age_days: int, today: Optional[date] = None) -> pd.DataFrame:
+    """Last stored fair value of every company that is not older than ``max_age_days``: ``day`` and ``fair_value`` by symbol."""
+    if not path().exists():
+        return pd.DataFrame(columns=["day", "fair_value"])
+    oldest = ((today or date.today()) - timedelta(days=max_age_days)).isoformat()
+    with _connect() as db:
+        frame = pd.read_sql_query("SELECT symbol, MAX(day) AS day, fair_value FROM company_values WHERE day>=? GROUP BY symbol", db, params=(oldest,))
+    return frame.set_index("symbol")
 
 
 def symbols(day: Optional[str] = None) -> Set[str]:

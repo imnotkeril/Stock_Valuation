@@ -49,6 +49,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     render_section,
 )
 from StockAnalysisSystem.src.pages.company_analysis.rating_panel import render_rating
+from StockAnalysisSystem.src.pages.company_analysis.style_panel import render_styles
 from StockAnalysisSystem.src.utils.financial_data import get_latest, safe_divide, to_float
 
 logger = logging.getLogger("company_overview")
@@ -94,6 +95,7 @@ def render_company_overview(ticker: str, financial_data: Dict[str, Any], company
     _render_price_chart(ticker, company_info, prices)
     _render_key_statistics(financial_data, company_info, prices, sector_prices, sector)
     render_section("Company rating", render_rating, ticker)
+    render_section("Investment styles", render_styles, ticker, financial_data, company_info)
     _render_financial_snapshot(financial_data)
     _render_key_ratios(financial_data, company_info, price_data, sector)
     _render_sector_performance(ticker, prices, sector_prices, sector)

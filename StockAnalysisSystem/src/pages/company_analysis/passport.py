@@ -44,6 +44,8 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
 from StockAnalysisSystem.src.pages.company_analysis.rating_panel import find_rating, metric_table
 from StockAnalysisSystem.src.pages.company_analysis.red_flags_panel import count_states, known_flags, shown_checks
 from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import base_valuation
+from StockAnalysisSystem.src.pages.company_analysis.style_panel import company_styles, short_text
+from StockAnalysisSystem.src.scoring import styles
 from StockAnalysisSystem.src.scoring.scorecard import BLOCK_LABELS, BLOCKS, MIN_COVERAGE
 from StockAnalysisSystem.src.utils import broker_targets, journal
 from StockAnalysisSystem.src.utils.financial_data import to_float
@@ -57,7 +59,7 @@ OURS, BROKERS = "Our model", "Brokers"
 #: Small text and narrow gaps: the page has to fit on a screen of 1440x900
 CSS = """<style>
 .st-key-pass_page {gap: 0.6rem}
-.st-key-pass_page [data-testid="stColumn"] {min-width: 13.5rem}
+.st-key-pass_page [data-testid="stColumn"] {min-width: 10.5rem}
 .st-key-pass_page [data-testid="stVerticalBlock"] {gap: 0.15rem}
 .st-key-pass_page [data-testid="stMarkdownContainer"] p {font-size: 0.85rem; line-height: 1.35; margin-bottom: 0.25rem}
 .st-key-pass_page [data-testid="stMarkdownContainer"] {margin-bottom: 0}
@@ -226,6 +228,16 @@ def standing_blocks(ticker: str) -> Tuple[Block, Block]:
     return strong, weak
 
 
+def styles_block(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any]) -> Block:
+    """How many checks of each investment style the company passes."""
+    verdicts, problem = company_styles(ticker, financial_data, company_info)
+    block = Block("Investment styles", ("Overview",), data={
+        v.style: {"passed": v.count(styles.PASSED), "missing": v.count(styles.NO_DATA), "checks": len(v.lines), "enough": v.enough, "fits": v.fits}
+        for v in verdicts})
+    block.lines = [f"{'**' + v.style + '**' if v.fits else v.style}: {short_text(v)}" for v in verdicts] or [_money(problem)]
+    return block
+
+
 def opinions_block(ticker: str, price: Optional[float], fair: Optional[float]) -> Block:
     """Brokers and, when they were read, known investors. None of it feeds our value."""
     block = Block("Who thinks what", ("Opinions", "Overall Picture"))
@@ -342,7 +354,7 @@ def collect(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str,
             "flags": flags_block(ticker, financial_data, company_info),
             "opinions": opinions_block(ticker, value.data["price"], value.data["fair"]),
             "report": report_block(ticker, canonical_sector(company_info, financial_data)), "strong": strong, "weak": weak,
-            "idea": idea_block(ticker)}
+            "idea": idea_block(ticker), "styles": styles_block(ticker, financial_data, company_info)}
 
 
 def _draw(place: Any, name: str, block: Block) -> None:
@@ -358,8 +370,8 @@ def render_passport(ticker: str, financial_data: Dict[str, Any], company_info: D
     st.html(CSS)
     with st.container(key=f"{KEY}page"):
         top = st.columns([2, 3])
-        grid = [*st.columns(4), *st.columns(4)]
-        names = ("value", "ruler", "needs", "rating", "flags", "idea", "opinions", "report", "strong", "weak")
+        grid = [*st.columns(4), *st.columns(5)]
+        names = ("value", "ruler", "needs", "rating", "flags", "idea", "opinions", "report", "strong", "weak", "styles")
         places = {name: column.container(border=True, height="stretch", key=f"{KEY}card_{name}")
                   for name, column in zip(names, (*top, *grid))}
         st.caption("Titles open the details. In brackets: place in the sector, 100 is the best. For research and education only, not "
@@ -397,5 +409,6 @@ def render_passport(ticker: str, financial_data: Dict[str, Any], company_info: D
             ("What the price needs", partial(fill, "needs", partial(needs_block, *company))),
             ("Who thinks what", partial(fill, "opinions", fill_opinions)),
             ("Price ruler", fill_ruler),
+            ("Investment styles", partial(fill, "styles", partial(styles_block, *company))),
             ("Reports", partial(fill, "report", partial(report_block, ticker, canonical_sector(company_info, financial_data))))):
         render_section(label, step)

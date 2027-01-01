@@ -103,13 +103,13 @@ def fundamentals_table(facts: pd.DataFrame, today: date) -> pd.DataFrame:
     return table
 
 
-def by_years_back(facts: pd.DataFrame, anchor: pd.Series) -> pd.DataFrame:
+def by_years_back(facts: pd.DataFrame, anchor: pd.Series, max_lag: int = MAX_LAG_YEARS) -> pd.DataFrame:
     """One row per CIK with columns ``<item>_<lag>``, counted back from the fiscal year end in ``anchor``."""
     data = facts[facts["cik"].isin(anchor.index)].copy()
     days = (data["cik"].map(anchor) - data["period_end"]).dt.days
     data["lag"] = (days / 365.25).round().astype(int)
     data["distance"] = (days - data["lag"] * 365.25).abs()
-    data = data[(data["distance"] <= YEAR_TOLERANCE_DAYS) & data["lag"].between(0, MAX_LAG_YEARS)]
+    data = data[(data["distance"] <= YEAR_TOLERANCE_DAYS) & data["lag"].between(0, max_lag)]
     data = data.sort_values("distance").drop_duplicates(["cik", "item", "lag"])
     data["column"] = data["item"] + "_" + data["lag"].astype(str)
     table = data.pivot(index="cik", columns="column", values="value")

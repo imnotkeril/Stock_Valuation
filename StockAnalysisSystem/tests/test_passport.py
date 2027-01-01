@@ -46,7 +46,7 @@ def _metrics(at):
 def test_figures_equal_those_of_the_sections(blocks, ticker):
     at = open_company(ticker, "Passport")
     assert not at.exception and not at.error and not at.warning
-    assert set(blocks) == {"value", "needs", "rating", "flags", "opinions", "report", "strong", "weak", "idea"}
+    assert set(blocks) == {"value", "needs", "rating", "flags", "opinions", "report", "strong", "weak", "idea", "styles"}
     value, needs, flags, opinions = (blocks[name].data for name in ("value", "needs", "flags", "opinions"))
 
     open_section(at, "Valuation", "Summary")
@@ -187,4 +187,4 @@ def test_the_whole_passport_is_available_as_data(monkeypatch):
     for name in ("value_block", "needs_block", "rating_block", "flags_block", "opinions_block", "report_block"):
         monkeypatch.setattr(passport, name, lambda *_, _name=name: Block(_name, (), data={"price": 1.0, "fair": 2.0}))
     found = passport.collect("AAPL", {}, {}, pd.DataFrame())
-    assert set(found) == {"value", "needs", "rating", "flags", "opinions", "report", "strong", "weak", "idea"}
+    assert set(found) == {"value", "needs", "rating", "flags", "opinions", "report", "strong", "weak", "idea", "styles"}
