@@ -21,6 +21,7 @@ import pandas as pd
 import streamlit as st
 from streamlit.errors import StreamlitAPIException
 
+from StockAnalysisSystem.src import learning
 from StockAnalysisSystem.src.config import COLORS, normalize_sector
 from StockAnalysisSystem.src.utils import provenance as pv
 from StockAnalysisSystem.src.utils import report_facts
@@ -851,6 +852,7 @@ def lazy_tabs(sections: Sequence[Tuple[str, Callable[[], None]]], key: str) -> N
     for tab, (label, renderer) in zip(tabs, sections):
         if tab.open:
             with tab:
+                learning.show_section(key, label)
                 render_section(label, renderer)
 
 

@@ -26,7 +26,7 @@ if str(REPO_ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from StockAnalysisSystem.src import config  # noqa: E402
+from StockAnalysisSystem.src import config, learning  # noqa: E402
 from StockAnalysisSystem.src import navigation as nav  # noqa: E402
 from StockAnalysisSystem.src.config import COLORS  # noqa: E402
 from StockAnalysisSystem.src.industry.universe import get_sector_peers, lookup_company  # noqa: E402
@@ -249,6 +249,7 @@ def render_page(page: str) -> None:
         return
     module_name, function_name = PAGE_RENDERERS[page]
     renderer = load_renderer(module_name, function_name)
+    learning.show_page(page)
     if renderer is not None:
         render_safely(page, renderer)
 
@@ -513,6 +514,7 @@ def render_company_analysis() -> None:
 
     if not request:
         st.title("Company Analysis")
+        learning.show_page(nav.COMPANY_ANALYSIS)
         st.info("Choose a company in the sidebar and click **Analyze company** to see its overview, "
                 "financial statements, sector-specific valuation and risk profile.")
         return
@@ -549,6 +551,8 @@ def render_sidebar_navigation() -> str:
         st.session_state[nav.NAV_KEY] = nav.HOME
     page = st.sidebar.radio("Navigation", list(nav.PAGES), key=nav.NAV_KEY,
                             format_func=lambda name: f"{nav.PAGES[name]} {name}", label_visibility="collapsed")
+    with st.sidebar:
+        learning.switch()
     st.sidebar.divider()
     return page
 
