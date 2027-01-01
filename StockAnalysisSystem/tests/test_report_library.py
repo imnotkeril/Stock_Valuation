@@ -59,6 +59,7 @@ def test_page_lists_and_deletes_a_saved_report():
 
 def test_page_saves_a_generated_report():
     app = AppTest.from_function(_page, default_timeout=120).run()
+    app.radio(key="reports_type").set_value("Company").run()
     app.button(key="reports_company_generate").click().run()
     app.button(key="reports_company_save").click().run()
     assert not app.exception and not app.error

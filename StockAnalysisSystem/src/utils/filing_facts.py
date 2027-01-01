@@ -146,7 +146,7 @@ MAX_SUBTOTALS = 4
 #: The lines make up the whole revenue within this part of it
 ROUNDING = 0.01
 #: Names that only say "the rest" or "all of it"
-_NOT_ONE = re.compile(r"^(all other|other|rest|total|non[ -]?us|international|foreign|outside|consolidated)\b", re.IGNORECASE)
+_NOT_ONE = re.compile(r"^(all other|other|rest|total|sales and other operating|non[ -]?us|international|foreign|outside|consolidated)\b", re.IGNORECASE)
 
 
 def segment_history(rows: Sequence[Dict[str, Any]], older: Sequence[Dict[str, Any]], axis: str) -> Tuple[pd.DataFrame, pd.Series]:

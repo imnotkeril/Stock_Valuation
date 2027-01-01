@@ -465,8 +465,11 @@ def cagr(series: pd.Series) -> Optional[float]:
 
 
 def history_summary(table: pd.DataFrame) -> List[Dict[str, Any]]:
-    """CAGR per line item over the available history (for display)."""
+    """CAGR per line item and the years between its first and last positive figure (for display)."""
     out = []
     for item in table.index:
-        out.append({"item": item, "years": int(table.loc[item].notna().sum()), "cagr": cagr(table.loc[item])})
+        known = table.loc[item].dropna()
+        known = known[known > 0]
+        years = round((known.index[-1] - known.index[0]).days / 365.25) if len(known) else 0
+        out.append({"item": item, "years": years, "cagr": cagr(table.loc[item])})
     return out

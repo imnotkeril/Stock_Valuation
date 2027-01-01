@@ -30,7 +30,8 @@ from StockAnalysisSystem.src.industry.universe import (
 )
 from StockAnalysisSystem.src.models.scenarios import CASES, weighted
 from StockAnalysisSystem.src.navigation import get_active_ticker
-from StockAnalysisSystem.src.pages import report_builder
+from StockAnalysisSystem.src.pages import dossier, report_builder
+from StockAnalysisSystem.src.pages.company_analysis.page_helpers import plain_text
 from StockAnalysisSystem.src.utils import journal, report_layout, report_library
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.export import (
@@ -50,6 +51,9 @@ MAX_COMPARISON = 8
 
 #: Report type -> description
 REPORT_TYPES: Dict[str, str] = {
+    "Dossier": "Everything the application knows about one company in ten chapters (about 20 pages): the main page, business, industry, "
+               "ten years of finances, management, valuation, opinions, risks, what would break the idea, sources.",
+    "Passport": "One company on two pages: value, what the price needs, who thinks what, rating, styles, red flags and reports.",
     "Company": "Overview, key metrics, price performance, financial statements, ratios, risk and valuation "
                "for one company.",
     "Valuation": "Sector-specific valuation with every method, assumptions, method details and the DCF "
@@ -316,6 +320,21 @@ def build_sector_report(sector: str, count: int = 6, include_valuation: bool = F
         include_charts=include_charts)
 
 
+def build_dossier(ticker: str, documents: bool = True) -> Report:
+    """All chapters; with ``documents`` the filings are read first, as the pages do on a button."""
+    bar = st.progress(0.0, "Loading the company ...")
+    try:
+        if documents:
+            dossier.read_documents(dossier.load(ticker), lambda share, name: bar.progress(share / 2, f"Reading: {name.lower()} ..."))
+        return dossier.dossier(dossier.load(ticker), lambda share, name: bar.progress(0.5 + share / 2, f"Writing: {name} ..."))
+    finally:
+        bar.empty()
+
+
+def build_passport(ticker: str) -> Report:
+    return dossier.passport_document(dossier.load(ticker))
+
+
 def render_report_files(report: Report) -> Dict[str, Any]:
     """Render every available format; returns ``{"files": {fmt: bytes}, "errors": {fmt: message}}``."""
     files, errors = report.render_all(available_formats())
@@ -373,6 +392,25 @@ def _generate(report_type: str, params: Mapping[str, Any], builder: Callable[[],
             outcome = {"error": "The report could not be generated because of an unexpected error.",
                        "params": dict(params)}
     _results()[report_type] = outcome
+
+
+def _dossier_form() -> None:
+    ticker = _ticker_input("reports_dossier_ticker")
+    documents = st.toggle("Read the filings", value=True, key="reports_dossier_documents",
+                          help="Segments, new risks, red flags from documents, known investors and the value of past years. The first time takes "
+                               "a minute or two. Without it these parts say “No data”, unless they were read before.")
+    params = {"ticker": ticker, "documents": documents}
+    if st.button("Generate dossier", type="primary", key="reports_dossier_generate", disabled=not ticker):
+        _generate("Dossier", params, lambda: build_dossier(ticker, documents))
+    _render_result("Dossier", params)
+
+
+def _passport_form() -> None:
+    ticker = _ticker_input("reports_passport_ticker")
+    params = {"ticker": ticker}
+    if st.button("Generate passport", type="primary", key="reports_passport_generate", disabled=not ticker):
+        _generate("Passport", params, lambda: build_passport(ticker))
+    _render_result("Passport", params)
 
 
 def _company_form() -> None:
@@ -502,10 +540,10 @@ def _preview(report: Report, prefix: str) -> None:
     st.markdown(f"### {report.title}")
     if report.subtitle:
         st.caption(report.subtitle)
-    for i, section in enumerate(report.sections):
-        st.markdown(f"#### {section.title}")
+    for i, (section, level) in enumerate(report.blocks()):
+        st.markdown(f"{'#' * (level + 3)} {plain_text(section.title)}")
         for text in section.text:
-            st.markdown(text)
+            st.markdown(plain_text(text))
         if section.metrics:
             metrics = section.formatted_metrics()
             st.dataframe(pd.DataFrame({"Metric": list(metrics), "Value": list(metrics.values())}),
@@ -514,7 +552,10 @@ def _preview(report: Report, prefix: str) -> None:
         if table is not None:
             st.dataframe(table, hide_index=not section.table_index, key=f"{prefix}_preview_table_{i}")
         if section.image:
-            st.image(section.image, caption=section.image_caption or None)
+            st.image(section.image, caption=plain_text(section.image_caption) or None)
+        if section.source:
+            source = plain_text(f"Source: {section.source}")
+            st.caption(f"[{source}]({section.link})" if section.link else source)
     if report.appendix:
         st.caption("Also included in the Excel, CSV and JSON downloads: " + ", ".join(report.appendix))
     st.caption(report.disclaimer)
@@ -549,7 +590,7 @@ def run_reports_page() -> None:
     st.markdown("Generate analysis reports and download them as PDF, PowerPoint, Excel, CSV, JSON or HTML.")
     report_type = st.radio("Report type", list(REPORT_TYPES), horizontal=True, key="reports_type")
     st.caption(REPORT_TYPES[report_type])
-    forms = {"Company": _company_form, "Valuation": _valuation_form, "Comparison": _comparison_form,
+    forms = {"Dossier": _dossier_form, "Passport": _passport_form, "Company": _company_form, "Valuation": _valuation_form, "Comparison": _comparison_form,
              "Sector": _sector_form}
     try:
         forms[report_type]()

@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from StockAnalysisSystem.src.models import capital_allocation as ca
 from StockAnalysisSystem.src.pages.company_analysis.charts import (
     balance_structure_chart,
     benchmark_bar_chart,
@@ -65,12 +66,15 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     yoy_growth,
 )
 from StockAnalysisSystem.src.pages.company_analysis.returns_panel import render_debt_and_stability, render_returns
-from StockAnalysisSystem.src.utils import sec_edgar
+from StockAnalysisSystem.src.utils import report_facts, sec_edgar
+from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import get_series, latest_period, safe_divide, to_float
+from StockAnalysisSystem.src.utils.point_in_time import split_series
 
 logger = logging.getLogger("company_financials")
 
 KEY = "fin_"
+EPS = "Diluted EPS"
 
 INCOME_ITEMS: List[Tuple[str, Any]] = [
     ("Revenue", "revenue"), ("Cost of Revenue", "cost_of_revenue"), ("Gross Profit", "gross_profit"),
@@ -117,13 +121,26 @@ RATIO_INTERPRETATION: Dict[str, str] = {
 }
 
 
+def annual_history(ticker: str) -> pd.DataFrame:
+    """Ten years of reported figures; earnings per share are restated for the splits after their filing."""
+    history = sec_edgar.get_annual_history(ticker)
+    if EPS in history.index:
+        facts = ca.AnnualFacts(report_facts.get_facts(ticker))
+        splits = split_series(DataLoader().get_company_extras(ticker).get("splits"))
+        for end in history.columns:
+            value = ca.per_share_today(facts, sec_edgar.ANNUAL_CONCEPTS[EPS], end, splits)
+            if value is not None:
+                history.loc[EPS, end] = value
+    return history
+
+
 def render_annual_history(ticker: str) -> None:
     """Ten years of reported figures and the stability of returns, from SEC EDGAR on demand."""
     st.subheader("Ten-year history")
     if not edgar_loaded(ticker, "history"):
         return
     with st.spinner("Loading SEC EDGAR data..."):
-        history = sec_edgar.get_annual_history(ticker)
+        history = annual_history(ticker)
     if history.empty:
         st.warning(f"No XBRL financial facts found for {ticker}.")
         return
@@ -134,7 +151,7 @@ def render_annual_history(ticker: str) -> None:
         display.loc["Diluted EPS"] = table.loc["Diluted EPS"]
     st.dataframe(display, width="stretch",
                  column_config={c: st.column_config.NumberColumn(format="%.2f") for c in display.columns})
-    st.caption("USD billions (Diluted EPS in USD), fiscal year ends as reported in 10-K filings.")
+    st.caption("USD billions (Diluted EPS in USD, on today's shares), fiscal year ends as reported in 10-K filings.")
     growth = [f"{r['item']}: {r['cagr']:+.1%} over {r['years']} yrs" for r in sec_edgar.history_summary(history)
               if r["cagr"] is not None and r["item"] in ("Revenue", "Net income", "Diluted EPS", "Free cash flow")]
     if growth:

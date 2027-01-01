@@ -48,7 +48,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from importlib.util import find_spec
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -601,7 +601,7 @@ _UNICODE_FONTS = _unicode_fonts()
 def _needs_unicode(report: "Report") -> bool:
     """Whether the core PDF fonts would replace letters of the report's own text."""
     texts = [report.title, report.subtitle, *map(str, report.metadata.values()),
-             *(t for s in report.sections for t in [s.title, *s.text])]
+             *(t for s, _ in report.blocks() for t in [s.title, *s.text])]
     return any(sanitize_pdf_text(t).count("?") > t.count("?") for t in texts)
 
 
@@ -652,17 +652,24 @@ def _pdf_table(pdf: Any, header: Sequence[str], rows: Sequence[Sequence[str]],
     n_cols = len(header)
     if n_cols == 0:
         return
-    if first_col_wider and n_cols > 1:
-        col_widths: Tuple[float, ...] = tuple([2.2] + [1.0] * (n_cols - 1))
+    longest = [max(len(str(row[i])) for row in [header, *rows]) for i in range(n_cols)]
+    if max(longest) > LONG_CELL and n_cols > 1:  # sentences: the width follows the length of the text
+        words = [max(len(word) for row in [header, *rows] for word in str(row[i]).split() or [""]) for i in range(n_cols)]
+        col_widths: Tuple[float, ...] = tuple(float(max(min(size, 70), 1.7 * min(word, 14), 10)) for size, word in zip(longest, words))
+    elif first_col_wider and n_cols > 1:
+        col_widths = tuple([2.2] + [1.0] * (n_cols - 1))
     else:
         col_widths = tuple([1.0] * n_cols)
-    font_size = 9 if n_cols <= 5 else (8 if n_cols <= 7 else 7)
+    font_size = 9 if n_cols <= 5 else 8 if n_cols <= 7 else 7 if n_cols <= _PDF_MAX_COLS else 6
     pdf.set_font(pdf.family, size=font_size)
     data = [[pdf.clean(h) for h in header]] + [[pdf.clean(c) for c in row] for row in rows]
-    with pdf.table(data, col_widths=col_widths, first_row_as_headings=True, line_height=font_size * 0.5,
+    with pdf.table(col_widths=col_widths, first_row_as_headings=True, line_height=font_size * 0.5,
                    text_align="LEFT", cell_fill_color=(245, 245, 245), cell_fill_mode="ROWS",
-                   repeat_headings=1):
-        pass
+                   repeat_headings=1) as table:
+        for cells in data:
+            line = table.row()
+            for cell in cells:
+                line.cell(cell, link=cell if cell.startswith("https://") else None)
     pdf.ln(3)
 
 
@@ -680,18 +687,25 @@ def _pdf_contents(pdf: Any, outline: Sequence[Any]) -> None:
     pdf.set_font(pdf.family, size=10)
     pdf.set_draw_color(200, 200, 200)
     pdf.set_x(pdf.l_margin)
-    for item in outline:
+    for item in (i for i in outline if i.level == 0):
         link = pdf.add_link(page=item.page_number)
         pdf.cell(pdf.epw - 15, 7, item.name, border="B", link=link)
         pdf.cell(15, 7, str(item.page_number), border="B", align="R", link=link, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
 
-def _pdf_heading(pdf: Any, text: str, level: int = 1, outline: bool = False) -> None:
+def _pdf_room(section: ReportSection) -> float:
+    """Height (mm) a heading needs below it, so that it does not stand alone at the end of a page."""
+    if section.text or section.metrics or section.table is not None:
+        return 40
+    return 100 if section.image else 15 + _pdf_room(section.parts[0]) if section.parts else 40
+
+
+def _pdf_heading(pdf: Any, text: str, level: int = 1, outline: bool = False, room: float = 40) -> None:
     size = {0: 18, 1: 13, 2: 11}.get(level, 11)
-    if pdf.get_y() > pdf.h - 40:
+    if pdf.get_y() > pdf.h - room:
         pdf.add_page()
     if outline:
-        pdf.start_section(pdf.clean(text))
+        pdf.start_section(pdf.clean(text), level=max(level - 1, 0))
     pdf.set_font(pdf.family, "B", size)
     pdf.set_text_color(*pdf.accent)
     pdf.multi_cell(0, size * 0.55, pdf.clean(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
@@ -703,6 +717,14 @@ def _pdf_paragraph(pdf: Any, text: str, size: int = 10, style: str = "") -> None
     pdf.set_font(pdf.family, style, size)
     pdf.multi_cell(0, size * 0.5, pdf.clean(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.ln(1)
+
+
+def _pdf_source(pdf: Any, text: str, link: str = "") -> None:
+    pdf.set_text_color(110, 110, 110)
+    pdf.set_font(pdf.family, size=8)
+    pdf.multi_cell(0, 4, pdf.clean(f"Source: {text}"), link=link, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.set_text_color(0, 0, 0)
+    pdf.ln(2)
 
 
 def _pdf_image(pdf: Any, png: bytes, caption: str = "") -> None:
@@ -821,15 +843,29 @@ def tornado_chart_png(table: pd.DataFrame, base: float, bars: int = 8) -> Option
 class ChartSpec:
     """One chart of a report, drawn as a picture (PDF, PPTX) or as an interactive figure (HTML)."""
 
-    kind: str  # line, bar or tornado
+    kind: str  # line, bar, tornado; bars, rows, ruler (see utils.report_charts)
     data: Any
     title: str = ""
     ylabel: str = ""
     normalize: bool = False
     percent: bool = False
     base: float = 0.0
+    stacked: bool = False  # bars
+    lines: Sequence[str] = ()  # bars: columns drawn as lines
+    marks: Mapping[str, float] = field(default_factory=dict)  # bars, rows, ruler: dashed lines at these values
+    prefix: str = ""  # rows: unit before the figures
 
     def png(self) -> Optional[bytes]:
+        if self.kind in ("bars", "rows", "ruler"):
+            if not CHARTS_AVAILABLE:
+                return None
+            from StockAnalysisSystem.src.utils import report_charts as rc
+
+            if self.kind == "bars":
+                return rc.bars_png(self.data, self.title, self.ylabel, self.percent, self.stacked, self.lines, self.marks)
+            if self.kind == "rows":
+                return rc.rows_png(self.data, self.title, self.ylabel, self.percent, self.prefix, self.marks)
+            return rc.ruler_png(self.data, self.title, self.marks)
         if self.kind == "line":
             return line_chart_png(self.data, self.title, self.ylabel, self.normalize)
         if self.kind == "bar":
@@ -841,7 +877,16 @@ class ChartSpec:
         import plotly.graph_objects as go
 
         fig = go.Figure()
-        if self.kind == "line":
+        if self.kind in ("bars", "rows", "ruler"):
+            from StockAnalysisSystem.src.utils import report_charts as rc
+
+            if self.kind == "bars":
+                fig = rc.bars_figure(self.data, self.ylabel, self.percent, self.stacked, self.lines, self.marks)
+            elif self.kind == "rows":
+                fig = rc.rows_figure(self.data, self.ylabel, self.percent, self.prefix, self.marks)
+            else:
+                fig = rc.ruler_figure(self.data, self.marks)
+        elif self.kind == "line":
             for i, (name, values) in enumerate(self.data.items()):
                 values = pd.to_numeric(pd.Series(values), errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
                 if values.empty:
@@ -895,6 +940,10 @@ class ReportSection:
         image_caption: Caption below the chart.
         sheet_name: Excel sheet name for the table (defaults to the title).
         chart: Data of the chart behind ``image``, for interactive HTML.
+        source: Where the table, the figures and the chart come from and of which day; printed below them.
+        link: Address of the source.
+        parts: Subsections, each with its own heading, table, chart and source.
+        wide: A table of many short columns: up to 12 are printed, in a smaller font.
     """
 
     title: str
@@ -908,6 +957,10 @@ class ReportSection:
     image_caption: str = ""
     sheet_name: Optional[str] = None
     chart: Optional[ChartSpec] = None
+    source: str = ""
+    link: str = ""
+    parts: List["ReportSection"] = field(default_factory=list)
+    wide: bool = False
 
     def __post_init__(self):
         self.set_chart(self.chart, self.image_caption)
@@ -936,7 +989,7 @@ class ReportSection:
         return out
 
     def is_empty(self) -> bool:
-        return not (self.text or self.metrics or (self.table is not None and not self.table.empty) or self.image)
+        return not (self.text or self.metrics or (self.table is not None and not self.table.empty) or self.image or self.parts)
 
 
 @dataclass(frozen=True)
@@ -950,7 +1003,10 @@ class Branding:
 
 @dataclass
 class Report:
-    """A renderable report (see :meth:`render`)."""
+    """
+    A renderable report (see :meth:`render`). ``draft`` are the conclusions written by rules, one paragraph per line;
+    ``lead`` is the title of the section that carries the conclusions, without it they get a section of their own.
+    """
 
     title: str
     report_type: str = "custom"
@@ -964,6 +1020,8 @@ class Report:
     contents: bool = False
     interactive: bool = False
     branding: Branding = field(default_factory=Branding)
+    draft: str = ""
+    lead: str = ""
 
     def __post_init__(self):
         self.metadata.setdefault("generated_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -982,13 +1040,20 @@ class Report:
     def section(self, title: str) -> Optional[ReportSection]:
         return next((s for s in self.sections if s.title == title), None)
 
+    def blocks(self) -> Iterator[Tuple[ReportSection, int]]:
+        """Every section with level 1, each followed by its parts with level 2."""
+        for section in self.sections:
+            yield section, 1
+            for part in section.parts:
+                yield part, 2
+
     # ----- tabular views ------------------------------------------------------
     def summary_frame(self) -> pd.DataFrame:
         rows = [{"section": "Report", "item": "Title", "value": self.title}]
         if self.subtitle:
             rows.append({"section": "Report", "item": "Subtitle", "value": self.subtitle})
         rows += [{"section": "Report", "item": humanize(k), "value": _cell_value(v)} for k, v in self.metadata.items()]
-        for section in self.sections:
+        for section, _ in self.blocks():
             for label, value in section.metrics.items():
                 rows.append({"section": section.title, "item": label, "value": _cell_value(value)})
         return pd.DataFrame(rows, columns=["section", "item", "value"])
@@ -996,8 +1061,8 @@ class Report:
     def tables(self) -> Dict[str, pd.DataFrame]:
         """Sheets for Excel: ``Summary`` (metadata + metrics) then every table and appendix."""
         sheets: Dict[str, pd.DataFrame] = {"Summary": self.summary_frame()}
-        notes = [{"section": s.title, "text": t} for s in self.sections for t in s.text]
-        for section in self.sections:
+        notes = [{"section": s.title, "text": t} for s, _ in self.blocks() for t in [*s.text, *([f"Source: {s.source}"] if s.source else [])]]
+        for section, _ in self.blocks():
             if section.table is not None and not section.table.empty:
                 name = section.sheet_name or section.title
                 sheets[_unique_key(name, sheets)] = section.table
@@ -1013,11 +1078,13 @@ class Report:
         rows: List[Dict[str, Any]] = []
         for _, item in self.summary_frame().iterrows():
             rows.append({"section": item["section"], "row": item["item"], "column": "value", "value": item["value"]})
-        for section in self.sections:
+        for section, _ in self.blocks():
             for i, text in enumerate(section.text):
                 rows.append({"section": section.title, "row": f"text_{i + 1}", "column": "text", "value": text})
             if section.table is not None and not section.table.empty:
                 rows += _long_rows(section.title, section.table, section.table_index)
+            if section.source:
+                rows.append({"section": section.title, "row": "source", "column": "text", "value": section.source})
         for name, frame in self.appendix.items():
             if isinstance(frame, pd.DataFrame) and not frame.empty:
                 rows += _long_rows(name, frame, True)
@@ -1029,16 +1096,7 @@ class Report:
             "subtitle": self.subtitle,
             "report_type": self.report_type,
             "metadata": to_serializable(self.metadata),
-            "sections": [
-                {
-                    "title": s.title,
-                    "text": list(s.text),
-                    "metrics": to_serializable(s.metrics),
-                    "table": to_serializable(s.table) if s.table is not None else None,
-                    "has_chart": s.image is not None,
-                }
-                for s in self.sections
-            ],
+            "sections": [_section_dict(s) for s in self.sections],
             "appendix": {name: to_serializable(frame) for name, frame in self.appendix.items()},
             "data": to_serializable(self.data),
             "disclaimer": self.disclaimer,
@@ -1087,6 +1145,18 @@ class Report:
         return files, errors
 
 
+def _section_dict(section: ReportSection) -> Dict[str, Any]:
+    found = {"title": section.title, "text": list(section.text), "metrics": to_serializable(section.metrics),
+             "table": to_serializable(section.table) if section.table is not None else None, "has_chart": section.image is not None}
+    if section.source:
+        found["source"] = section.source
+    if section.link:
+        found["link"] = section.link
+    if section.parts:
+        found["parts"] = [_section_dict(part) for part in section.parts]
+    return found
+
+
 def _unique_key(name: str, existing: Mapping[str, Any]) -> str:
     candidate, counter = name, 2
     while candidate in existing:
@@ -1116,6 +1186,9 @@ def _metadata_line(report: Report) -> str:
 
 _PDF_MAX_ROWS = 60
 _PDF_MAX_COLS = 8
+WIDE_COLS = 12
+#: A table with a longer cell holds sentences
+LONG_CELL = 45
 
 
 def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
@@ -1143,8 +1216,8 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
     if report.contents and report.sections:
         _pdf_heading(pdf, "Contents", level=1)
         pdf.insert_toc_placeholder(_pdf_contents, reset_page_indices=False)
-    for section in report.sections:
-        _pdf_heading(pdf, section.title, level=1, outline=True)
+    for section, level in report.blocks():
+        _pdf_heading(pdf, section.title, level=level, outline=True, room=_pdf_room(section))
         for text in section.text:
             _pdf_paragraph(pdf, text)
         if section.metrics:
@@ -1152,8 +1225,8 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
             _pdf_table(pdf, ["Metric", "Value"], rows, first_col_wider=True)
         table = section.display_table()
         if table is not None:
-            truncated = len(table) > _PDF_MAX_ROWS or len(table.columns) > _PDF_MAX_COLS - int(section.table_index)
-            max_cols = _PDF_MAX_COLS - int(section.table_index)
+            max_cols = (WIDE_COLS if section.wide else _PDF_MAX_COLS) - int(section.table_index)
+            truncated = len(table) > _PDF_MAX_ROWS or len(table.columns) > max_cols
             table = table.iloc[:_PDF_MAX_ROWS, :max_cols]
             header = ([table.index.name or ""] if section.table_index else []) + [str(c) for c in table.columns]
             rows = [([str(idx)] if section.table_index else []) + list(map(str, row))
@@ -1164,10 +1237,15 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
                                style="I")
         if section.image:
             _pdf_image(pdf, section.image, section.image_caption)
+        if section.source:
+            _pdf_source(pdf, section.source, section.link)
     if report.disclaimer:
         pdf.ln(4)
         _pdf_paragraph(pdf, report.disclaimer, size=8, style="I")
     return bytes(pdf.output())
+
+
+_CELL_LINK = re.compile(r"<td>(https://[^<\s']+)</td>")
 
 
 def to_html_bytes(data: Any, title: Optional[str] = None) -> bytes:
@@ -1185,7 +1263,7 @@ def to_html_bytes(data: Any, title: Optional[str] = None) -> bytes:
         "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
         f"<title>{esc(report.title)}</title>",
         "<style>body{font-family:Arial,Helvetica,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;"
-        f"color:#222}}h1,h2{{color:{esc(report.branding.color)}}}" "h2{border-bottom:1px solid #ddd;padding-bottom:4px;"
+        f"color:#222}}h1,h2,h3{{color:{esc(report.branding.color)}}}" "h2{border-bottom:1px solid #ddd;padding-bottom:4px;"
         "margin-top:28px}table{border-collapse:collapse;margin:8px 0 16px;font-size:13px}"
         "th,td{border:1px solid #ddd;padding:4px 8px;text-align:left}th{background:#f0f3f7}"
         "tr:nth-child(even) td{background:#fafafa}.meta{color:#666;font-size:12px}"
@@ -1204,8 +1282,10 @@ def to_html_bytes(data: Any, title: Optional[str] = None) -> bytes:
     if report.contents and report.sections:
         links = "".join(f"<li><a href='#s{i}'>{esc(s.title)}</a></li>" for i, s in enumerate(report.sections, 1))
         parts.append(f"<nav><h2>Contents</h2><ol>{links}</ol></nav>")
-    for number, section in enumerate(report.sections, 1):
-        parts.append(f"<h2 id='s{number}'>{esc(section.title)}</h2>")
+    number = 0
+    for section, level in report.blocks():
+        number += level == 1
+        parts.append(f"<h2 id='s{number}'>{esc(section.title)}</h2>" if level == 1 else f"<h3>{esc(section.title)}</h3>")
         parts += [f"<p>{esc(t)}</p>" for t in section.text]
         if section.metrics:
             parts.append("<table><tr><th>Metric</th><th>Value</th></tr>")
@@ -1213,7 +1293,7 @@ def to_html_bytes(data: Any, title: Optional[str] = None) -> bytes:
             parts.append("</table>")
         table = section.display_table()
         if table is not None:
-            parts.append(table.to_html(index=section.table_index, escape=True, border=0))
+            parts.append(_CELL_LINK.sub(r"<td><a href='\1'>\1</a></td>", table.to_html(index=section.table_index, escape=True, border=0)))
         figure = section.chart.figure() if report.interactive and section.chart else None
         if figure is not None:
             if not has_plotly:
@@ -1229,6 +1309,9 @@ def to_html_bytes(data: Any, title: Optional[str] = None) -> bytes:
             if section.image_caption:
                 parts.append(f"<figcaption class='meta'>{esc(section.image_caption)}</figcaption>")
             parts.append("</figure>")
+        if section.source:
+            source = f"<a href='{esc(section.link)}'>{esc(section.source)}</a>" if section.link else esc(section.source)
+            parts.append(f"<p class='meta'>Source: {source}</p>")
     if report.disclaimer:
         parts.append(f"<p class='disclaimer'>{esc(report.disclaimer)}</p>")
     parts.append("</body></html>")

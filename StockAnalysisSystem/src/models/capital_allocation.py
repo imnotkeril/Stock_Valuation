@@ -114,7 +114,7 @@ class AnnualFacts:
             found: Dict[pd.Timestamp, Tuple[str, float]] = {}
             for tagged in self._facts:
                 units = tagged.get(concept, {}).get("units", {})
-                for row in units.get("USD") or units.get("shares") or []:
+                for row in units.get("USD") or units.get("shares") or units.get("USD/shares") or []:
                     if row.get("form") not in ANNUAL_FORMS or not row.get("end") or bool(row.get("start")) == point:
                         continue
                     end = pd.Timestamp(row["end"])
@@ -184,6 +184,12 @@ def totals(flows: pd.DataFrame) -> pd.Series:
 # Buybacks and dilution
 # ---------------------------------------------------------------------------
 BUYBACK_COLUMNS = ["paid", "shares", "average", "market", "problem", "start_shares", "end_shares", "issued", "staff_stock"]
+
+
+def per_share_today(facts: AnnualFacts, names: Names, end: pd.Timestamp, splits: pd.Series) -> Optional[float]:
+    """A figure per share of a fiscal year after the splits since its filing."""
+    found = facts.dated(names, end)
+    return None if found is None else found[1] / float(split_factor(splits, pd.Series([pd.Timestamp(found[0])])).iloc[0])
 
 
 def _on_todays_basis(found: Optional[Tuple[str, float]], splits: pd.Series) -> Optional[float]:

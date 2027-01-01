@@ -96,6 +96,7 @@ def test_page_customises_and_reuses_a_template():
     at = AppTest.from_file(MAIN, default_timeout=180)
     at.run()
     at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.REPORTS).run()
+    at.radio(key="reports_type").set_value("Company").run()
     at.button(key="reports_company_generate").click().run()
     assert not at.exception
     prefix = "reports_company"
