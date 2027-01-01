@@ -62,13 +62,15 @@ def _drawn(draw: Callable[[Any], bool], height: float) -> Optional[bytes]:
 # Bars: labels below, one colour per column, some columns as lines
 # ---------------------------------------------------------------------------
 def bars_png(data: pd.DataFrame, title: str, ylabel: str, percent: bool, stacked: bool, lines: Sequence[str],
-             marks: Mapping[str, float]) -> Optional[bytes]:
+             marks: Mapping[str, float], log: bool = False) -> Optional[bytes]:
     data = _numbers(data)
     if data.empty:
         return None
 
     def draw(axes: Any) -> bool:
         place, bars = np.arange(len(data)), [c for c in data if c not in lines]
+        sizes = [len(str(label)) for label in data.index]  # about 95 letters fit below the picture
+        crowded = len(data) > 10 or any((a + b) / 2 + 1 > 95 / len(data) for a, b in zip(sizes, sizes[1:]))
         width = 0.8 if stacked or len(bars) < 2 else 0.8 / len(bars)
         above, below = np.zeros(len(data)), np.zeros(len(data))
         for i, name in enumerate(bars):
@@ -91,8 +93,14 @@ def bars_png(data: pd.DataFrame, title: str, ylabel: str, percent: bool, stacked
                           linewidth=1.6, label=sanitize_pdf_text(name))
         for name, value in marks.items():
             axes.axhline(value, color=LINE, linewidth=1.2, linestyle="--", label=sanitize_pdf_text(name))
-        axes.axhline(0, color="#555555", linewidth=0.8)
-        axes.set_xticks(place, [sanitize_pdf_text(label) for label in data.index], rotation=45 if len(data) > 10 else 0)
+        if log:
+            axes.set_yscale("log")
+            axes.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
+            axes.yaxis.set_minor_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}" if f"{v:.0e}"[0] in "25" else ""))
+            axes.tick_params(which="minor", labelsize=8)
+        else:
+            axes.axhline(0, color="#555555", linewidth=0.8)
+        axes.set_xticks(place, [sanitize_pdf_text(label) for label in data.index], rotation=45 if crowded else 0)
         axes.set_title(sanitize_pdf_text(title), fontsize=11)
         axes.set_ylabel(sanitize_pdf_text(ylabel), fontsize=9)
         axes.grid(axis="y", alpha=0.3)
@@ -100,13 +108,14 @@ def bars_png(data: pd.DataFrame, title: str, ylabel: str, percent: bool, stacked
         if percent:
             axes.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.0%}"))
         if len(data.columns) + len(marks) > 1:
-            axes.legend(fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, -0.12 if len(data) <= 10 else -0.2), ncols=3, frameon=False)
+            axes.legend(fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, -0.34 if crowded and len(data) <= 10 else -0.2 if crowded else -0.12), ncols=3, frameon=False)
         return True
 
     return _drawn(draw, 3.5)
 
 
-def bars_figure(data: pd.DataFrame, ylabel: str, percent: bool, stacked: bool, lines: Sequence[str], marks: Mapping[str, float]) -> Any:
+def bars_figure(data: pd.DataFrame, ylabel: str, percent: bool, stacked: bool, lines: Sequence[str], marks: Mapping[str, float],
+                log: bool = False) -> Any:
     import plotly.graph_objects as go
 
     fig, data = go.Figure(), _numbers(data)
@@ -122,7 +131,7 @@ def bars_figure(data: pd.DataFrame, ylabel: str, percent: bool, stacked: bool, l
         fig.add_hline(y=value, line_dash="dash", line_color=LINE, annotation_text=name, annotation_position="top left")
     fig.update_layout(barmode="relative" if stacked else "group")
     fig.update_xaxes(type="category")
-    fig.update_yaxes(title=ylabel, tickformat=".0%" if percent else None)
+    fig.update_yaxes(title=ylabel, tickformat=".0%" if percent else None, type="log" if log else None)
     return fig
 
 
@@ -226,4 +235,58 @@ def ruler_figure(rows: List[Mapping[str, Any]], marks: Mapping[str, float]) -> A
         fig.add_vline(x=value, line_dash="dash", line_color=LINE, annotation_text=f"{name} ${value:,.2f}", annotation_position="top")
     fig.update_xaxes(tickprefix="$", rangemode="tozero")
     fig.update_yaxes(categoryorder="array", categoryarray=[row["row"] for row in reversed(rows)], automargin=True)
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# Points: two figures of many companies
+# ---------------------------------------------------------------------------
+def _points(data: Mapping[str, Any]) -> pd.DataFrame:
+    """Companies with both figures that lie inside the picture; ``data["ranges"]`` are its edges."""
+    points = data["points"].dropna(subset=["x", "y"])
+    (left, right), (low, high) = data["ranges"]
+    return points[points["x"].between(left, right) & points["y"].between(low, high)]
+
+
+def points_png(data: Mapping[str, Any], title: str) -> Optional[bytes]:
+    """``data``: ``points`` with x, y and label (empty for an unnamed one), ``names``, ``percent``, ``middle`` and ``ranges`` of both axes."""
+    points = _points(data)
+    if points.empty:
+        return None
+
+    def draw(axes: Any) -> bool:
+        named = points[points["label"] != ""]
+        axes.scatter(points["x"], points["y"], s=16, color=_CHART_COLORS[0], alpha=0.45, linewidths=0)
+        axes.scatter(named["x"], named["y"], s=30, color=_CHART_COLORS[4])
+        for row in named.itertuples():
+            axes.annotate(sanitize_pdf_text(row.label), (row.x, row.y), fontsize=7.5, xytext=(4, 3), textcoords="offset points")
+        axes.axvline(data["middle"][0], color="#777777", linewidth=1, linestyle=":")
+        axes.axhline(data["middle"][1], color="#777777", linewidth=1, linestyle=":")
+        for axis, setter, name, percent, edges in zip((axes.xaxis, axes.yaxis), (axes.set_xlim, axes.set_ylim), data["names"], data["percent"], data["ranges"]):
+            setter(*edges)
+            axis.set_label_text(sanitize_pdf_text(name), fontsize=9)
+            if percent:
+                axis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.0%}"))
+        axes.set_title(sanitize_pdf_text(title), fontsize=11)
+        axes.grid(alpha=0.25)
+        return True
+
+    return _drawn(draw, 4.2)
+
+
+def points_figure(data: Mapping[str, Any]) -> Any:
+    import plotly.graph_objects as go
+
+    fig, points = go.Figure(), _points(data)
+    if points.empty:
+        return fig
+    shapes = [".1%" if percent else ".2f" for percent in data["percent"]]
+    for rows, color, size in ((points[points["label"] == ""], _CHART_COLORS[0], 7), (points[points["label"] != ""], _CHART_COLORS[4], 10)):
+        fig.add_scatter(x=rows["x"], y=rows["y"], mode="markers+text", text=rows["label"], textposition="top center", customdata=rows["name"],
+                        marker={"color": color, "size": size, "opacity": 0.7}, showlegend=False,
+                        hovertemplate=f"%{{customdata}}<br>{data['names'][0]}: %{{x:{shapes[0]}}}<br>{data['names'][1]}: %{{y:{shapes[1]}}}<extra></extra>")
+    fig.add_vline(x=data["middle"][0], line_dash="dot", line_color="#777777")
+    fig.add_hline(y=data["middle"][1], line_dash="dot", line_color="#777777")
+    for update, name, percent, edges in zip((fig.update_xaxes, fig.update_yaxes), data["names"], data["percent"], data["ranges"]):
+        update(title=name, range=list(edges), tickformat=".0%" if percent else None, zeroline=False)
     return fig

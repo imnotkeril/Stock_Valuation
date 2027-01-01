@@ -3,7 +3,7 @@ Reports page.
 
 Entry point: :func:`run_reports_page` (no arguments).
 
-Builds company, valuation, comparison and sector reports with
+Arranges the documents of :mod:`.dossier` and :mod:`.report_templates` and the company and valuation reports of
 :class:`~StockAnalysisSystem.src.utils.export.ReportGenerator` and offers
 them for download as Excel, CSV, JSON, PDF, PowerPoint and HTML. Generated reports
 (including the rendered files) are kept in ``st.session_state`` per report
@@ -20,18 +20,15 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 import pandas as pd
 import streamlit as st
 
-from StockAnalysisSystem.src.config import SECTORS, normalize_sector
-from StockAnalysisSystem.src.industry.universe import (
-    MARKET_BENCHMARK,
-    UNIVERSE,
-    get_sector_companies,
-    get_sector_etf,
-    lookup_company,
-)
+from StockAnalysisSystem.src.config import normalize_sector
+from StockAnalysisSystem.src.industry import sector_metrics as sm
+from StockAnalysisSystem.src.industry.universe import UNIVERSE, lookup_company
+from StockAnalysisSystem.src.models import report_review
 from StockAnalysisSystem.src.models.scenarios import CASES, weighted
 from StockAnalysisSystem.src.navigation import get_active_ticker
-from StockAnalysisSystem.src.pages import dossier, report_builder
+from StockAnalysisSystem.src.pages import dossier, report_builder, report_templates
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import plain_text
+from StockAnalysisSystem.src.pages.comparison.peer_passports import MAX_COMPANIES
 from StockAnalysisSystem.src.utils import journal, report_layout, report_library
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.export import (
@@ -47,20 +44,19 @@ logger = logging.getLogger(__name__)
 
 RESULTS_KEY = "reports_results"
 DEFAULT_TICKER = "AAPL"
-MAX_COMPARISON = 8
 
 #: Report type -> description
 REPORT_TYPES: Dict[str, str] = {
     "Dossier": "Everything the application knows about one company in ten chapters (about 20 pages): the main page, business, industry, "
                "ten years of finances, management, valuation, opinions, risks, what would break the idea, sources.",
     "Passport": "One company on two pages: value, what the price needs, who thinks what, rating, styles, red flags and reports.",
+    "Note": "What one report of a company changed, on two to four pages: results, unusual changes, promises, red flags, our value, the price and brokers.",
+    "Comparison": f"Two to {MAX_COMPANIES} companies side by side on four to eight pages: value, rating, red flags, opinions, metrics of the sector, ten years.",
+    "Sector": "One sector on six to twelve pages: how it earns, its metrics, leaders and laggards, the largest companies, its fund, what usually goes wrong.",
     "Company": "Overview, key metrics, price performance, financial statements, ratios, risk and valuation "
                "for one company.",
     "Valuation": "Sector-specific valuation with every method, assumptions, method details and the DCF "
                  "cash-flow forecast.",
-    "Comparison": "Side-by-side fundamentals, price performance and valuation for up to "
-                  f"{MAX_COMPARISON} companies.",
-    "Sector": "Sector ETF performance against the market plus fundamentals of the sector's largest companies.",
 }
 
 FORMAT_ORDER = ["pdf", "pptx", "excel", "csv", "json", "html"]
@@ -279,45 +275,21 @@ def build_valuation_report(ticker: str, overrides: Optional[Mapping[str, Any]] =
     return report
 
 
-def build_comparison_report(tickers: List[str], include_valuation: bool = True,
-                            include_charts: bool = True) -> Report:
-    companies: Dict[str, Dict[str, Any]] = {}
-    missing = []
-    for ticker in tickers:
-        bundle = load_company(ticker, 1)
-        if not has_data(bundle):
-            missing.append(ticker)
-            continue
-        if include_valuation:
-            bundle["valuation"] = run_valuation(bundle)
-        companies[ticker] = bundle
-    if len(companies) < 2:
-        raise LookupError("At least two companies with available data are needed"
-                          + (f" (no data for {', '.join(missing)})." if missing else "."))
-    report = ReportGenerator().comparison_report(companies, include_charts=include_charts)
-    if missing:
-        report.metadata["missing"] = missing
-    return report
+def build_comparison(tickers: List[str]) -> Report:
+    bar = st.progress(0.0, "Loading the companies ...")
+    try:
+        return report_templates.comparison_document(report_templates.load_peers(tickers), lambda share, name: bar.progress(share, f"Writing: {name} ..."))
+    finally:
+        bar.empty()
 
 
-def build_sector_report(sector: str, count: int = 6, include_valuation: bool = False,
-                        include_charts: bool = True) -> Report:
-    sector = normalize_sector(sector)
-    records = get_sector_companies(sector)[:count]
-    if not records:
-        raise LookupError(f"No companies are listed for the {sector} sector.")
-    companies = []
-    for record in records:
-        bundle = load_company(record["symbol"], 1)
-        entry = {**record, **bundle}
-        if include_valuation and has_data(bundle):
-            entry["valuation"] = run_valuation(bundle)
-        companies.append(entry)
-    etf = get_sector_etf(sector)
-    return ReportGenerator().sector_report(
-        sector, companies, etf_ticker=etf, etf_prices=load_prices(etf, 1) if etf else None,
-        benchmark_ticker=MARKET_BENCHMARK, benchmark_prices=load_prices(MARKET_BENCHMARK, 1),
-        include_charts=include_charts)
+def build_sector(scheme: str, count: int = 12, value: bool = False) -> Report:
+    bar = st.progress(0.0, "Loading the sector ...")
+    try:
+        return report_templates.sector_document(report_templates.load_sector(
+            scheme, load_prices, count, value, lambda share, name: bar.progress(share, f"{name} ...")))
+    finally:
+        bar.empty()
 
 
 def build_dossier(ticker: str, documents: bool = True) -> Report:
@@ -413,6 +385,16 @@ def _passport_form() -> None:
     _render_result("Passport", params)
 
 
+def _note_form() -> None:
+    ticker = _ticker_input("reports_note_ticker")
+    place = st.selectbox("Report", range(report_review.SHOWN), key="reports_note_place",
+                         format_func=lambda n: "The last one" if n == 0 else "The one before the last" if n == 1 else f"{n} reports before the last")
+    params = {"ticker": ticker, "place": place}
+    if st.button("Generate note", type="primary", key="reports_note_generate", disabled=not ticker):
+        _generate("Note", params, lambda: report_templates.note_document(report_templates.load_note(ticker, place)))
+    _render_result("Note", params)
+
+
 def _company_form() -> None:
     ticker = _ticker_input("reports_company_ticker")
     years = st.select_slider("Price history (years)", options=[1, 2, 3, 5], value=3, key="reports_company_years")
@@ -461,37 +443,31 @@ def _comparison_form() -> None:
         st.session_state["reports_comparison_tickers"] = default[:3]
     selected = st.multiselect("Companies", options=symbols, key="reports_comparison_tickers",
                               format_func=lambda s: f"{s} - {names.get(s, s)}",
-                              max_selections=MAX_COMPARISON)
+                              max_selections=MAX_COMPANIES)
     extra_raw = st.text_input("Other tickers (comma separated)", key="reports_comparison_extra",
                               placeholder="e.g. SHOP, ASML")
     extra = [t.strip().upper() for t in str(extra_raw or "").split(",") if t.strip()]
     invalid = [t for t in extra if not _TICKER_PATTERN.match(t)]
     if invalid:
         st.warning("Ignoring invalid tickers: " + ", ".join(invalid))
-    tickers = list(dict.fromkeys(list(selected) + [t for t in extra if t not in invalid]))[:MAX_COMPARISON]
-    cols = st.columns(2)
-    valuation = cols[0].checkbox("Include valuation", value=True, key="reports_comparison_valuation")
-    charts = cols[1].checkbox("Include charts", value=True, key="reports_comparison_charts")
-    params = {"tickers": tickers, "valuation": valuation, "charts": charts}
+    tickers = list(dict.fromkeys(list(selected) + [t for t in extra if t not in invalid]))[:MAX_COMPANIES]
+    params = {"tickers": tickers}
     if len(tickers) < 2:
         st.caption("Select at least two companies.")
-    if st.button("Generate comparison report", type="primary", key="reports_comparison_generate",
-                 disabled=len(tickers) < 2):
-        _generate("Comparison", params, lambda: build_comparison_report(tickers, valuation, charts))
+    st.caption("A company that was not opened today takes about ten seconds.")
+    if st.button("Generate comparison report", type="primary", key="reports_comparison_generate", disabled=len(tickers) < 2):
+        _generate("Comparison", params, lambda: build_comparison(tickers))
     _render_result("Comparison", params)
 
 
 def _sector_form() -> None:
-    sector = st.selectbox("Sector", SECTORS, key="reports_sector_name")
-    available = len(get_sector_companies(sector))
-    count = st.slider("Companies", min_value=2, max_value=max(available, 2), value=min(6, max(available, 2)),
-                      key="reports_sector_count")
-    cols = st.columns(2)
-    valuation = cols[0].checkbox("Include valuations (slower)", value=False, key="reports_sector_valuation")
-    charts = cols[1].checkbox("Include charts", value=True, key="reports_sector_charts")
-    params = {"sector": sector, "count": count, "valuation": valuation, "charts": charts}
+    sector = st.selectbox("Sector", sm.SCHEMES, key="reports_sector_name")
+    count = st.slider("Companies in the list of the largest", min_value=5, max_value=25, value=12, key="reports_sector_count")
+    value = st.toggle("Our value of these companies", value=False, key="reports_sector_valuation",
+                      help="Loads the statements of each company: about five seconds for one that was not opened today.")
+    params = {"sector": sector, "count": count, "valuation": value}
     if st.button("Generate sector report", type="primary", key="reports_sector_generate"):
-        _generate("Sector", params, lambda: build_sector_report(sector, count, valuation, charts))
+        _generate("Sector", params, lambda: build_sector(sector, count, value))
     _render_result("Sector", params)
 
 
@@ -590,8 +566,8 @@ def run_reports_page() -> None:
     st.markdown("Generate analysis reports and download them as PDF, PowerPoint, Excel, CSV, JSON or HTML.")
     report_type = st.radio("Report type", list(REPORT_TYPES), horizontal=True, key="reports_type")
     st.caption(REPORT_TYPES[report_type])
-    forms = {"Dossier": _dossier_form, "Passport": _passport_form, "Company": _company_form, "Valuation": _valuation_form, "Comparison": _comparison_form,
-             "Sector": _sector_form}
+    forms = {"Dossier": _dossier_form, "Passport": _passport_form, "Note": _note_form, "Comparison": _comparison_form, "Sector": _sector_form,
+             "Company": _company_form, "Valuation": _valuation_form}
     try:
         forms[report_type]()
         _render_library()

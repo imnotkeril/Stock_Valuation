@@ -64,7 +64,7 @@ FEATURES = [
     (KNOWN_INVESTORS, "Portfolios of 20 well-known managers by quarter: weights, changes, what several of them hold."),
     (STOCK_SCREENER, "Filter about 130 large caps on live data by sector, size, profitability and valuation."),
     (VALUATION_FILTER, "Rank companies by the upside of their model fair value over the market price."),
-    (REPORTS, "Generate company, valuation, comparison and sector reports as PDF, PowerPoint, Excel, HTML, CSV or JSON."),
+    (REPORTS, "Dossier, passport, note after a report, comparison and sector as PDF, PowerPoint, Excel, HTML, CSV or JSON."),
     (FORECASTING, "Forecasts of revenue, earnings and margins, bull/base/bear scenarios and macro series; price models "
                   "as an experiment."),
 ]

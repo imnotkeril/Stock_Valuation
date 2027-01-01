@@ -42,13 +42,14 @@ import logging
 import math
 import os
 import re
+import struct
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from importlib.util import find_spec
 from pathlib import Path
-from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -647,23 +648,32 @@ if PDF_AVAILABLE:
             self.set_text_color(0, 0, 0)
 
 
-def _pdf_table(pdf: Any, header: Sequence[str], rows: Sequence[Sequence[str]],
-               first_col_wider: bool = True) -> None:
+#: Width (mm) a word can claim for its column, and a cell that stays on one line when there is room
+_LONGEST_WORD, _LONGEST_LINE = 26.0, 125.0
+
+
+def _column_widths(lines: Sequence[Sequence[str]], measure: Callable[[str], float], width: float) -> Tuple[float, ...]:
+    """Widths (mm) that keep words whole; what is left goes to the columns with long text, then to all alike."""
+    cells = [[str(line[i]) for line in lines] for i in range(len(lines[0]))]
+    least = [min(max((measure(word) for cell in column for word in cell.split()), default=1), _LONGEST_WORD) + 3 for column in cells]
+    more = [max(min(max(map(measure, column)), _LONGEST_LINE) + 3 - need, 0) for column, need in zip(cells, least)]
+    left = max(width - sum(least), 0)
+    share = min(left / sum(more), 1) if sum(more) else 0
+    even = (left - share * sum(more)) / len(cells)
+    return tuple(need + share * extra + even for need, extra in zip(least, more))
+
+
+def _pdf_table(pdf: Any, header: Sequence[str], rows: Sequence[Sequence[str]]) -> None:
     n_cols = len(header)
     if n_cols == 0:
         return
-    longest = [max(len(str(row[i])) for row in [header, *rows]) for i in range(n_cols)]
-    if max(longest) > LONG_CELL and n_cols > 1:  # sentences: the width follows the length of the text
-        words = [max(len(word) for row in [header, *rows] for word in str(row[i]).split() or [""]) for i in range(n_cols)]
-        col_widths: Tuple[float, ...] = tuple(float(max(min(size, 70), 1.7 * min(word, 14), 10)) for size, word in zip(longest, words))
-    elif first_col_wider and n_cols > 1:
-        col_widths = tuple([2.2] + [1.0] * (n_cols - 1))
-    else:
-        col_widths = tuple([1.0] * n_cols)
     font_size = 9 if n_cols <= 5 else 8 if n_cols <= 7 else 7 if n_cols <= _PDF_MAX_COLS else 6
     pdf.set_font(pdf.family, size=font_size)
     data = [[pdf.clean(h) for h in header]] + [[pdf.clean(c) for c in row] for row in rows]
-    with pdf.table(col_widths=col_widths, first_row_as_headings=True, line_height=font_size * 0.5,
+    pdf.set_font(pdf.family, "B", font_size)  # the headings are the widest
+    widths = _column_widths(data, pdf.get_string_width, pdf.epw)
+    pdf.set_font(pdf.family, size=font_size)
+    with pdf.table(col_widths=widths, first_row_as_headings=True, line_height=font_size * 0.5,
                    text_align="LEFT", cell_fill_color=(245, 245, 245), cell_fill_mode="ROWS",
                    repeat_headings=1) as table:
         for cells in data:
@@ -693,11 +703,19 @@ def _pdf_contents(pdf: Any, outline: Sequence[Any]) -> None:
         pdf.cell(15, 7, str(item.page_number), border="B", align="R", link=link, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
 
-def _pdf_room(section: ReportSection) -> float:
+def _picture_height(png: bytes, width: float) -> float:
+    """Height (mm) of a PNG picture drawn with ``width``."""
+    across, down = struct.unpack(">II", png[16:24])
+    return width * down / across
+
+
+def _pdf_room(section: ReportSection, width: float) -> float:
     """Height (mm) a heading needs below it, so that it does not stand alone at the end of a page."""
-    if section.text or section.metrics or section.table is not None:
-        return 40
-    return 100 if section.image else 15 + _pdf_room(section.parts[0]) if section.parts else 40
+    if section.metrics or section.table is not None:
+        return 45
+    if section.image:
+        return 30 + sum(5 * (len(text) // 100 + 1) + 1 for text in section.text) + _picture_height(section.image, width)
+    return 15 + _pdf_room(section.parts[0], width) if section.parts and not section.text else 40
 
 
 def _pdf_heading(pdf: Any, text: str, level: int = 1, outline: bool = False, room: float = 40) -> None:
@@ -708,7 +726,7 @@ def _pdf_heading(pdf: Any, text: str, level: int = 1, outline: bool = False, roo
         pdf.start_section(pdf.clean(text), level=max(level - 1, 0))
     pdf.set_font(pdf.family, "B", size)
     pdf.set_text_color(*pdf.accent)
-    pdf.multi_cell(0, size * 0.55, pdf.clean(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+    pdf.multi_cell(0, size * 0.55, pdf.clean(text), align="L", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.set_text_color(0, 0, 0)
     pdf.ln(1)
 
@@ -730,7 +748,7 @@ def _pdf_source(pdf: Any, text: str, link: str = "") -> None:
 def _pdf_image(pdf: Any, png: bytes, caption: str = "") -> None:
     try:
         width = pdf.epw
-        if pdf.get_y() > pdf.h - 90:
+        if pdf.get_y() + _picture_height(png, width) > pdf.h - pdf.b_margin:
             pdf.add_page()
         pdf.image(io.BytesIO(png), w=width)
         if caption:
@@ -843,7 +861,7 @@ def tornado_chart_png(table: pd.DataFrame, base: float, bars: int = 8) -> Option
 class ChartSpec:
     """One chart of a report, drawn as a picture (PDF, PPTX) or as an interactive figure (HTML)."""
 
-    kind: str  # line, bar, tornado; bars, rows, ruler (see utils.report_charts)
+    kind: str  # line, bar, tornado; bars, rows, ruler, points (see utils.report_charts)
     data: Any
     title: str = ""
     ylabel: str = ""
@@ -854,15 +872,18 @@ class ChartSpec:
     lines: Sequence[str] = ()  # bars: columns drawn as lines
     marks: Mapping[str, float] = field(default_factory=dict)  # bars, rows, ruler: dashed lines at these values
     prefix: str = ""  # rows: unit before the figures
+    log: bool = False  # bars: a scale of equal percentages
 
     def png(self) -> Optional[bytes]:
-        if self.kind in ("bars", "rows", "ruler"):
+        if self.kind in ("bars", "rows", "ruler", "points"):
             if not CHARTS_AVAILABLE:
                 return None
             from StockAnalysisSystem.src.utils import report_charts as rc
 
             if self.kind == "bars":
-                return rc.bars_png(self.data, self.title, self.ylabel, self.percent, self.stacked, self.lines, self.marks)
+                return rc.bars_png(self.data, self.title, self.ylabel, self.percent, self.stacked, self.lines, self.marks, self.log)
+            if self.kind == "points":
+                return rc.points_png(self.data, self.title)
             if self.kind == "rows":
                 return rc.rows_png(self.data, self.title, self.ylabel, self.percent, self.prefix, self.marks)
             return rc.ruler_png(self.data, self.title, self.marks)
@@ -877,11 +898,13 @@ class ChartSpec:
         import plotly.graph_objects as go
 
         fig = go.Figure()
-        if self.kind in ("bars", "rows", "ruler"):
+        if self.kind in ("bars", "rows", "ruler", "points"):
             from StockAnalysisSystem.src.utils import report_charts as rc
 
             if self.kind == "bars":
-                fig = rc.bars_figure(self.data, self.ylabel, self.percent, self.stacked, self.lines, self.marks)
+                fig = rc.bars_figure(self.data, self.ylabel, self.percent, self.stacked, self.lines, self.marks, self.log)
+            elif self.kind == "points":
+                fig = rc.points_figure(self.data)
             elif self.kind == "rows":
                 fig = rc.rows_figure(self.data, self.ylabel, self.percent, self.prefix, self.marks)
             else:
@@ -1217,12 +1240,12 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
         _pdf_heading(pdf, "Contents", level=1)
         pdf.insert_toc_placeholder(_pdf_contents, reset_page_indices=False)
     for section, level in report.blocks():
-        _pdf_heading(pdf, section.title, level=level, outline=True, room=_pdf_room(section))
+        _pdf_heading(pdf, section.title, level=level, outline=True, room=_pdf_room(section, pdf.epw))
         for text in section.text:
             _pdf_paragraph(pdf, text)
         if section.metrics:
             rows = [[label, value] for label, value in section.formatted_metrics().items()]
-            _pdf_table(pdf, ["Metric", "Value"], rows, first_col_wider=True)
+            _pdf_table(pdf, ["Metric", "Value"], rows)
         table = section.display_table()
         if table is not None:
             max_cols = (WIDE_COLS if section.wide else _PDF_MAX_COLS) - int(section.table_index)
@@ -1231,7 +1254,7 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
             header = ([table.index.name or ""] if section.table_index else []) + [str(c) for c in table.columns]
             rows = [([str(idx)] if section.table_index else []) + list(map(str, row))
                     for idx, row in zip(table.index, table.itertuples(index=False, name=None))]
-            _pdf_table(pdf, header, rows, first_col_wider=section.table_index)
+            _pdf_table(pdf, header, rows)
             if truncated:
                 _pdf_paragraph(pdf, "Table truncated - see the Excel or CSV export for all data.", size=8,
                                style="I")
@@ -1240,8 +1263,9 @@ def to_pdf_bytes(data: Any, title: Optional[str] = None) -> bytes:
         if section.source:
             _pdf_source(pdf, section.source, section.link)
     if report.disclaimer:
-        pdf.ln(4)
-        _pdf_paragraph(pdf, report.disclaimer, size=8, style="I")
+        pdf.ln(2)
+        with pdf.unbreakable() as whole:
+            _pdf_paragraph(whole, report.disclaimer, size=8, style="I")
     return bytes(pdf.output())
 
 
@@ -1524,20 +1548,6 @@ def _statement_formats(frame: pd.DataFrame) -> Dict[str, str]:
     return {"*": "money"}
 
 
-def normalized_prices(price_map: Mapping[str, Optional[pd.DataFrame]]) -> pd.DataFrame:
-    """Close prices rebased to 100 at the first common date (columns = tickers)."""
-    closes = {ticker: _close_series(prices) for ticker, prices in price_map.items()}
-    closes = {t: s for t, s in closes.items() if not s.empty}
-    if not closes:
-        return pd.DataFrame()
-    frame = pd.DataFrame(closes).sort_index().ffill().dropna()
-    if frame.empty:
-        return frame
-    frame = frame / frame.iloc[0] * 100
-    frame.index.name = "Date"
-    return frame
-
-
 # ---------------------------------------------------------------------------
 # Report builders
 # ---------------------------------------------------------------------------
@@ -1630,163 +1640,6 @@ class ReportGenerator:
         if price_data is not None:
             report.add_section(self._performance_section(ticker, price_data, charts=False))
         report.data = {"ticker": ticker, "valuation": _valuation_payload(valuation)}
-        return report
-
-    def comparison_report(self, companies: Mapping[str, Mapping[str, Any]],
-                          include_charts: Optional[bool] = None) -> Report:
-        """
-        Side-by-side comparison.
-
-        Args:
-            companies: ``{ticker: {"company_info", "financial_data", "price_data", "valuation"}}``
-                (every entry optional).
-        """
-        charts = self.include_charts if include_charts is None else (include_charts and CHARTS_AVAILABLE)
-        tickers = [t.upper() for t in companies]
-        report = Report(title=f"Company Comparison - {', '.join(tickers)}", report_type="comparison",
-                        subtitle=f"{len(tickers)} companies", metadata={"tickers": tickers})
-        metric_rows, perf_rows, val_rows = {}, {}, {}
-        for ticker, bundle in companies.items():
-            bundle = bundle or {}
-            info = dict(bundle.get("company_info") or (bundle.get("financial_data") or {}).get("company_info") or {})
-            metrics = key_metrics(bundle.get("financial_data"), info)
-            metric_rows[ticker.upper()] = {"Name": info.get("name") or ticker.upper(),
-                                           "Sector": info.get("sector") or "N/A",
-                                           **{KEY_METRIC_LABELS[k][0]: metrics.get(k) for k in _COMPARISON_KEYS}}
-            perf = price_performance(bundle.get("price_data"))
-            perf_rows[ticker.upper()] = {PERFORMANCE_LABELS[k][0]: perf.get(k) for k in _PERF_KEYS}
-            valuation = bundle.get("valuation")
-            if valuation:
-                val_rows[ticker.upper()] = _valuation_row(valuation)
-        metrics_table = pd.DataFrame.from_dict(metric_rows, orient="index").rename_axis("Ticker")
-        report.add_section(ReportSection(
-            "Fundamentals", table=metrics_table, table_index=True, sheet_name="Fundamentals",
-            table_formats={"Name": "text", "Sector": "text",
-                           **{KEY_METRIC_LABELS[k][0]: KEY_METRIC_LABELS[k][1] for k in _COMPARISON_KEYS}},
-            text=_comparison_highlights(metrics_table)))
-        perf_table = pd.DataFrame.from_dict(perf_rows, orient="index").rename_axis("Ticker")
-        if perf_table.notna().any().any():
-            prices = normalized_prices({t: (b or {}).get("price_data") for t, b in companies.items()})
-            chart = ChartSpec("line", {c: prices[c] for c in prices.columns}, "Relative price performance",
-                              ylabel="Indexed (start = 100)") if charts and not prices.empty else None
-            report.add_section(ReportSection(
-                "Price Performance", table=perf_table, table_index=True, sheet_name="Performance",
-                table_formats={PERFORMANCE_LABELS[k][0]: PERFORMANCE_LABELS[k][1] for k in _PERF_KEYS},
-                chart=chart, image_caption="Close prices rebased to 100 at the first common date."))
-            if not prices.empty:
-                report.appendix["Normalized Prices"] = prices
-        if val_rows:
-            val_table = pd.DataFrame.from_dict(val_rows, orient="index").rename_axis("Ticker")
-            report.add_section(ReportSection("Valuation", table=val_table, table_index=True, sheet_name="Valuation",
-                                             table_formats=_VALUATION_ROW_FORMATS))
-        report.data = {"tickers": tickers,
-                       "valuations": {t.upper(): _valuation_payload((b or {}).get("valuation"))
-                                      for t, b in companies.items() if (b or {}).get("valuation")}}
-        return report
-
-    def sector_report(self, sector: str, companies: Sequence[Mapping[str, Any]],
-                      etf_ticker: Optional[str] = None, etf_prices: Optional[pd.DataFrame] = None,
-                      benchmark_ticker: str = "SPY", benchmark_prices: Optional[pd.DataFrame] = None,
-                      include_charts: Optional[bool] = None) -> Report:
-        """
-        Sector overview.
-
-        Args:
-            sector: Canonical sector name.
-            companies: Records with ``symbol``, ``name``, ``subsector`` and
-                optionally ``company_info``, ``financial_data``,
-                ``price_data`` and ``valuation``.
-            etf_ticker / etf_prices: Sector ETF benchmark.
-            benchmark_ticker / benchmark_prices: Broad market benchmark.
-        """
-        charts = self.include_charts if include_charts is None else (include_charts and CHARTS_AVAILABLE)
-        report = Report(title=f"{sector} Sector Report", report_type="sector",
-                        subtitle=f"{len(companies)} companies" + (f" | benchmark ETF {etf_ticker}" if etf_ticker else ""),
-                        metadata={"sector": sector, "etf": etf_ticker})
-        etf_perf = price_performance(etf_prices)
-        bench_perf = price_performance(benchmark_prices)
-        overview = ReportSection("Sector Performance")
-        if etf_perf["last_price"] is not None:
-            for key in ("last_price", "return_1m", "return_3m", "return_6m", "return_1y", "volatility",
-                        "max_drawdown"):
-                label, kind = PERFORMANCE_LABELS[key]
-                overview.metrics[f"{etf_ticker} {label}"] = etf_perf[key]
-                overview.metric_formats[f"{etf_ticker} {label}"] = kind
-            if bench_perf["return_1y"] is not None and etf_perf["return_1y"] is not None:
-                overview.metrics[f"{benchmark_ticker} 1Y Return"] = bench_perf["return_1y"]
-                overview.metrics["Relative 1Y Performance"] = etf_perf["return_1y"] - bench_perf["return_1y"]
-                overview.metric_formats.update({f"{benchmark_ticker} 1Y Return": "pct",
-                                                "Relative 1Y Performance": "pct"})
-                verb = "outperformed" if etf_perf["return_1y"] >= bench_perf["return_1y"] else "underperformed"
-                overview.text.append(
-                    f"Over the last year {etf_ticker} returned {format_value(etf_perf['return_1y'], 'pct')} and "
-                    f"{verb} {benchmark_ticker} ({format_value(bench_perf['return_1y'], 'pct')}).")
-            if charts:
-                series = {etf_ticker or sector: _close_series(etf_prices)}
-                if benchmark_prices is not None:
-                    series[benchmark_ticker] = _close_series(benchmark_prices)
-                overview.set_chart(ChartSpec("line", series, f"{sector} vs market", normalize=True),
-                                   "Close prices rebased to 100.")
-        else:
-            overview.text.append("Sector ETF price data is not available.")
-        report.add_section(overview)
-
-        rows = {}
-        for record in companies:
-            symbol = str(record.get("symbol") or record.get("ticker") or "").upper()
-            if not symbol:
-                continue
-            info = dict(record.get("company_info") or {})
-            metrics = key_metrics(record.get("financial_data"), info)
-            perf = price_performance(record.get("price_data"))
-            row = {"Name": record.get("name") or info.get("name") or symbol,
-                   "Subsector": record.get("subsector") or info.get("industry") or "N/A",
-                   "Market Cap": metrics.get("market_cap"), "Price": perf.get("last_price") or metrics.get("price"),
-                   "1Y Return": perf.get("return_1y"), "Revenue": metrics.get("revenue"),
-                   "Net Margin": metrics.get("net_margin"), "ROE": metrics.get("roe"), "P/E": metrics.get("pe_ratio"),
-                   "EV/EBITDA": metrics.get("ev_to_ebitda")}
-            valuation = record.get("valuation")
-            if valuation:
-                row["Fair Value"] = to_float(valuation.get("value_per_share"))
-                row["Upside (%)"] = to_float(valuation.get("potential_upside"))
-                row["Price vs model"] = (valuation.get("recommendation") or {}).get("label", "N/A")
-            rows[symbol] = row
-        if rows:
-            table = pd.DataFrame.from_dict(rows, orient="index").rename_axis("Ticker")
-            if "Market Cap" in table and table["Market Cap"].notna().any():
-                table = table.sort_values("Market Cap", ascending=False, na_position="last")
-            formats = {"Name": "text", "Subsector": "text", "Market Cap": "money", "Price": "price",
-                       "1Y Return": "pct", "Revenue": "money", "Net Margin": "pct", "ROE": "pct",
-                       "P/E": "multiple", "EV/EBITDA": "multiple", "Fair Value": "price",
-                       "Upside (%)": "pct_points", "Price vs model": "text"}
-            chart = None
-            if charts and table["1Y Return"].notna().any():
-                chart = ChartSpec("bar", table["1Y Return"].dropna().to_dict(), "1-year price return", percent=True)
-            report.add_section(ReportSection("Companies", table=table, table_index=True, table_formats=formats,
-                                             chart=chart, sheet_name="Companies"))
-            aggregates = ReportSection("Sector Aggregates")
-            numeric = {"Total Market Cap": ("Market Cap", "sum", "money"),
-                       "Median P/E": ("P/E", "median", "multiple"),
-                       "Median Net Margin": ("Net Margin", "median", "pct"),
-                       "Median ROE": ("ROE", "median", "pct"),
-                       "Median 1Y Return": ("1Y Return", "median", "pct"),
-                       "Median Upside (%)": ("Upside (%)", "median", "pct_points")}
-            for label, (column, how, kind) in numeric.items():
-                if column in table and pd.to_numeric(table[column], errors="coerce").notna().any():
-                    values = pd.to_numeric(table[column], errors="coerce").replace([np.inf, -np.inf], np.nan)
-                    aggregates.metrics[label] = float(getattr(values, how)())
-                    aggregates.metric_formats[label] = kind
-            best = pd.to_numeric(table["1Y Return"], errors="coerce").dropna()
-            if not best.empty:
-                aggregates.text.append(f"Best 1Y performer: {best.idxmax()} ({format_value(best.max(), 'pct')}); "
-                                       f"weakest: {best.idxmin()} ({format_value(best.min(), 'pct')}).")
-            report.add_section(aggregates)
-        closes = {r.get("symbol"): r.get("price_data") for r in companies if r.get("price_data") is not None}
-        prices = normalized_prices(closes)
-        if not prices.empty:
-            report.appendix["Normalized Prices"] = prices
-        report.data = {"sector": sector, "etf": etf_ticker, "etf_performance": etf_perf,
-                       "benchmark_performance": bench_perf}
         return report
 
     def from_data(self, data: Any, title: Optional[str] = None, report_type: str = "custom") -> Report:
@@ -2074,22 +1927,6 @@ class ReportGenerator:
         return sections
 
 
-_COMPARISON_KEYS = ("price", "market_cap", "revenue", "revenue_growth", "gross_margin", "operating_margin",
-                    "net_margin", "roe", "debt_to_equity", "pe_ratio", "ps_ratio", "ev_to_ebitda", "fcf_yield",
-                    "dividend_yield")
-_PERF_KEYS = ("return_1m", "return_3m", "return_6m", "return_1y", "volatility", "max_drawdown")
-_VALUATION_ROW_FORMATS = {"Model": "text", "Current Price": "price", "Fair Value": "price",
-                          "Upside (%)": "pct_points", "Price vs model": "text"}
-
-
-def _valuation_row(valuation: Mapping[str, Any]) -> Dict[str, Any]:
-    return {"Model": valuation.get("model") or "N/A",
-            "Current Price": to_float(valuation.get("current_price")),
-            "Fair Value": to_float(valuation.get("value_per_share")),
-            "Upside (%)": to_float(valuation.get("potential_upside")),
-            "Price vs model": (valuation.get("recommendation") or {}).get("label", "N/A")}
-
-
 def _valuation_payload(valuation: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
     return dict(valuation) if valuation else {}
 
@@ -2097,21 +1934,6 @@ def _valuation_payload(valuation: Optional[Mapping[str, Any]]) -> Dict[str, Any]
 def _subtitle(info: Mapping[str, Any]) -> str:
     parts = [str(info[k]) for k in ("sector", "industry", "exchange") if info.get(k) not in (None, "", "N/A")]
     return " | ".join(parts)
-
-
-def _comparison_highlights(table: pd.DataFrame) -> List[str]:
-    notes = []
-    for label, kind, best in (("Net Margin", "pct", "max"), ("Revenue Growth (YoY)", "pct", "max"),
-                              ("P/E", "multiple", "min"), ("Return on Equity", "pct", "max")):
-        if label not in table:
-            continue
-        column = pd.to_numeric(table[label], errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
-        if len(column) < 2:
-            continue
-        ticker = column.idxmax() if best == "max" else column.idxmin()
-        word = "Highest" if best == "max" else "Lowest"
-        notes.append(f"{word} {label}: {ticker} ({format_value(column[ticker], kind)}).")
-    return notes
 
 
 # ---------------------------------------------------------------------------

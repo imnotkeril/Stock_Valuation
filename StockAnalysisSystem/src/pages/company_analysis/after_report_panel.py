@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 import streamlit as st
@@ -88,6 +88,18 @@ def _year_ago(page: Page) -> Optional[float]:
     return to_float(near.iloc[0]["reported"]) if len(near) else None
 
 
+def estimate_text(page: Page) -> str:
+    """Earnings per share against the average estimate and against the year before."""
+    row = page.now.reaction
+    if row is None:
+        return f"{NO}no earnings date of Yahoo Finance fits this report."
+    expected, reported, before = to_float(row["estimate"]), to_float(row["reported"]), _year_ago(page)
+    against = "no estimate is stored" if expected is None else f"expected {expected:.2f}"
+    size = f", {to_float(row['surprise']):+.1f}%" if expected is not None and to_float(row["surprise"]) is not None else ""
+    ago = f"; a year before {before:.2f}" if before is not None else ""
+    return f"Earnings per share {reported:.2f}, {against}{size}{ago}."
+
+
 def _render_results(page: Page) -> None:
     found = review.results(page.figures, page.report)
     shown = [(name, found[key]) for key, name in (("quarter", "The quarter"), ("year", "The fiscal year")) if found[key]]
@@ -98,15 +110,7 @@ def _render_results(page: Page) -> None:
         column.dataframe(results_table(lines), hide_index=True, width="stretch", key=f"{KEY}results_{name}")
     if found["year"] and not found["quarter"] and page.report.filed:
         st.caption("The last quarter is the year less nine months. It is left out because one of the two is missing or was restated.")
-    row = page.now.reaction
-    if row is None:
-        st.markdown(f"**Against estimates.** {NO}no earnings date of Yahoo Finance fits this report.")
-    else:
-        expected, reported, before = to_float(row["estimate"]), to_float(row["reported"]), _year_ago(page)
-        against = "no estimate is stored" if expected is None else f"expected {expected:.2f}"
-        size = f", {to_float(row['surprise']):+.1f}%" if expected is not None and to_float(row["surprise"]) is not None else ""
-        ago = f"; a year before {before:.2f}" if before is not None else ""
-        st.markdown(f"**Against estimates.** Earnings per share {reported:.2f}, {against}{size}{ago}.")
+    st.markdown(f"**Against estimates.** {estimate_text(page)}")
     st.caption("Earnings per share are counted as analysts count them, mostly without one-off items. Free sources keep no earlier "
                "estimates of revenue, so revenue stands only against last year.")
 
@@ -114,6 +118,12 @@ def _render_results(page: Page) -> None:
 # ---------------------------------------------------------------------------
 # 2. Unusual changes
 # ---------------------------------------------------------------------------
+def deviation_table(found: Sequence[review.Deviation]) -> pd.DataFrame:
+    return pd.DataFrame([{
+        "Figure": d.metric.name, "Report before": d.metric.show(d.before), "This report": d.metric.show(d.now),
+        "Change": d.show_change(), "Times the usual change": round(d.times, 1), "How it is counted": d.metric.formula} for d in found])
+
+
 def _render_deviations(page: Page) -> None:
     found = review.deviations(page.figures, page.report)
     if not found:
@@ -121,10 +131,8 @@ def _render_deviations(page: Page) -> None:
         return
     if found[0].times < 1.5:
         st.markdown("Nothing changed much more than usual.")
-    st.dataframe(pd.DataFrame([{
-        "Figure": d.metric.name, "Report before": d.metric.show(d.before), "This report": d.metric.show(d.now),
-        "Change": d.show_change(), "Times the usual change": round(d.times, 1), "How it is counted": d.metric.formula} for d in found]),
-        hide_index=True, width="stretch", key=f"{KEY}deviations",
+    st.dataframe(
+        deviation_table(found), hide_index=True, width="stretch", key=f"{KEY}deviations",
         column_config={"Times the usual change": st.column_config.NumberColumn(format="%.1f")})
     st.caption(f"Revenue, profit and cash cover twelve months. The usual change is the middle one of up to {review.NORM_REPORTS} earlier reports of "
                "this company. A large number says that something moved, not whether that is good.")
@@ -133,17 +141,23 @@ def _render_deviations(page: Page) -> None:
 # ---------------------------------------------------------------------------
 # 3. Promises
 # ---------------------------------------------------------------------------
-def _render_promises(page: Page) -> None:
+def find_promises(page: Page) -> Tuple[Optional[review.Promises], str]:
+    """What was said before and what is said now, or why it is not known."""
     release = page.now.release
     if release is None:
-        st.caption(f"{NO}no results release (form 8-K, item 2.02) was found between the end of the period and the report.")
-        return
+        return None, "no results release (form 8-K, item 2.02) was found between the end of the period and the report."
     releases, record = read_releases(page.ticker)
     full = next((r for r in releases if r["url"] == release["url"]), None)
     if full is None or full["exhibits"] is None:
-        st.caption(f"{NO}the release could not be loaded.")
+        return None, "the release could not be loaded."
+    return review.promises(full, record), ""
+
+
+def _render_promises(page: Page) -> None:
+    found, problem = find_promises(page)
+    if found is None:
+        st.caption(f"{NO}{problem}")
         return
-    found = review.promises(full, record)
     st.markdown("**Said before, came now**")
     if found.due:
         st.dataframe(record_table(found.due), hide_index=True, width="stretch", key=f"{KEY}due",
@@ -220,19 +234,31 @@ def _render_flags(page: Page) -> None:
 # ---------------------------------------------------------------------------
 # 6. Fair value
 # ---------------------------------------------------------------------------
-def _render_value(page: Page) -> None:
-    move = review.value_move(history_store.history(page.ticker), page.now.published, page.earlier and page.earlier.published,
+def value_move(page: Page) -> review.ValueMove:
+    return review.value_move(history_store.history(page.ticker), page.now.published, page.earlier and page.earlier.published,
                              page.later and page.later.published)
+
+
+def value_lines(page: Page) -> List[str]:
+    """Our value before and after the results and what else changed between the two days."""
+    move, lines = value_move(page), []
     for label, side in (("Before", move.before), ("After", move.after)):
         if side:
             value, price = (plain_text(fmt_price(side[column])) for column in ("fair_value", "price"))
-            st.markdown(f"{label}: **{value}** on {_day(side['day'])}, price {price}")
+            lines.append(f"{label}: **{value}** on {_day(side['day'])}, price {price}")
         else:
-            st.markdown(f"{label}: {NO}the application stored no value of this company in that time.")
+            lines.append(f"{label}: {NO}the application stored no value of this company in that time.")
     if move.change is not None:
-        st.markdown(f"Move: **{fmt_pct(move.change, signed=True)}**. " + (
+        lines.append(f"Move: **{fmt_pct(move.change, signed=True)}**. " + (
             f"Besides the report, {'; '.join(move.reasons())}." if move.reasons() else
             "Method, model and risk-free rate stayed the same, so it comes from new figures, estimates and market data."))
+    return lines
+
+
+def _render_value(page: Page) -> None:
+    for line in value_lines(page):
+        st.markdown(line)
+    move = value_move(page)
     if move.after and not move.settled:
         st.caption(f"The value after is from {move.after['waited']} days after the results. Yahoo Finance may show the new statements "
                    "later, so it can still rest on the old ones.")
@@ -242,6 +268,16 @@ def _render_value(page: Page) -> None:
 # ---------------------------------------------------------------------------
 # 7. Brokers and 8. price
 # ---------------------------------------------------------------------------
+def broker_text(page: Page, found: pd.DataFrame) -> str:
+    """How many raised and cut their target, from :func:`review.broker_moves`."""
+    if found.empty:
+        return f"No broker wrote about the company from {_day(page.now.published)} to two weeks after."
+    changed = found.loc[found["change"].abs() > 1e-9, "change"]
+    up = int((changed > 0).sum())
+    return (f"**{up}** raised and **{len(changed) - up}** cut their target; {found['firm'].nunique()} firms wrote."
+            + (f" Middle change: {fmt_pct(changed.median(), signed=True)}." if len(changed) else ""))
+
+
 def _render_brokers(page: Page) -> None:
     history = load_brokers(page.ticker)["history"]
     published = page.now.published
@@ -249,13 +285,8 @@ def _render_brokers(page: Page) -> None:
         st.caption(f"{NO}{'no statement of a broker is known' if history.empty else 'the day of the results is unknown'}.")
         return
     found = review.broker_moves(history, published)
-    changed = found[found["change"].notna() & (found["change"].abs() > 1e-9)]
-    if found.empty:
-        st.markdown(f"No broker wrote about the company from {_day(published)} to two weeks after.")
-    else:
-        up, middle = int((changed["change"] > 0).sum()), changed["change"].median()
-        st.markdown(f"**{up}** raised and **{len(changed) - up}** cut their target; {found['firm'].nunique()} firms wrote."
-                    + (f" Middle change: {fmt_pct(middle, signed=True)}." if len(changed) else ""))
+    st.markdown(broker_text(page, found))
+    if len(found):
         st.dataframe(pd.DataFrame({
             "Date": found["date"].dt.strftime("%Y-%m-%d"), "Firm": found["firm"], "Grade": found["grade"],
             "Old target": found["old_target"], "New target": found["target"], "Change (%)": found["change"] * 100}),
@@ -286,6 +317,11 @@ def _render_price(page: Page) -> None:
 # ---------------------------------------------------------------------------
 # 9. Idea
 # ---------------------------------------------------------------------------
+def idea_gap(page: Page, idea: journal.Idea) -> str:
+    """Why an idea has no states for this report."""
+    return "the idea was written after this report." if page.report.filed and idea.created[:10] > page.report.filed else "the idea was not checked against this report."
+
+
 def _render_ideas(page: Page, today: Callable[[], Optional[Dict[str, Any]]]) -> None:
     try:
         ideas = journal.ideas(page.ticker)
@@ -300,8 +336,7 @@ def _render_ideas(page: Page, today: Callable[[], Optional[Dict[str, Any]]]) -> 
     for idea, states in found:
         st.markdown(f"**Idea of {_day(idea.created)}**" + ("" if idea.open else f", closed {_day(idea.closed)}: {idea.outcome}"))
         if states.empty:
-            st.caption(f"{NO}" + ("the idea was written after this report." if page.report.filed and idea.created[:10] > page.report.filed
-                                  else "the idea was not checked against this report."))
+            st.caption(f"{NO}{idea_gap(page, idea)}")
             continue
         st.dataframe(pd.DataFrame({"Condition": states["text"], "State": states["state"], "Figure": states["figure"]})
                      .style.map(lambda s: STYLES.get(s, ""), subset=["State"]), hide_index=True, width="stretch", key=f"{KEY}idea_{idea.id}")
@@ -330,28 +365,38 @@ def _header(moment: Moment) -> str:
     return f"{report.label}: {', '.join(parts)}"
 
 
+def load_moments(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any]) -> Tuple[Figures, List[Moment], pd.DataFrame]:
+    """The reports that can be looked at and one more, newest first, with their releases and earnings dates."""
+    figures = _figures(ticker, financial_data, company_info)
+    reports = figures.reports(review.SHOWN + 1)
+    if not reports:
+        return figures, [], pd.DataFrame()
+    reactions = load_events(ticker, canonical_sector(company_info, financial_data))["reactions"]
+    releases = guidance.list_releases(ticker)
+    return figures, [review.match(report, releases, reactions) for report in reports], reactions
+
+
+def page_of(ticker: str, figures: Figures, moments: Sequence[Moment], reactions: pd.DataFrame, place: int) -> Page:
+    return Page(ticker, figures, moments[place], moments[place + 1] if place + 1 < len(moments) else None, moments[place - 1] if place else None, reactions)
+
+
 def render_after_report(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any], price_data: pd.DataFrame,
                         **_: Any) -> None:
     """Nine parts about one report; each says why it has no data and never shows figures of another report instead."""
     st.subheader("After the report")
-    figures = _figures(ticker, financial_data, company_info)
-    reports = figures.reports(review.SHOWN + 1)
-    if not reports:
+    figures, moments, reactions = load_moments(ticker, financial_data, company_info)
+    if not moments:
         st.info("No report of this company could be read.", icon=":material/info:")
         return
     if sec_edgar.refused():
         st.info("SEC refuses requests for the moment, so parts may be missing. Try again in about ten minutes.", icon=":material/cloud_off:")
-    reactions = load_events(ticker, canonical_sector(company_info, financial_data))["reactions"]
-    releases = guidance.list_releases(ticker)
-    moments = [review.match(report, releases, reactions) for report in reports]
     labels = [m.report.label for m in moments[: review.SHOWN]]
     chosen = st.selectbox("Report", labels, key=f"{KEY}report_{ticker}")
     place = labels.index(chosen)
-    page = Page(ticker, figures, moments[place], moments[place + 1] if place + 1 < len(moments) else None,
-                moments[place - 1] if place else None, reactions)
+    page = page_of(ticker, figures, moments, reactions, place)
     st.markdown(_header(page.now))
     if not place:
-        _note_newer(page.now, releases)
+        _note_newer(page.now, guidance.list_releases(ticker))
 
     def today() -> Optional[Dict[str, Any]]:
         """Price and our value for conditions about the price; they need full years."""

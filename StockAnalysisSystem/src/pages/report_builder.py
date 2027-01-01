@@ -10,6 +10,8 @@ from StockAnalysisSystem.src.utils import report_layout
 from StockAnalysisSystem.src.utils.export import DEFAULT_COLOR, Branding, Report
 
 NO_TEMPLATE = "All sections"
+#: Documents of a few pages start without a table of contents
+SHORT = ("Passport", "Note")
 
 
 def first_layout(report_type: str, report: Report, template: str = NO_TEMPLATE) -> Dict[str, Any]:
@@ -18,7 +20,7 @@ def first_layout(report_type: str, report: Report, template: str = NO_TEMPLATE) 
     saved = report_layout.templates(report_type).get(template)
     sections = [t for t in saved["sections"] if t in titles] if saved else titles
     return {"template": template if saved else NO_TEMPLATE, "sections": sections or titles,
-            "contents": bool(saved.get("contents")) if saved else True, "interactive": True,
+            "contents": bool(saved.get("contents")) if saved else report_type not in SHORT, "interactive": True,
             "conclusions": report_layout.draft_conclusions(report), "comments": {}}
 
 
@@ -55,7 +57,7 @@ def _message(prefix: str, kind: str, text: str) -> None:
 def _use_template(report_type: str, prefix: str, titles: List[str]) -> None:
     saved = report_layout.templates(report_type).get(st.session_state[f"{prefix}_c_template"])
     st.session_state[f"{prefix}_c_sections"] = ([t for t in saved["sections"] if t in titles] if saved else titles)
-    st.session_state[f"{prefix}_c_contents"] = bool(saved.get("contents")) if saved else True
+    st.session_state[f"{prefix}_c_contents"] = bool(saved.get("contents")) if saved else report_type not in SHORT
 
 
 def _save_template(report_type: str, prefix: str) -> None:
