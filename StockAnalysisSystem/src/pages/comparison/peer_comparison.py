@@ -13,6 +13,7 @@ from StockAnalysisSystem.src.industry.sector_mapping import get_sector_peers
 from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import close_series
 from StockAnalysisSystem.src.pages.comparison.correlation_view import render_correlations
+from StockAnalysisSystem.src.pages.comparison.peer_passports import render_passports, similar_by_figures
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import company_share_count
 from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
@@ -70,6 +71,9 @@ def run_peer_comparison_page():
 
             # Get peer companies
             peers = get_sector_peers(primary_ticker, sector, limit=10)
+            by_figures = similar_by_figures(primary_ticker)
+            known = {peer['symbol'] for peer in peers}
+            peers = peers + [{'symbol': s, 'name': f"{name} (similar figures)"} for s, name in by_figures if s not in known]
 
             if not peers:
                 st.warning(f"No peers found for {primary_ticker} in sector {sector}.")
@@ -82,6 +86,9 @@ def run_peer_comparison_page():
                     options=peer_options,
                     default=peer_options[:min(5, len(peer_options))]  # Default select first 5
                 )
+
+                if by_figures:
+                    st.caption(f"Closest in the sector by figures: {', '.join(s for s, _ in by_figures)}. Similar figures do not mean the same business.")
 
                 # Extract tickers from selected peers
                 peer_tickers = [peer.split(" - ")[0] for peer in selected_peers]
@@ -228,13 +235,17 @@ def run_peer_comparison_page():
                     st.metric("Time Period", selected_period)
 
                 # Create tabs for different analyses
-                tabs = st.tabs([
+                passports, *tabs = st.tabs([
+                    "Passports",
                     "Performance Comparison",
                     "Valuation Metrics",
                     "Financial Metrics",
                     "Growth Metrics",
                     "Relative Valuation"
                 ])
+
+                with passports:
+                    render_passports(all_tickers)
 
                 # Tab 1: Performance Comparison
                 with tabs[0]:
