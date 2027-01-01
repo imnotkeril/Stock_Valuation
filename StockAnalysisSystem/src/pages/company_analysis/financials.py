@@ -64,6 +64,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     show_colored,
     yoy_growth,
 )
+from StockAnalysisSystem.src.pages.company_analysis.returns_panel import render_debt_and_stability, render_returns
 from StockAnalysisSystem.src.utils import sec_edgar
 from StockAnalysisSystem.src.utils.financial_data import get_series, latest_period, safe_divide, to_float
 
@@ -167,7 +168,8 @@ def render_company_financials(ticker: str, financial_data: Dict[str, Any], compa
 
     sections: List[Tuple[str, Callable[..., None]]] = [
         ("Income Statement", _render_income_statement), ("Balance Sheet", _render_balance_sheet),
-        ("Cash Flow", _render_cash_flow), ("Ratios", _render_ratios), ("Growth", _render_growth),
+        ("Cash Flow", _render_cash_flow), ("Ratios", _render_ratios), ("Returns on Capital", render_returns),
+        ("Growth", _render_growth),
     ]
     args = (ticker, financial_data, company_info, price_data)
     lazy_tabs([(label, partial(renderer, *args)) for label, renderer in sections]
@@ -455,6 +457,7 @@ def _render_balance_sheet(ticker: str, financial_data: Dict[str, Any], company_i
     if current_assets.empty:
         st.caption("This company does not report a current / non-current split (typical for banks and insurers), "
                    "so liquidity ratios are not shown.")
+    render_section("Repayment of debt and financial stability", render_debt_and_stability, ticker, financial_data, company_info)
 
     _raw_statement_expander(ticker, balance, "balance sheet", "balance_sheet")
 

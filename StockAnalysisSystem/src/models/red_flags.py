@@ -46,7 +46,9 @@ FLOWS: Dict[str, Sequence[str]] = {
     "pretax_income": (
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
         "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"),
+    "tax_provision": ("IncomeTaxExpenseBenefit", "IncomeTaxExpenseBenefitContinuingOperations"),
     "net_income": ("NetIncomeLoss", "ProfitLoss"),
+    "net_income_common": ("NetIncomeLossAvailableToCommonStockholdersBasic", "NetIncomeLossAvailableToCommonStockholdersDiluted"),
     "interest_expense": ("InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense"),
     "net_interest_income": ("InterestIncomeExpenseNet",),
     "noninterest_income": ("NoninterestIncome",),
@@ -89,6 +91,16 @@ BALANCES: Dict[str, Sequence[str]] = {
     "long_term_debt_due": ("LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent",
                            "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths"),
     "short_term_borrowings": ("ShortTermBorrowings", "CommercialPaper"),
+    "intangible_assets": ("IntangibleAssetsNetExcludingGoodwill", "FiniteLivedIntangibleAssetsNet"),
+    "preferred_stock": ("PreferredStockValue", "PreferredStockValueOutstanding",
+                        "PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount"),
+    "minority_interest": ("MinorityInterest",),
+    "due_year_1": ("LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths", "LongTermDebtCurrent"),
+    "due_year_2": ("LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo",),
+    "due_year_3": ("LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree",),
+    "due_year_4": ("LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour",),
+    "due_year_5": ("LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive",),
+    "due_later": ("LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive",),
 }
 CONCEPTS = {**FLOWS, **BALANCES}
 #: Labels of Yahoo rows that have no name in ``financial_data``

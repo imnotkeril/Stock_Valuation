@@ -40,6 +40,7 @@ from StockAnalysisSystem.src.pages.company_analysis.charts import (
 )
 from StockAnalysisSystem.src.pages.company_analysis.dcf_workbook import dcf_workbook
 from StockAnalysisSystem.src.pages.company_analysis.expectations_panel import render_expectations
+from StockAnalysisSystem.src.pages.company_analysis.multiples_history_panel import render_multiples_history
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     canonical_sector,
     dcf_projection,
@@ -117,13 +118,17 @@ def render_company_valuation(ticker: str, financial_data: Dict[str, Any], compan
             ("Precedents", partial(_render_precedents, financial_data, company_info, snapshot)),
         ], MODEL_TABS)
 
+    def history() -> None:
+        render_section("Multiples against the own past", render_multiples_history, ticker, financial_data, company_info)
+        render_section("Stored values", render_value_history, ticker)
+
     lazy_tabs([
         ("Summary", partial(_render_summary, ticker, financial_data, company_info)),
         ("Models", models),
         ("Expectations", partial(render_expectations, ticker, financial_data, company_info)),
         ("Adjustments", partial(render_adjustments, ticker, financial_data,
                                 canonical_sector(company_info, financial_data), snapshot)),
-        ("History", partial(render_value_history, ticker)),
+        ("History", history),
     ], VALUATION_TABS)
 
 

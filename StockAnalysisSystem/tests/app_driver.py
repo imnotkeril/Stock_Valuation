@@ -55,7 +55,8 @@ def tab_labels(at: AppTest, key):
 
 
 LABELS = {
-    "ca_tabs_financials": ("Income Statement", "Balance Sheet", "Cash Flow", "Ratios", "Growth", "10-Year History"),
+    "ca_tabs_financials": ("Income Statement", "Balance Sheet", "Cash Flow", "Ratios", "Returns on Capital", "Growth",
+                           "10-Year History"),
     "ca_tabs_valuation": ("Summary", "Models", "Expectations", "Adjustments", "History"),
     "ca_tabs_models": ("DCF", "APV", "Relative", "Asset-Based", "Sector Model", "Precedents"),
     "ca_tabs_opinions": ("Overall Picture", "Brokers", "Investors", "Insiders and Funds", "Company Outlook",
