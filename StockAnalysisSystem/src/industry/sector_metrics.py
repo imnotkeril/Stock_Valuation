@@ -25,6 +25,7 @@ from StockAnalysisSystem.src.universe import build, industry, sources
 from StockAnalysisSystem.src.universe.store import UniverseStore
 
 BANKS, INSURERS, OTHER_FINANCIALS = "Banks", "Insurers", "Other Financials"
+FINANCIALS = (BANKS, INSURERS, OTHER_FINANCIALS)
 SCHEMES = ("Technology", "Healthcare", BANKS, INSURERS, OTHER_FINANCIALS, "Consumer Discretionary", "Consumer Staples",
            "Communication Services", "Industrials", "Energy", "Materials", "Utilities", "Real Estate")
 INDUSTRIES = {
@@ -364,7 +365,8 @@ METRICS: Dict[str, Tuple[Metric, ...]] = {
     "Real Estate": (
         Metric("ffo_margin", "FFO to revenue", PERCENT, True, "FFO / revenue; FFO = net income + depreciation - gains on sales of property",
                "Buildings seldom lose value as fast as they are written down, so FFO replaces profit. Our estimate, not the company's figure.",
-               lambda t: t.ffo() / t.positive("revenue")),
+               # revenue below depreciation is one line of the revenue tagged as all of it (Camden)
+               lambda t: t.ffo() / t.positive("revenue").where(~(t("revenue") < t("depreciation")))),
         Metric("ffo_growth", "FFO per share growth", PERCENT, True, "FFO per diluted share against the year before",
                "Trusts grow by issuing shares, so only growth per share counts.", _ffo_growth),
         Metric("price_to_ffo", "Price / FFO", TIMES, None, "Market value / FFO",
@@ -454,7 +456,7 @@ def members(snapshot: pd.DataFrame, scheme: str) -> pd.DataFrame:
         return snapshot[column].fillna(False).astype(bool)
 
     usable = snapshot[~flag("secondary_class") & ~flag("illiquid") & ~flag("no_fundamentals") & snapshot["cik"].notna()]
-    if scheme not in (BANKS, INSURERS, OTHER_FINANCIALS):
+    if scheme not in FINANCIALS:
         return usable[usable["sector"] == scheme].copy()
     usable = usable[usable["sector"] == "Financials"]
     lists = {name: {s for i in names for s in industry.symbols(i)} for name, names in INDUSTRIES.items()}

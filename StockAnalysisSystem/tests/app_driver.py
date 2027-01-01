@@ -55,7 +55,7 @@ def tab_labels(at: AppTest, key):
 
 
 LABELS = {
-    "ca_tabs_business": ("How It Earns", "Products and Regions", "Advantages"),
+    "ca_tabs_business": ("How It Earns", "Products and Regions", "Advantages", "Industry Metrics"),
     "ca_tabs_financials": ("Income Statement", "Balance Sheet", "Cash Flow", "Ratios", "Returns on Capital", "Growth",
                            "10-Year History"),
     "ca_tabs_valuation": ("Summary", "Models", "Expectations", "Scenarios", "Adjustments", "History"),

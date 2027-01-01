@@ -27,6 +27,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
 )
 from StockAnalysisSystem.src.pages.company_analysis.red_flags_panel import _annual
 from StockAnalysisSystem.src.pages.company_analysis.returns_panel import company_figures, cost_of_capital
+from StockAnalysisSystem.src.pages.company_analysis.sector_metrics_panel import render_sector_metrics
 from StockAnalysisSystem.src.universe import industry as ind
 from StockAnalysisSystem.src.utils import filing_facts as ff
 from StockAnalysisSystem.src.utils import journal, report_facts, sec_edgar
@@ -47,6 +48,7 @@ def render_business_tabs(ticker: str, financial_data: Dict[str, Any], company_in
         ("How It Earns", partial(render_how_it_earns, ticker, financial_data, company_info)),
         ("Products and Regions", partial(render_products, ticker)),
         ("Advantages", partial(render_advantages, ticker, financial_data, company_info)),
+        ("Industry Metrics", partial(render_sector_metrics, ticker, financial_data, company_info)),
     ], "ca_tabs_business")
 
 
