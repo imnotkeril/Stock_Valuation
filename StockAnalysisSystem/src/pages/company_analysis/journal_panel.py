@@ -23,6 +23,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     plain_text,
 )
 from StockAnalysisSystem.src.pages.company_analysis.red_flags_panel import _annual
+from StockAnalysisSystem.src.pages.company_analysis.scenarios_panel import render_saved_scenarios
 from StockAnalysisSystem.src.utils import journal, user_store
 from StockAnalysisSystem.src.utils.journal import Idea
 
@@ -310,5 +311,6 @@ def render_journal(ticker: str, financial_data: Dict[str, Any], company_info: Di
               icon=":material/edit_note:", on_click=_open_form, args=(NEW,), disabled=quarterly)
     for idea in sorted(ideas, key=lambda i: not i.open):
         render_idea(idea, today, None if quarterly else _open_form)
+    render_saved_scenarios(ticker, "jr_scenarios_")
     st.caption("Growth, margins and debt are taken over the last twelve months from the reports filed with SEC. The journal is stored only on "
                "this computer and changes neither our value nor the rating. For research and education only, not investment advice.")

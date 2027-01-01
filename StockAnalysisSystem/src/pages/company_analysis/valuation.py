@@ -60,6 +60,7 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     unlevered_fcf_history,
 )
 from StockAnalysisSystem.src.pages.company_analysis.red_flags_panel import trap_note
+from StockAnalysisSystem.src.pages.company_analysis.scenarios_panel import render_scenarios
 from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import (
     get_valuation_factory,
     render_sector_valuation,
@@ -127,6 +128,7 @@ def render_company_valuation(ticker: str, financial_data: Dict[str, Any], compan
         ("Summary", partial(_render_summary, ticker, financial_data, company_info)),
         ("Models", models),
         ("Expectations", partial(render_expectations, ticker, financial_data, company_info)),
+        ("Scenarios", partial(render_scenarios, ticker, financial_data, company_info)),
         ("Adjustments", partial(render_adjustments, ticker, financial_data,
                                 canonical_sector(company_info, financial_data), snapshot)),
         ("History", history),

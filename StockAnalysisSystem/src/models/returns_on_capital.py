@@ -13,7 +13,7 @@ Context only: nothing here feeds the fair value, the rating or the label.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, FrozenSet, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
 
@@ -91,18 +91,24 @@ def _row(y: rf.Year) -> Optional[Dict[str, float]]:
             "turnover": revenue / average if usable and revenue else None}
 
 
+def fiscal_years(figures: Figures) -> Iterator[Tuple[pd.Timestamp, List[rf.Year]]]:
+    """Every fiscal year, newest first, with its figures from the filings and from the annual statements (in this order)."""
+    ends = [r.end for r in figures.sec.reports(ALL) if r.annual]
+    ends += [e for e in figures.yahoo.ends if rf._nearest(ends, e) is None]
+    for end in sorted(ends, reverse=True):
+        years = [figures.sec.year(end, figures.kinds)] if end in figures.sec.ends else []
+        years.append(rf.year_of(figures.yahoo, end, figures.kinds))
+        yield end, [y for y in years if y]
+
+
 def returns_by_year(figures: Figures, count: int = 10) -> pd.DataFrame:
     """
     One row per fiscal year, oldest first. A year comes whole from one source: the filings, else the annual statements.
     ``return`` is missing when the average capital is not positive (more cash than debt and equity together).
     """
-    ends = [r.end for r in figures.sec.reports(ALL) if r.annual]
-    ends += [e for e in figures.yahoo.ends if rf._nearest(ends, e) is None]
     rows = {}
-    for end in sorted(ends, reverse=True):
-        years = [figures.sec.year(end, figures.kinds)] if end in figures.sec.ends else []
-        years.append(rf.year_of(figures.yahoo, end, figures.kinds))
-        if row := next((r for y in years if y and (r := _row(y))), None):
+    for end, years in fiscal_years(figures):
+        if row := next((r for y in years if (r := _row(y))), None):
             rows[end] = row
         if len(rows) == count:
             break

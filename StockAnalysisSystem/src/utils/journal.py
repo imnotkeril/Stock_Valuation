@@ -3,7 +3,7 @@ Idea journal: why a company looked good, the conditions of it and how they stood
 
 One SQLite file in the git-ignored ``data/user`` folder. It is the user's own record and can not be rebuilt: a stored state is
 never changed (triggers refuse it), a condition that is edited is ended and a new one begins, and only the user deletes an
-idea. There are no quantities and no money in it.
+idea. There are no quantities and no money in it. Saved bear, base and bull cases (SPEC F63) are kept here too.
 """
 
 from __future__ import annotations
@@ -53,6 +53,10 @@ MIGRATIONS = (
     CREATE TRIGGER states_stay BEFORE UPDATE ON states BEGIN SELECT RAISE(ABORT, 'a stored state is never changed'); END;
     CREATE TRIGGER conditions_stay BEFORE UPDATE OF metric, direction, bound, idea, added ON conditions
         BEGIN SELECT RAISE(ABORT, 'an edited condition begins anew'); END;
+    """,
+    """
+    CREATE TABLE scenarios (
+        id TEXT PRIMARY KEY, symbol TEXT NOT NULL, created TEXT NOT NULL, price REAL, fair_value REAL, content TEXT NOT NULL);
     """,
 )
 _STATE_COLUMNS = ("condition", "checked", "period", "filed", "form", "url", "state", "value", "figure", "detail", "source")
@@ -304,6 +308,80 @@ def update(idea_id: str, figures: Figures, today: Optional[Mapping[str, Any]] = 
 
 
 # ---------------------------------------------------------------------------
+# Scenarios
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class SavedScenarios:
+    """
+    Bear, base and bull case as they were on one day. ``rows``: ``{"name", "values": three numbers, "past": [least, middle, most]
+    or None}``; ``values`` per share; ``chances`` in percent when the user gave all three.
+    """
+
+    id: str
+    symbol: str
+    created: str
+    price: Optional[float]
+    fair_value: Optional[float]
+    method: str
+    rows: Tuple[Mapping[str, Any], ...]
+    values: Tuple[Optional[float], ...]
+    chances: Optional[Tuple[float, ...]] = None
+
+
+_SCENARIO_COLUMNS = ("id", "symbol", "created", "price", "fair_value", "content")
+
+
+def _three(row: Mapping[str, Any], key: str, gaps: bool = False) -> List[Optional[float]]:
+    numbers = row.get(key)
+    if not isinstance(numbers, list) or len(numbers) != 3:
+        raise ValueError(f"the field “{key}” needs three numbers")
+    return [_number({key: n}, key, needed=not gaps) for n in numbers]
+
+
+def _read_scenarios(content: Any) -> Dict[str, Any]:
+    """Content of a saved scenario, checked; ``ValueError`` when a part is missing."""
+    if not isinstance(content, dict) or not isinstance(content.get("rows"), list) or len(content["rows"]) > 20:
+        raise ValueError("a scenario without assumptions")
+    rows = []
+    for row in content["rows"]:
+        if not isinstance(row, dict):
+            raise ValueError("an assumption that can not be read")
+        rows.append({"name": _field(row, "name"), "values": _three(row, "values"),
+                     "past": None if row.get("past") is None else _three(row, "past")})
+    return {"method": _field(content, "method"), "rows": rows, "values": _three(content, "values", gaps=True),
+            "chances": None if content.get("chances") is None else _three(content, "chances")}
+
+
+def save_scenarios(symbol: str, price: Any, fair_value: Any, content: Mapping[str, Any]) -> str:
+    """Store the three cases with the price and our value of the day. Returns the id."""
+    checked, key = _read_scenarios(content), _new_id()
+    with _connect() as db:
+        db.execute("INSERT INTO scenarios (id, symbol, created, price, fair_value, content) VALUES (?,?,?,?,?,?)",
+                   (key, symbol.strip().upper(), _now(), to_float(price), to_float(fair_value), json.dumps(checked)))
+    return key
+
+
+def scenarios(symbol: str) -> List[SavedScenarios]:
+    """Saved cases of a company, newest first."""
+    if not path().exists():
+        return []
+    with _connect() as db:
+        rows = db.execute("SELECT id, symbol, created, price, fair_value, content FROM scenarios WHERE symbol=? ORDER BY created DESC, rowid DESC",
+                          (symbol.strip().upper(),)).fetchall()
+    out = []
+    for *head, content in rows:
+        read = json.loads(content)
+        out.append(SavedScenarios(*head, read["method"], tuple(read["rows"]), tuple(read["values"]),
+                                  tuple(read["chances"]) if read["chances"] else None))
+    return out
+
+
+def delete_scenarios(key: str) -> None:
+    with _connect() as db:
+        db.execute("DELETE FROM scenarios WHERE id=?", (key,))
+
+
+# ---------------------------------------------------------------------------
 # Export and import
 # ---------------------------------------------------------------------------
 _IDEA_COLUMNS = ("id", "symbol", "name", "created", "price", "fair_value", "text", "closed", "outcome", "lesson")
@@ -311,8 +389,8 @@ _CONDITION_COLUMNS = ("id", "idea", "place", "metric", "direction", "bound", "di
 
 
 def export_json() -> str:
-    """The whole journal, also closed ideas, ended conditions and every state."""
-    out: Dict[str, Any] = {"format": FORMAT, "version": FORMAT_VERSION, "exported": _now(), "ideas": []}
+    """The whole journal, also closed ideas, ended conditions, every state and the saved scenarios."""
+    out: Dict[str, Any] = {"format": FORMAT, "version": FORMAT_VERSION, "exported": _now(), "ideas": [], "scenarios": []}
     if path().exists():
         with _connect() as db:
             def rows(table: str, columns: Sequence[str], order: str) -> List[Dict[str, Any]]:
@@ -325,6 +403,7 @@ def export_json() -> str:
                     {**{k: v for k, v in c.items() if k != "idea"},
                      "states": [{k: v for k, v in s.items() if k != "condition"} for s in checks if s["condition"] == c["id"]]}
                     for c in own]})
+            out["scenarios"] = [{**row, "content": json.loads(row["content"])} for row in rows("scenarios", _SCENARIO_COLUMNS, "created")]
     return json.dumps(out, indent=2, ensure_ascii=False)
 
 
@@ -387,10 +466,18 @@ def _read_idea(row: Mapping[str, Any]) -> Tuple[tuple, List[tuple], List[tuple]]
     return idea, conditions, checks
 
 
+def _read_saved(row: Any) -> tuple:
+    """Row of the table ``scenarios`` from a file."""
+    if not isinstance(row, dict):
+        raise ValueError("a scenario that can not be read")
+    return (_field(row, "id", _ID), _field(row, "symbol", _TICKER), _moment(row, "created"), _number(row, "price"),
+            _number(row, "fair_value"), json.dumps(_read_scenarios(row.get("content"))))
+
+
 def import_json(content: str) -> Dict[str, int]:
     """
-    Add the ideas of an exported file: ``added`` and ``skipped`` (already here; they are left as they are). ``ValueError`` when
-    any part of the file is damaged; then nothing is added.
+    Add the ideas of an exported file: ``added`` and ``skipped`` (already here; they are left as they are), and its saved
+    scenarios. ``ValueError`` when any part of the file is damaged; then nothing is added.
     """
     if len(content.encode("utf-8")) > MAX_IMPORT_BYTES:
         raise ValueError("The file is too large for a journal.")
@@ -404,6 +491,7 @@ def import_json(content: str) -> Dict[str, int]:
         raise ValueError("The file comes from another version of the journal.")
     try:
         rows = [_read_idea(row) for row in data["ideas"]]
+        saved = [_read_saved(row) for row in data.get("scenarios") or []]  # files of earlier versions have none
     except ValueError as exc:
         raise ValueError(f"The file is damaged: {exc}. Nothing was imported.") from None
     known = {i.id for i in ideas()}
@@ -414,10 +502,12 @@ def import_json(content: str) -> Dict[str, int]:
                                      ("conditions", _CONDITION_COLUMNS, [c for _, own, _ in fresh for c in own]),
                                      ("states", _STATE_COLUMNS, [s for _, _, own in fresh for s in own])):
             tables.append((f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})", part))
-        if fresh:
+        if fresh or saved:
             with _connect() as db:
                 for statement, part in tables:
                     db.executemany(statement, part)
+                here = {key for (key,) in db.execute("SELECT id FROM scenarios")}
+                db.executemany(f"INSERT INTO scenarios ({', '.join(_SCENARIO_COLUMNS)}) VALUES (?,?,?,?,?,?)", [r for r in saved if r[0] not in here])
     except sqlite3.IntegrityError:
         raise ValueError("The file is damaged: something stands in it twice. Nothing was imported.") from None
     return {"added": len(fresh), "skipped": len(rows) - len(fresh)}

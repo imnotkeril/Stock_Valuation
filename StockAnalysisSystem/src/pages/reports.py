@@ -28,14 +28,16 @@ from StockAnalysisSystem.src.industry.universe import (
     get_sector_etf,
     lookup_company,
 )
+from StockAnalysisSystem.src.models.scenarios import CASES, weighted
 from StockAnalysisSystem.src.navigation import get_active_ticker
 from StockAnalysisSystem.src.pages import report_builder
-from StockAnalysisSystem.src.utils import report_layout, report_library
+from StockAnalysisSystem.src.utils import journal, report_layout, report_library
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.export import (
     EXPORT_FORMATS,
     Report,
     ReportGenerator,
+    ReportSection,
     available_formats,
 )
 from StockAnalysisSystem.src.utils.financial_data import build_financial_data, is_empty, to_float
@@ -202,18 +204,46 @@ def run_risk(bundle: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
 # ---------------------------------------------------------------------------
 # Report builders (data loading + ReportGenerator)
 # ---------------------------------------------------------------------------
+def scenario_section(saved: journal.SavedScenarios) -> ReportSection:
+    """The user's own bear, base and bull case as a section of a report."""
+    table = pd.DataFrame([[r["name"], *r["values"], *(r["past"] or [None] * 3)] for r in saved.rows],
+                         columns=["Assumption", *CASES, "Least in its past", "Middle", "Most"])
+    metrics: Dict[str, Any] = {f"{case}, per share": value for case, value in zip(CASES, saved.values)}
+    if saved.chances:
+        metrics["Weighted by own probabilities"] = weighted(saved.values, saved.chances)
+    metrics["Price that day"] = saved.price
+    return ReportSection(
+        "Own Scenarios", metrics=metrics, metric_formats=dict.fromkeys(metrics, "price"), table=table,
+        table_formats={"Assumption": "text", "*": "pct"},
+        text=[f"Assumptions chosen by the author of this report on {saved.created[:10]}, valued by one method of the model ({saved.method}). "
+              "They are not part of the fair value."])
+
+
+def add_scenarios(report: Report, ticker: str) -> None:
+    """Section with the last bear, base and bull case the user saved for the company; nothing when there is none."""
+    try:
+        saved = journal.scenarios(ticker)
+    except Exception:
+        logger.exception("Saved scenarios of %s can not be read", ticker)
+        return
+    if saved:
+        report.add_section(scenario_section(saved[0]))
+
+
 def build_company_report(ticker: str, years: int = 3, include_valuation: bool = True, include_ratios: bool = True,
                          include_risk: bool = True, include_statements: bool = True,
                          include_charts: bool = True) -> Report:
     bundle = load_company(ticker, years)
     if not has_data(bundle):
         raise LookupError(f"No data is available for {ticker}.")
-    return ReportGenerator().company_report(
+    report = ReportGenerator().company_report(
         ticker, bundle["company_info"], bundle["financial_data"], bundle["price_data"],
         valuation=run_valuation(bundle) if include_valuation else None,
         ratios=run_ratios(bundle) if include_ratios else None,
         risk=run_risk(bundle) if include_risk else None,
         include_statements=include_statements, include_charts=include_charts)
+    add_scenarios(report, ticker)
+    return report
 
 
 def build_valuation_report(ticker: str, overrides: Optional[Mapping[str, Any]] = None,
@@ -224,10 +254,12 @@ def build_valuation_report(ticker: str, overrides: Optional[Mapping[str, Any]] =
     valuation = run_valuation(bundle, **dict(overrides or {}))
     if not valuation:
         raise RuntimeError(f"The valuation of {ticker} could not be completed.")
-    return ReportGenerator().valuation_report(ticker, valuation, bundle["company_info"], bundle["price_data"],
-                                              financial_data=bundle["financial_data"],
-                                              include_charts=include_charts,
-                                              sensitivity=run_sensitivity(bundle, valuation, overrides))
+    report = ReportGenerator().valuation_report(ticker, valuation, bundle["company_info"], bundle["price_data"],
+                                                financial_data=bundle["financial_data"],
+                                                include_charts=include_charts,
+                                                sensitivity=run_sensitivity(bundle, valuation, overrides))
+    add_scenarios(report, ticker)
+    return report
 
 
 def build_comparison_report(tickers: List[str], include_valuation: bool = True,
