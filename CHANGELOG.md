@@ -2,6 +2,17 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Sectors and market (2027-01-01)
+- **Sector Analysis, Sector guide**: how each of the 13 groups of companies earns, the figures that matter there, leaders and laggards, a chart of any two figures.
+- **Business, Industry Metrics**: the same figures for one company by year and against the sector; what no service has can be typed in with its source.
+- **Investment styles** on Overview, on the Passport and in the Market Screener: value, quality, growth, dividends and turnaround as lists of checks with their
+  figures, with own lists for financial companies and real estate.
+- **Market Screener** has four new tabs: Map, Styles, By history (conditions over 3-10 years) and Did it work (the next year's return of the best and the worst
+  fifth of the rating; the best was ahead in 5 of 12 years). Companies show styles and serious flags.
+- **Peer Comparison, Passports**: up to six companies side by side with the best and the worst of each row.
+- **Known Investors** is a new page: portfolios of 20 managers by quarter, what several of them hold, two side by side.
+- Fair values, ratings and labels do not change.
+
 ## Depth of a company (2027-01-01)
 - **Business** has three tabs. How It Earns: the way from revenue to net income as a picture, for a year or a quarter, with own lines for
   banks and insurers. Products and Regions: revenue by segment, product and region over four years, dependence on one of them, orders not

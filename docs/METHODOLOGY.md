@@ -698,7 +698,69 @@ statements run.
   year counts once 80% of the companies of the year before have reported it. Only companies still listed today, so shares of early years are
   too high.
 
-None of 9.24-9.34 changes a fair value, a rating or a label.
+### 9.35 Metrics of a sector (`industry/sector_metrics.py`)
+- 13 sets of 6-8 figures: one per sector, with financial companies split into banks, insurers and others. The company and the companies of the sector go
+  through the same formula; the sector comes from the last annual figures of all US companies at SEC (the "frames" of its data service).
+- **Middle company** and **middle half** need at least 5 companies with the figure. Only companies still listed today.
+- How many companies tag a figure (fiscal 2025, of those in the Market Screener): research 323 of 410 in technology and 298 of 445 in health care;
+  orders not delivered yet 189 and 133; net interest income 201, deposits 199 and allowance for bad loans 183 of 204 banks; premiums 70 and claims 58
+  of 77 insurers; inventory 227 of 282; plants 63 of 65 utilities; FFO 129 of 158 real estate companies.
+- **Not reported in a form that can be read**: for example proved reserves, bad loans, the Tier 1 ratio, same-store sales, occupancy. They can be typed in with day and
+  source, are marked as typed in and feed nothing.
+
+### 9.36 Ten years of every company (`universe/history.py`)
+- Figures of the last eleven fiscal years (ten years of growth) from the SEC frames and month-end prices with dividends and splits from Yahoo Finance. Shares and per-share
+  figures are on today's split basis. A company that reports no diluted share count has its plain one for the whole series.
+- Years are counted back from the end of the last fiscal year of each company, by the period end of every figure and not by the calendar year of the frame.
+- **Coverage** (2,668 companies): revenue 2,375 for the last year and 1,485 ten years back, net income 2,667 and 1,786, capital expenditure 2,191 and 1,604,
+  debt 1,915 and 1,320, operating income 2,073 and 1,407. Foreign companies that file under IFRS are missing.
+
+### 9.37 Investment styles (`scoring/styles.py`)
+| Style | Most companies | Banks; other financial companies where the same | Real estate |
+|---|---|---|---|
+| Value | P/E below the middle company of the sector; EV/EBITDA below its own usual; Free cash flow above 5% of the market value; Our value above the price by more than the usual miss; Revenue did not fall in any of 3 years; Piotroski score of 5 or more | P/E below the middle company of the sector; Price to tangible book value below the sector; Our value above the price by more than the usual miss; Revenue did not fall in any of 3 years; Return on equity above its cost in 4 of 5 years; More equity than the middle company of the sector | Price to FFO below the middle company of the sector; EV/EBITDA below its own usual; Our value above the price by more than the usual miss; Revenue did not fall in any of 3 years; FFO per share did not fall over 3 years |
+| Quality | Return on capital above its cost in 4 of 5 years; Free cash flow above zero in each of 5 years; Debt below 2 years of EBITDA; Interest covered 8 times; Gross margin kept within 2 points over 5 years; Operating margin steadier than in the sector; Piotroski score of 6 or more | Return on equity above its cost in 4 of 5 years; A profit in each of 5 years; More equity than the middle company of the sector; Return on equity steadier than in the sector; Fewer than 2% new shares a year; Allowance for bad loans not below the sector | FFO above zero in each of 5 years; Less debt than the middle company of the sector; Interest covered 3 times by EBITDA; Operating margin steadier than in the sector; FFO per share did not fall over 3 years |
+| Growth | Revenue grows 10% a year or more; Growth does not slow down; Earnings per share grow 10% a year or more; Operating margin is rising; Fewer than 2% new shares a year; P/E to growth below 2 | Revenue grows 10% a year or more; Growth does not slow down; Earnings per share grow 10% a year or more; Return on equity is rising; Fewer than 2% new shares a year; P/E to growth below 2 | Revenue grows 10% a year or more; Growth does not slow down; FFO per share grows 5% a year or more; Operating margin is rising |
+| Dividends | 10 years without a lower dividend; Dividend below 70% of profit (utilities 80%); Free cash flow pays the dividend 1.2 times; Yield above the middle payer of the sector; Dividend grew faster than prices over 5 years; Less debt than the middle company of the sector | 10 years without a lower dividend; Dividend below 70% of profit; Yield above the middle payer of the sector; Dividend grew faster than prices over 5 years; More equity than the middle company of the sector | 10 years without a lower dividend; Dividend below 85% of FFO; Operating cash flow pays the dividend 1.2 times; Yield above the middle payer of the sector; Dividend grew faster than prices over 5 years; Less debt than the middle company of the sector |
+| Turnaround | Revenue or margin a fifth below the peak; Both last quarters better than a year before; Cash covers the debt due within a year; Debt below 4 years of EBITDA; Insiders bought with their own money; Price 30% below its 3-year high | Profit or return a fifth below the peak; Both last quarters better than a year before; More equity than the middle company of the sector; Price below tangible book value; Insiders bought with their own money; Price 30% below its 3-year high | FFO per share or margin a fifth below the peak; Both last quarters better than a year before; Interest covered 2 times by EBITDA; Less debt than the middle company of the sector; Insiders bought with their own money; Price 30% below its 3-year high |
+
+- Insurers and other financial companies use the list of the banks, for quality: Return on equity above its cost in 4 of 5 years, A profit in each of 5 years, More equity than the middle company of the sector, Return on equity steadier than in the sector, Fewer than 2% new shares a year.
+- **No verdict** below data for 70% of the checks; a style **fits** when 70% of all its checks are passed. An open check never counts as passed. A loss below a
+  price is "not passed", not "no data".
+- "Of the sector" is the middle company of the same set as in 9.35, from 5 companies on. Dividends applies only to companies that pay one.
+- **The limits are rules of thumb and were not tested on history.** A style describes a company; it says nothing about its return.
+- On 1 January 2027 value fitted 65 companies, quality 480, growth 300, dividends 309 and turnaround 55.
+
+### 9.38 Market map, screening by history, flags of the market (`pages/screening/market_views.py`, `scoring/by_history.py`, `scoring/market_flags.py`)
+- **Map**: area is the market value. P/E is market value / net income of the last fiscal year; companies with a loss have none. Our value counts for 120 days.
+- **Conditions over 3-10 years**: revenue grew, revenue grew by more than, made a profit, earnings per share grew, free cash flow above zero, return on capital above, return on equity above, operating margin above, dividend not cut, no more shares than the year before. One year that fails decides. A company that fails no known year but has
+  a gap is listed apart with the years that are missing; it never counts as met.
+- **Flags of the market** use the checks and limits of 9.23 that annual figures can answer: Net debt / EBITDA, Profit covers interest, Debt due within a year, Debt / equity, Current ratio, Operating cash flow, Operating margin, Gross margin, Profit up, cash down, Goodwill in assets, Profit not backed by cash, Capital spending / depreciation, Number of shares. Receivables, inventories, SEC documents and insiders are not in the market data, so the company page can show more flags.
+
+### 9.39 Did the rating work (`scoring/record.py`, `data/reference/rating_record.csv`)
+- The rating of every 31 December with the reports known on that day, and the total return of the next 252 trading days of the best and the worst
+  fifth, 2014 to 2025 (12 years). Written by `tools/validate_scores.py`.
+- **Result for the 1,000 largest companies**: best fifth +13.0% a year on average, worst fifth +13.6%, all rated +12.3%; the best fifth was ahead in 5 of 12 years.
+  A high rating did not mean a higher return in the next year.
+- Only companies still listed today are in the test. Bankrupt and taken-over companies are missing, which flatters weak companies most.
+
+### 9.40 Passports side by side (`pages/comparison/peer_passports.py`)
+- The same figures as on each company's page. **Best** and **worst** are marked only in rows where one end is better and the figures differ.
+- History starts at 100 in the first fiscal year that all companies have; a fiscal year counts to the calendar year that holds its middle. When the highest point is
+  more than 5 times the lowest, equal steps of the scale are equal percentages.
+- **Similar companies** are the nearest ones of 9.15.
+
+### 9.41 Portfolios of known investors (`utils/portfolios_13f.py`, `pages/known_investors.py`)
+- **Weight**: value of the shares / value of all shares and bonds of the report. Options are in no weight.
+- **Change** is that of the number of shares. Where shares rise by 30% or more while the price per share falls by 30% or more (or the other way
+  round), the list of stock splits is asked and the earlier number put on today's basis. A new security number with exactly the same company name
+  is the same stake (Aptiv, TE Connectivity).
+- **Several investors**: share classes of a company are added up, funds are not. "Bought" is a new stake or at least 5% more shares, "sold" a stake sold out or at least
+  5% fewer, because money that clients bring or take moves every position a little.
+- **The same in both**: the smaller of the two weights of every company, added up.
+- Rating and our value are today's and not those of the quarter. Another share class (GOOG) takes what is known of the company.
+
+None of 9.24-9.41 changes a fair value, a rating or a label.
 
 ## 10. Known biases and open items
 
@@ -730,7 +792,7 @@ Open:
 - **K14 Distress scores are not for financial companies,** and the Zmijewski and Altman zones are estimated on
   historical US samples.
 - **K15 Peer Comparison, Stock Screener and Valuation Filter** cover about 130 large US companies; results describe that
-  set. The Market Screener covers about 3500.
+  set. The Market Screener covers about 3500; ten years of history exist for 2,668 of them.
 - **K16 Model values are well below market prices for many companies** in late 2026, most of all in Utilities, Materials and
   Energy. The weights and assumptions are not adjusted to close the gap.
 

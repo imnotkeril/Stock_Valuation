@@ -77,8 +77,8 @@ tables) stay while you look at another section. A new company starts from its ow
 | Section | What you see |
 |---|---|
 | Passport | The company on one screen; see below |
-| Overview | Price chart with moving averages, key statistics, **company rating**, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators |
-| Business | **How It Earns** (what the company does, the way from revenue to net income), **Products and Regions** (revenue by segment, product and region, by button; orders not delivered yet), **Advantages** (their traces in the figures, your own words); see below |
+| Overview | Price chart with moving averages, key statistics, **company rating**, **investment styles**, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators |
+| Business | **How It Earns** (what the company does, the way from revenue to net income), **Products and Regions** (revenue by segment, product and region, by button; orders not delivered yet), **Advantages** (their traces in the figures, your own words), **Industry Metrics** (figures that matter in this sector); see below |
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, ratios vs. sector benchmarks with the **A1-A4 / P1-P4 liquidity grouping**, **10-year history** from SEC EDGAR (button), **Returns on Capital** by year; Balance Sheet also shows when the debt has to be repaid and the type of financial stability |
 | Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Expectations** (what the price needs), **Scenarios** (bear, base, bull), **Adjustments** (what-if), **History** (multiples against the own past, our value by year, what the app showed on earlier days) |
 | Opinions | What others think: **Overall Picture** (everyone on one price scale, where we differ), **Brokers** (targets firm by firm with their record), **Investors** (known investors from form 13F, owners above 5%), **Insiders and Funds** (trades of directors, short positions, largest funds), **Company Outlook** (forecasts of the company and how earlier ones came out), **Letters and Documents** (your own entries, public letters of funds); the SEC parts need `SEC_EDGAR_USER_AGENT` |
@@ -101,6 +101,7 @@ The first section of every company. Each title opens the section the figures com
 - **Who thinks what**: broker targets, and known investors once they were loaded under Opinions, Investors.
 - **Reports**: the last report against the estimate, the move of the price, the next date (an estimate).
 - **My idea**: the state of your conditions, or a way to write the first idea.
+- **Investment styles**: how many checks of each style the company passes; a style that fits is bold.
 
 #### Business: how it earns, products, advantages
 - **How It Earns** draws the income statement as a flow. Every step closes, so the parts add up to the net income reported. Choose the last
@@ -110,6 +111,8 @@ The first section of every company. Each title opens the section the figures com
 - **Advantages** lists traces a lasting advantage leaves: years with a return above the cost of capital, steady margins, results in bad years,
   spending on research and plants, and the share in the revenue of its industry. They do not prove an advantage. The share counts only
   companies that are listed today and file with SEC in dollars, so it is not the share of the world market.
+- **Industry Metrics**: six to eight figures that people look at in this sector, by year and against the middle company. The sector side is loaded once by button.
+  Figures that no data service has (proved reserves, occupancy, Tier 1 ratio) can be typed in with their day and source.
 - **In your own words** is kept on this computer and goes into the company report, marked as the opinion of the author.
 
 #### Management: where the money goes, pay
@@ -260,6 +263,11 @@ market did not. A grey dot or "No clear link" means the past does not separate t
 Loads annual reports from SEC EDGAR on request (needs `SEC_EDGAR_USER_AGENT`) and compares the worst year of 2008-2009,
 2020-2021 and 2022-2023 with the year before. The last row says when revenue was back at the old level.
 
+#### Investment styles
+Under Overview. Value, quality, growth, dividends and turnaround are lists of five to seven checks; each shows its figure, what is needed and how it is counted.
+Banks, insurers and real estate have their own lists. With data for fewer than 70% of the checks there is no verdict. The limits are rules of thumb.
+The ten years behind them are loaded once in Market Screener, Styles (10 to 15 minutes).
+
 #### Rating, consensus, events
 - **Company rating** compares the company with others (100 is best); it needs a Market Screener update. See
   [Market Screener](#market-screener). It is separate from the fair value: a good company can be expensive.
@@ -313,11 +321,16 @@ this computer, in `StockAnalysisSystem/src/data/user`.
 ### Peer Comparison
 Compare a company with its sector peers on growth, profitability, valuation and price performance. The page
 opens empty with a hint and a **run** button in the main area; the results stay when you change the view.
+**Passports** puts up to six companies side by side: value, what the price needs, rating, red flags, styles, opinions, reports, metrics of the sector and
+history from 100. Blue is the best and red the worst of the row. The first look takes up to a minute. Under the sector peers the list also offers
+companies with similar figures.
 **Correlation** (Performance Comparison) shows which peers move together with the company and which move on their own.
 
 ### Sector Analysis
 - **Single sector**: sector ETF vs. market, leading companies, metric comparison, valuation heatmap, outlook.
   Opens with a **run** button in the main area.
+- **Sector guide**: how each sector earns, the figures that matter there and why, the middle company, leaders and laggards, a chart of any two figures, how often
+  losses, new shares and uncovered dividends occur, and the methods our model uses. Data by button (under a minute).
 - **Sector notes (static)**: a tab with reference notes written into the app (value drivers, risks, typical
   ratios). These are text, not live data.
 - **Compare sectors**: pick 2-6 sectors - growth of 100 vs. SPY, return / volatility / drawdown / Sharpe, median
@@ -333,6 +346,14 @@ yield, earnings quality and momentum. Each score is a percentile: 90 means bette
   about 6 minutes; later updates are shorter. An interrupted update continues where it stopped.
 - **Companies**: choose a list (S&P 500, Top 1000, Next 2000, Top 3000, All), a ranking (overall or one of five profiles), a
   minimum score, sectors and metric filters. Presets fill these in; save your own under a name. Export as CSV or JSON.
+  The columns Styles and Serious flags appear after the history was loaded.
+- **Map**: the area is the market value. Colour it by rating, P/E against the sector, change in three months, or the price against our value. Click a sector
+  to open it. Dark means no data.
+- **Styles**: companies by investment style with the figure behind every check. Here you load **ten years of every company** once: 10 to 15 minutes; an interrupted
+  download continues where it stopped.
+- **By history**: "revenue grew 5 years in a row", "return on capital above 15% in 10 years" and eight more conditions. Companies with a missing year are not in the
+  result; they are listed below with the years that are missing.
+- **Did it work**: what the best and the worst fifth of the rating returned in the next year, year by year. Read it before you trust the rating.
 - **Sectors**: heatmap of sector medians and a map of any two metrics.
 - **Similar companies**: groups of companies with similar size, margin, growth, valuation, debt, volatility and dividend inside
   one sector, and the ten closest companies to the one you choose. Similar numbers do not mean the same business.
@@ -341,6 +362,15 @@ yield, earnings quality and momentum. Each score is a percentile: 90 means bette
   finished, and the next start continues with the rest. When Yahoo Finance refuses requests, the run stops by itself.
 - Companies with too little data are listed without a rating. How well the rating worked in the past is in
   [METHODOLOGY.md section 9.8](METHODOLOGY.md#98-historical-test-of-the-rating).
+
+### Known Investors
+Needs `SEC_EDGAR_USER_AGENT`. **Read the reports** loads three years of form 13F of 20 managers (about a minute the first time).
+- **One investor**: the portfolio at the end of any of the last 12 quarters, what was new, added, reduced or sold out, sectors, and today's rating and our value
+  where we know them. Options and bonds of the report are listed apart.
+- **Held by several**: companies that two or more of the chosen investors hold, bought or sold in the same quarter.
+- **Two side by side**: how much of two portfolios is the same, and what only one of them has.
+- Reports come up to 45 days after the quarter ends and show US shares only. Popular with known investors does not mean cheap.
+- The list of investors is the one of Opinions, Investors; you can edit it in both places.
 
 ### Stock Screener
 Choose a strategy preset or build filters (sector, market cap, ratio ranges) and click **Run screen**.
