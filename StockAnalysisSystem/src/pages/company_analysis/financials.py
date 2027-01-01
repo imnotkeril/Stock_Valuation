@@ -52,6 +52,8 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     get_statement,
     growth_label,
     has_any_statement,
+    how_button,
+    how_table,
     is_number,
     item_series,
     lazy_tabs,
@@ -327,6 +329,7 @@ def _render_income_statement(ticker: str, financial_data: Dict[str, Any], compan
         for col, (name, series) in zip(cols, margins.items()):
             col.metric(name, fmt_pct(series.dropna().iloc[-1]), delta=_pp_delta(series),
                        help=f"Latest period; delta versus the prior period ({label}).")
+            how_button(col, name.lower().replace(" ", "_"), series.dropna().iloc[-1], ticker, financial_data, company_info)
 
     col1, col2 = st.columns(2)
     with col1:
@@ -471,6 +474,10 @@ def _render_balance_sheet(ticker: str, financial_data: Dict[str, Any], company_i
     cols[3].metric("Book Value / Share", fmt_price(bvps),
                    delta=f"P/B {snap['price'] / bvps:.2f}x" if bvps and bvps > 0 and snap["price"] else None,
                    delta_color="off", help="Shareholders' equity divided by shares outstanding.")
+    for col, key, name in ((cols[0], "current_ratio", "Current ratio"), (cols[1], "debt_to_equity", "Debt / equity"),
+                           (cols[2], "debt_to_assets", "Debt / assets")):
+        how_button(col, key, latest[name], ticker, financial_data, company_info)
+    how_button(cols[3], "book_value_per_share", bvps, ticker, financial_data, company_info, "Book value per share", "per share")
     if current_assets.empty:
         st.caption("This company does not report a current / non-current split (typical for banks and insurers), "
                    "so liquidity ratios are not shown.")
@@ -539,6 +546,10 @@ def _render_cash_flow(ticker: str, financial_data: Dict[str, Any], company_info:
     _metric_with_status(cols[3], "FCF Yield", fmt_pct(fcf_yield),
                         _assess(fcf_yield, 0.05, 0.02, labels=("Attractive", "Moderate", "Low")),
                         help_text="Latest free cash flow / market capitalisation.")
+    for col, key, value, name, kind in (
+            (cols[0], "cash_conversion", latest_conv, "Operating cash flow to net income", "x"), (cols[1], "fcf_margin", latest_margin, "", ""),
+            (cols[2], "capex_to_revenue", latest_capex, "Capital expenditure to revenue", "pct"), (cols[3], "fcf_yield", fcf_yield, "FCF yield", "pct")):
+        how_button(col, key, value, ticker, financial_data, company_info, name, kind)
 
     _render_fcf_sustainability(fcf, canonical_sector(company_info, financial_data))
     _render_capital_allocation(cash_flow, ocf)
@@ -661,7 +672,7 @@ def _render_ratios(ticker: str, financial_data: Dict[str, Any], company_info: Di
         table["Description"] = table["Metric"].map(descriptions).fillna("")
     col1, col2 = st.columns([1.3, 1])
     with col1:
-        st.dataframe(table, hide_index=True)
+        how_table(table, [k for k in keys if ratio_meta(k)["category"] == category], f"{KEY}how_{category}", ticker, financial_data, company_info)
     with col2:
         fig = benchmark_bar_chart(ratios, benchmarks, keys,
                                   f"{RATIO_CATEGORIES[category]} vs {sector if sector != 'Unknown' else 'market'}")

@@ -43,9 +43,11 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     get_company_ratios,
     get_sector_benchmarks,
     get_statement,
+    how_table,
     item_series,
     market_snapshot,
     normalized_prices,
+    ratio_meta,
     render_section,
 )
 from StockAnalysisSystem.src.pages.company_analysis.rating_panel import render_rating
@@ -97,7 +99,7 @@ def render_company_overview(ticker: str, financial_data: Dict[str, Any], company
     render_section("Company rating", render_rating, ticker)
     render_section("Investment styles", render_styles, ticker, financial_data, company_info)
     _render_financial_snapshot(financial_data)
-    _render_key_ratios(financial_data, company_info, price_data, sector)
+    _render_key_ratios(ticker, financial_data, company_info, price_data, sector)
     _render_sector_performance(ticker, prices, sector_prices, sector)
     _render_technical_indicators(prices)
 
@@ -287,7 +289,7 @@ def _render_financial_snapshot(financial_data: Dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 # Key ratios vs sector benchmarks
 # ---------------------------------------------------------------------------
-def _render_key_ratios(financial_data: Dict[str, Any], company_info: Dict[str, Any], price_data: pd.DataFrame,
+def _render_key_ratios(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any], price_data: pd.DataFrame,
                        sector: str) -> None:
     st.subheader("Key Ratios vs Sector Benchmark")
     ratios = get_company_ratios(financial_data, company_info, price_data)
@@ -304,7 +306,8 @@ def _render_key_ratios(financial_data: Dict[str, Any], company_info: Dict[str, A
                "higher is better for margins, returns, liquidity and coverage.")
     col1, col2 = st.columns([1.1, 1])
     with col1:
-        st.dataframe(table, hide_index=True)
+        shown = [k for k in OVERVIEW_RATIOS if ratios.get(ratio_meta(k)["category"], {}).get(k) is not None]
+        how_table(table, shown, f"{KEY}how_ratios", ticker, financial_data, company_info)
     with col2:
         fig = benchmark_bar_chart(ratios, benchmarks, OVERVIEW_RATIOS, "Premium / discount to sector")
         if is_empty_figure(fig):

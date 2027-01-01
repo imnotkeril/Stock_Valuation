@@ -22,6 +22,8 @@ import streamlit as st
 from streamlit.errors import StreamlitAPIException
 
 from StockAnalysisSystem.src.config import COLORS, normalize_sector
+from StockAnalysisSystem.src.utils import provenance as pv
+from StockAnalysisSystem.src.utils import report_facts
 from StockAnalysisSystem.src.utils.financial_data import (
     debt_excluding_leases,
     find_row,
@@ -674,6 +676,92 @@ def benchmark_table(ratios: Dict[str, Dict[str, float]], benchmarks: Dict[str, D
             "Assessment": label,
         })
     return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# Formula under the figure (SPEC F72)
+# ---------------------------------------------------------------------------
+HOW = ":material/calculate: How"
+HOW_HELP = "Formula, inputs, period and the report behind this figure"
+_HOW_FORMATS: Dict[str, Callable[[Any], str]] = {
+    pv.MONEY: fmt_money, pv.PER_SHARE: fmt_price, pv.SHARES: fmt_shares, pv.PCT: fmt_pct, pv.TIMES: fmt_ratio,
+    pv.DAYS: lambda v: f"{v:,.0f} days", pv.NUMBER: lambda v: f"{v:,.2f}",
+}
+
+
+def ratio_record(key: str, financial_data: Optional[Dict[str, Any]], company_info: Optional[Dict[str, Any]] = None,
+                 label: str = "", kind: str = "") -> Optional[pv.Record]:
+    """How a ratio of this page is calculated; None when its figures are missing."""
+    meta = ratio_meta(key)
+    return pv.record(key, financial_data, company_info, label or meta["label"], kind or meta["kind"])
+
+
+def how_inputs(record: pv.Record, facts: Sequence[Dict[str, Any]]) -> Tuple[pd.DataFrame, List[str]]:
+    """Inputs of a record with their concept and report, and remarks about those that the report tells differently."""
+    rows, remarks = [], []
+    for given in record.inputs:
+        found = pv.find_source(facts, given)
+        show = _HOW_FORMATS[given.kind]
+        rows.append({
+            "Input": given.name, "Value": show(given.value),
+            "Period": "" if given.end is None else f"{'On' if given.point else 'Year to'} {given.end:%Y-%m-%d}",
+            "Concept in the report": found.concept if found else "" if given.end is None else "Not tagged as one figure",
+            "Report": f"{found.form}, {found.filed}" if found else "", "Link": (found.url or None) if found else None,
+            "Taken from": given.source})
+        if found is not None and not found.same:
+            remarks.append(f"{given.name}: the report has {show(found.value)} under {found.concept}, Yahoo Finance counts {show(given.value)}.")
+    return pd.DataFrame(rows), remarks
+
+
+@st.dialog("How it is calculated", width="large")
+def show_how(ticker: str, record: pv.Record) -> None:
+    last = record.steps[-1]
+    result = _HOW_FORMATS[last.kind](record.value)
+    st.markdown(f"**{last.name} of {ticker}: {result}**".replace("$", "\\$"))
+    for step in record.steps:
+        numbers = record.text(step, lambda s: _HOW_FORMATS[s.kind](s.value))
+        line = f"{step.name} = {record.text(step)}  \n= {numbers}"
+        if numbers != (value := _HOW_FORMATS[step.kind](step.value)):
+            line += f" = **{value}**"
+        st.markdown(line.replace("$", "\\$"))
+        if step.note:
+            st.caption(step.note)
+    with st.spinner("Looking for the figures in the annual report ..."):
+        facts = safe_call(report_facts.get_facts, ticker, default=[], label="report_facts.get_facts")
+    table, remarks = how_inputs(record, facts)
+    st.dataframe(table, hide_index=True, column_config={
+        "Link": st.column_config.LinkColumn("Link", display_text="Open"),
+        "Concept in the report": st.column_config.TextColumn(help="Name of the figure in the annual report filed with SEC (US-GAAP)")})
+    if not facts:
+        st.info("SEC gave no figures of this company for now, so the concepts and the links are missing.", icon=":material/info:")
+    for remark in remarks:
+        st.caption(remark.replace("$", "\\$"))
+    st.caption("The lines above use rounded figures; the calculation does not. Yahoo Finance sorts some lines of a report in its own way, so a "
+               "figure can differ from the report. The report is the first one that has this figure.")
+
+
+def how_button(place: Any, key: str, shown: Optional[float], ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
+               label: str = "", kind: str = "") -> None:
+    """Small button under a figure; left out when the record does not give exactly this figure."""
+    record = safe_call(ratio_record, key, financial_data, company_info, label, kind, label=f"record of {key}")
+    if record is None or shown is None or not math.isclose(record.value, shown, rel_tol=1e-9, abs_tol=1e-12):
+        return
+    if place.button(HOW, key=f"how_{key}", type="tertiary", help=HOW_HELP):
+        show_how(ticker, record)
+
+
+def how_table(table: pd.DataFrame, keys: Sequence[str], key: str, ticker: str, financial_data: Dict[str, Any],
+              company_info: Dict[str, Any]) -> None:
+    """Table of ratios, one row per key, with a button next to every figure."""
+    table = table.copy()
+    table.insert(2, "Calculation", [HOW if k in pv.FORMULAS else None for k in keys])
+    st.dataframe(table, hide_index=True, column_config={
+        "Calculation": st.column_config.ButtonColumn("", type="tertiary", help=HOW_HELP, key=key, width="small")})
+    clicked = st.session_state.get(key)
+    if clicked and clicked["row"] < len(keys):
+        record = safe_call(ratio_record, keys[clicked["row"]], financial_data, company_info, label="record of a ratio")
+        if record is not None:
+            show_how(ticker, record)
 
 
 # ---------------------------------------------------------------------------
