@@ -91,14 +91,18 @@ def _piotroski(get, roa: pd.Series, roa_before: pd.Series) -> pd.Series:
     return total
 
 
-def compute_metrics(snapshot: pd.DataFrame) -> pd.DataFrame:
-    """Factor metrics (columns of :data:`METRIC_INFO`) for every row of a universe snapshot."""
+def _numbers(data: pd.DataFrame, column: str) -> pd.Series:
+    if column not in data.columns:
+        return pd.Series(np.nan, index=data.index, dtype=float)
+    return pd.to_numeric(data[column], errors="coerce").astype(float)
+
+
+def with_debt_and_gross_profit(snapshot: pd.DataFrame) -> pd.DataFrame:
+    """A copy with ``debt_<lag>`` added and ``gross_profit_<lag>`` filled from revenue and its cost."""
     data = snapshot.copy()
 
     def get(column: str) -> pd.Series:
-        if column not in data.columns:
-            return pd.Series(np.nan, index=data.index, dtype=float)
-        return pd.to_numeric(data[column], errors="coerce").astype(float)
+        return _numbers(data, column)
 
     for lag in range(4):
         parts = get(f"long_term_debt_{lag}").fillna(get(f"long_term_debt_total_{lag}"))
@@ -106,6 +110,15 @@ def compute_metrics(snapshot: pd.DataFrame) -> pd.DataFrame:
         data[f"debt_{lag}"] = parts.add(short, fill_value=0)  # missing only when both are missing
         reported = get(f"gross_profit_{lag}")
         data[f"gross_profit_{lag}"] = reported.fillna(get(f"revenue_{lag}") - get(f"cost_of_revenue_{lag}"))
+    return data
+
+
+def compute_metrics(snapshot: pd.DataFrame) -> pd.DataFrame:
+    """Factor metrics (columns of :data:`METRIC_INFO`) for every row of a universe snapshot."""
+    data = with_debt_and_gross_profit(snapshot)
+
+    def get(column: str) -> pd.Series:
+        return _numbers(data, column)
 
     income, revenue, operating = get("net_income_0"), _positive(get("revenue_0")), get("operating_income_0")
     cash_flow, cap, price = get("operating_cash_flow_0"), _positive(get("market_cap")), _positive(get("price"))

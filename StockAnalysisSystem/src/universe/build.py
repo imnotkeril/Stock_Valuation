@@ -41,14 +41,21 @@ def _silent(stage: str, done: int, total: int) -> None:
     """Default progress callback."""
 
 
-def refresh_frames(store: UniverseStore, today: date, progress: Progress = _silent) -> Dict[str, int]:
-    """Download missing or outdated SEC frames. A failed frame is logged and retried by the next run."""
+def due_frames(store: UniverseStore, specs: Sequence[sources.FrameSpec], today: date) -> List[sources.FrameSpec]:
+    """Those of ``specs`` that are missing or out of date."""
     due = []
-    for spec in sources.frame_specs(today):
+    for spec in specs:
         age = store.frame_age_days(spec.concept, spec.period)
         settled = (today - spec.period_end).days > SETTLED_DAYS
         if age is None or age > (SETTLED_FRAME_TTL_DAYS if settled else RECENT_FRAME_TTL_DAYS):
             due.append(spec)
+    return due
+
+
+def refresh_frames(store: UniverseStore, today: date, progress: Progress = _silent,
+                   specs: Optional[Sequence[sources.FrameSpec]] = None) -> Dict[str, int]:
+    """Download missing or outdated SEC frames, those of the snapshot by default. A failed frame is retried by the next run."""
+    due = due_frames(store, sources.frame_specs(today) if specs is None else specs, today)
     failed = 0
     for i, spec in enumerate(due, start=1):  # sequential: about 2 requests/s, SEC allows 10
         try:
@@ -91,6 +98,13 @@ def fundamentals_table(facts: pd.DataFrame, today: date) -> pd.DataFrame:
         return pd.DataFrame()
     anchor = facts[facts["item"].isin(["net_income", "revenue"])].groupby("cik")["period_end"].max()
     anchor = anchor[(pd.Timestamp(today) - anchor).dt.days <= MAX_REPORT_AGE_DAYS]
+    table = by_years_back(facts, anchor)
+    table["fiscal_year_end"] = anchor.dt.strftime("%Y-%m-%d")
+    return table
+
+
+def by_years_back(facts: pd.DataFrame, anchor: pd.Series) -> pd.DataFrame:
+    """One row per CIK with columns ``<item>_<lag>``, counted back from the fiscal year end in ``anchor``."""
     data = facts[facts["cik"].isin(anchor.index)].copy()
     days = (data["cik"].map(anchor) - data["period_end"]).dt.days
     data["lag"] = (days / 365.25).round().astype(int)
@@ -100,7 +114,6 @@ def fundamentals_table(facts: pd.DataFrame, today: date) -> pd.DataFrame:
     data["column"] = data["item"] + "_" + data["lag"].astype(str)
     table = data.pivot(index="cik", columns="column", values="value")
     table.columns.name = None
-    table["fiscal_year_end"] = anchor.dt.strftime("%Y-%m-%d")
     return table
 
 
