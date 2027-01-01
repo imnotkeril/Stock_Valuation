@@ -41,6 +41,7 @@ StockAnalysisSystem/
                          sector_specific/ (common + 10 sector models)
   src/universe/          sources (Yahoo screener, SEC frames, prices), build (refresh), store (SQLite snapshot)
   src/scoring/           metrics, scorecard (blocks, rating, profiles), compare, export, validation (historical test)
+  src/ai/                Ask the Report: documents, retrieval (BM25), providers (Ollama, Claude), harness (checked quotes), figures, budget
   src/industry/          benchmarks (static sector medians), sector_mapping, sector_ratios, universe (~132 tickers)
   src/data/              cache/, sector_data/, user/ (git-ignored runtime data)
   tests/                 offline pytest suite, fixtures/ (recorded AAPL, MSFT), synthetic.py, offline.py

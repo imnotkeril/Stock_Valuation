@@ -65,5 +65,5 @@ LABELS = {
                          "Letters and Documents"),
     "ca_tabs_management": ("Dividends and Buybacks", "Where the Money Goes", "CEO Pay"),
     "ca_tabs_risk": ("Red Flags", "Financial Health", "Stress Tests", "Market Risk", "Crises and Economy"),
-    "ca_tabs_reports": ("After the Report", "Events", "Earnings and Dates", "SEC Filings", "News"),
+    "ca_tabs_reports": ("After the Report", "Events", "Earnings and Dates", "SEC Filings", "Ask the Report", "News"),
 }

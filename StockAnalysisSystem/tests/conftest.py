@@ -56,6 +56,10 @@ def _offline(monkeypatch, tmp_path):
 
     monkeypatch.setattr(timing, "years_since", lambda period_end: 0.0)
 
+    from StockAnalysisSystem.src.ai import providers
+
+    monkeypatch.setattr(providers, "local_models", list)  # a model may be running on this computer
+
     def _no_network(*args, **kwargs):
         raise RuntimeError("Network access is disabled in tests")
 

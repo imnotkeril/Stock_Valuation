@@ -32,6 +32,7 @@ one extra feature; a feature without its key tells you what to add and does not 
 | `FINNHUB_API_KEY` | **Reports and News > News** (headlines, sentiment, peers) | finnhub.io, free |
 | `ALPHA_VANTAGE_API_KEY` | News: per-ticker sentiment (premium key); price fallback | alphavantage.co, free |
 | `FINANCIAL_MODELING_PREP_API_KEY` | Valuation > Precedents: recent M&A feed | financialmodelingprep.com |
+| `ANTHROPIC_API_KEY` | **Reports and News > Ask the Report** with Claude instead of a free model on your computer; also needs `pip install anthropic` | platform.claude.com, paid per use |
 | `STOCK_ANALYSIS_OFFLINE=1` | Never call the internet; use cached data only | - |
 
 Data is cached in `StockAnalysisSystem/src/data/cache`. **Data & settings > Clear cached data** in the
@@ -87,7 +88,7 @@ tables) stay while you look at another section. A new company starts from its ow
 | Opinions | What others think: **Overall Picture** (everyone on one price scale, where we differ), **Brokers** (targets firm by firm with their record), **Investors** (known investors from form 13F, owners above 5%), **Insiders and Funds** (trades of directors, short positions, largest funds), **Company Outlook** (forecasts of the company and how earlier ones came out), **Letters and Documents** (your own entries, public letters of funds); the SEC parts need `SEC_EDGAR_USER_AGENT` |
 | Management | **Dividends and Buybacks** (history, years of increases, payout, effect of the share count on EPS, simple five-year dividend projection), **Where the Money Goes** (sources and uses of cash over ten years), **CEO Pay** (pay against results) |
 | Risk | **Red Flags** (checks by fiscal year), **Financial Health** (score, Altman Z / Springate / Zmijewski, earnings quality, productivity, liquidity and solvency vs. sector), **Stress Tests** (revenue stress test, macro shocks, 2008 / 2020 / 2022, sensitivity by button), **Market Risk** with the risk-adjusted ratios, **Crises and Economy** (results in past crises, sensitivity to the economy) |
-| Reports and News | **After the Report** (what a report brought), **Events** (SEC documents by weight), **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
+| Reports and News | **After the Report** (what a report brought), **Events** (SEC documents by weight), **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **Ask the Report** (a language model answers from annual reports, every sentence with its quote), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
 | Journal | Your idea about the company and the conditions that can prove you wrong; see below |
 | Peers | Comparison with sector peers |
 
@@ -330,6 +331,24 @@ Needs `SEC_EDGAR_USER_AGENT`; click **Load from SEC EDGAR**.
   many companies. Results above the range are usual: companies choose ranges they expect to reach.
 - **Letters and Documents.** *Add an opinion or a document* keeps a report, article or letter you have read: who, when, target, link, PDF, your
   own words. Everything stays on this computer. Below are links to public letters of funds.
+
+#### Ask the Report
+**Reports and News > Ask the Report.** A language model reads annual reports for you. It needs a model; the rest of the application does not.
+
+- **Free, on your computer:** install [Ollama](https://ollama.com), get a model (`ollama pull qwen3.5:9b`, about 6.5 GB; it ran on a graphics card with 8 GB)
+  and keep Ollama running. The model appears in the list **Model**. Nothing leaves your computer. An answer takes about half a minute.
+- **Claude, paid:** `pip install anthropic`, set `ANTHROPIC_API_KEY` in `.env`, restart. Before the first use the section asks for your consent, because
+  passages and questions then go to Anthropic in the USA. The highest cost stands beside the button, and a monthly limit (5 USD unless you change it) stops further requests.
+
+Three things to do:
+1. **Ask a question**, in any language, to up to ten reports: several years of this company, or the latest reports of other companies.
+2. **Write a memo**: business, dependence, results, money, disputes, and risks that are new since last year.
+3. **Check my PDF**: yearly revenue, operating and net income, EPS and free cash flow in a PDF of yours beside what the company reported. Needs `pip install pypdf`.
+
+Under each sentence stands the quote from the report and its place. Code takes the quote from the report, not the model. A sentence is left out when its figure
+is not in the quote, when the figure belongs to another year, or when a second look finds that the quote does not prove it; the section says how many were left out.
+**An empty answer does not mean that the report is silent**: the model sees only the passages found for your question. Read the quote before you rely on a sentence.
+The last ten answers of a company are kept on your computer. **Use in the journal** puts an answer into a new idea, where you can rewrite it.
 
 ### Idea Journal
 All ideas in one table: price and our value then and now, how many conditions hold, weaken or are broken, the next report. The filter shows

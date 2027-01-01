@@ -272,6 +272,11 @@
       "good": "A new risk in the company's own words is worth more time than most articles about it.",
       "misleads": "Lawyers write these lists, so they name almost everything and stress little."
     },
+    "Reports and News/Ask the Report": {
+      "what": "A language model looks for the answer to your question in the annual reports and shows the lines it found.",
+      "good": "Read the quote under each sentence, because the quote is the report and the sentence is not.",
+      "misleads": "An empty answer means that nothing was found and not that the report says nothing about it."
+    },
     "Reports and News/News": {
       "what": "Headlines about the company with a guess whether their tone is friendly.",
       "good": "Use it to find out why something happened and then read the source.",

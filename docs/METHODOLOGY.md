@@ -804,7 +804,24 @@ statements run.
   "Examples, not a forecast". For revenue the correlation was 0.16, no better than past growth alone (0.18).
 - Only companies still listed today. The cases are built on your own computer from stored prices and filings and are not part of the repository.
 
-None of 9.24-9.46 changes a fair value, a rating or a label.
+### 9.47 Ask the Report (`ai/`)
+- **Nothing is trained.** The passages that fit the question are searched (`retrieval.py`, BM25 over passages of about 1,400 characters), and the model sees only
+  these, at most 14,000 characters. It words the question as search phrases first, so that a question in another language finds English text.
+- **Quote by code.** The model names numbers of lines; the quote, its place and the heads of a table are taken from the report (`harness.py`).
+- **Dropped by code:** a sentence without a line, with a figure that is not in its lines, with a figure from the table column of a year it does not name
+  (the year stands in the head
+  of the column or alone over the table; without any year in the sentence the newest one is meant; a table without readable heads proves nothing), or with a call to buy or sell.
+- **Added by code:** the sentence that opens a list to the quote of its point, and a note "in millions" where a report writes "$6,435" and means millions.
+- **Dropped by a second look:** the model gets each sentence beside its quote alone and first writes what the quote does not say. This loses true sentences too.
+- **Trial** (qwen3.5:9b, January 2027, memos read beside their quotes by the developer's assistant): ten companies, 155 sentences, 95% proven; faults with units and lists
+  were fixed; then five other companies, 65 sentences, 64 proven and no wrong number. About a third of all sentences was left out by the checks.
+- **Figures of a PDF** (`figures.py`): the model finds the amounts; unit and year are read by code from the line or the heads of its table, and a figure
+  without them is left out. Same means within 1%.
+  The reported figure is that of the fiscal year with this number; a year that ends by May may carry either number, and the closer one counts.
+- **Money** (`budget.py`): the highest possible cost of a request is booked before it is sent and corrected after the answer. Past the monthly limit nothing is sent.
+- Text of a report or PDF is data: the model has no tools, and instructions inside the text are told to be ignored.
+
+None of 9.24-9.47 changes a fair value, a rating or a label.
 
 ## 10. Known biases and open items
 

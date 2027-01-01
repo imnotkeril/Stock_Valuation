@@ -2,6 +2,15 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Ask the Report (2027-01-02)
+- **Reports and News, Ask the Report**: a language model answers a question from up to ten annual reports, writes a memo on the latest one, or puts the
+  yearly figures of your own PDF beside the reported ones. Every sentence stands with its quote and place; code takes the quote from the report and drops
+  what it does not prove, such as a figure from the column of another year.
+- Works with a free model on your own computer (Ollama) or with Claude by key. Without either, the section says what to do and nothing else changes.
+- Claude: consent before the first use, highest cost beside the button, monthly limit.
+- An answer can be put into a new idea of the journal. Optional packages: `pypdf` (own PDF), `anthropic` (Claude).
+- Fair values, ratings and labels do not change.
+
 ## Checks before release (2027-01-02)
 - **Fixed: wrong source data in the company rating.** Net income of 67 companies (Arista, FedEx, Medtronic, Schwab) came from a proxy statement
   in another unit, so their returns read as zero; the annual report decides now. 46 banks and lenders (M&T, Huntington, Zions) and two property owners report only fees
