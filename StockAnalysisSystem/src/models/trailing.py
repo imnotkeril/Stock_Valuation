@@ -91,6 +91,11 @@ class TrailingYears(rf.SecYears):
         view.known_on = filed or _ALWAYS
         return view
 
+    @property
+    def filing_days(self) -> List[str]:
+        """Days on which reports were filed (ISO dates), oldest first."""
+        return sorted({filed for _, filed in self._filings.values() if filed})
+
     # -- ends and reports -------------------------------------------------------------------------------------------
     @property
     def ends(self) -> List[pd.Timestamp]:
@@ -145,6 +150,13 @@ class TrailingYears(rf.SecYears):
 
     def _known_spans(self, concept: str, end: pd.Timestamp) -> Dict[pd.Timestamp, Entries]:
         return {start: entries for start, entries in self.spans.get(concept, {}).get(end, {}).items() if self._values(entries)}
+
+    def average_shares(self, end: pd.Timestamp) -> Optional[Tuple[str, float]]:
+        """Diluted shares of the period with the day of the filing they stand in: that day tells their split basis."""
+        for concept in rf.CONCEPTS[_SHARES]:
+            if spans := self._average_spans(concept, end):
+                return max(e for e in spans[0][1].values() if e[0] <= self.known_on)
+        return None
 
     def _full_year(self, concept: str, end: pd.Timestamp) -> Optional[Tuple[pd.Timestamp, Entries]]:
         return next(((s, e) for s, e in self._known_spans(concept, end).items() if rf._full_year_apart(end, s)), None)
