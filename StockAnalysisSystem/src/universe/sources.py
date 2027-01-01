@@ -253,6 +253,6 @@ def price_statistics(close: pd.Series) -> Dict[str, Optional[float]]:
     return {
         "volatility_1y": float(returns.std() * math.sqrt(252)),
         "max_drawdown_1y": float((year / year.cummax() - 1).min()),
-        "return_1m": change(22), "return_6m": change(127), "return_1y": change(253),
+        "return_1m": change(22), "return_3m": change(64), "return_6m": change(127), "return_1y": change(253),
         "momentum_12_1": change(253, 22),  # skips the last month, which tends to reverse
     }

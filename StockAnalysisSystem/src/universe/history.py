@@ -12,12 +12,12 @@ from __future__ import annotations
 import logging
 import time
 from datetime import date
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import numpy as np
 import pandas as pd
 
-from StockAnalysisSystem.src.models.shareholder_returns import SHARE_RATIO_LIMITS, dividend_history, payments_frame
+from StockAnalysisSystem.src.models.shareholder_returns import dividend_history, payments_frame
 from StockAnalysisSystem.src.scoring.metrics import with_debt_and_gross_profit
 from StockAnalysisSystem.src.universe import build, sources
 from StockAnalysisSystem.src.universe.store import UniverseStore
@@ -289,12 +289,3 @@ def table(snapshot: pd.DataFrame, today: Optional[date] = None) -> pd.DataFrame:
     result = pd.concat([result, extra], axis=1).copy()
     result.attrs.update(snapshot.attrs, prices_month=months[0] if months else None)
     return result
-
-
-def same_basis(now: pd.Series, before: pd.Series) -> pd.Series:
-    """True where a share count moved as far as buybacks and issues go; larger moves are splits, mergers or unit errors."""
-    return (now / before.where(before > 0)).between(*SHARE_RATIO_LIMITS)
-
-
-def lag_columns(data: pd.DataFrame, item: str, count: int = LAGS) -> Tuple[str, ...]:
-    return tuple(f"{item}_{n}" for n in range(count) if f"{item}_{n}" in data.columns)

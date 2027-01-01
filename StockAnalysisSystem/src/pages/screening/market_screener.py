@@ -16,6 +16,14 @@ import streamlit as st
 
 from StockAnalysisSystem.src import config
 from StockAnalysisSystem.src.config import COLORS, SECTORS, VIZ_SETTINGS
+from StockAnalysisSystem.src.pages.screening.market_history import market_red_flags, market_styles
+from StockAnalysisSystem.src.pages.screening.market_views import (
+    render_by_history,
+    render_map,
+    render_record,
+    render_styles,
+    style_names,
+)
 from StockAnalysisSystem.src.pages.screening.similar_view import render_similar
 from StockAnalysisSystem.src.pages.screening.stock_screener import render_analyze_jump
 from StockAnalysisSystem.src.scoring import export
@@ -136,6 +144,18 @@ def display_table(cards: pd.DataFrame, ranking: str, metrics: List[str]) -> pd.D
         percent = kind == "percent"
         table[f"{label} (%)" if percent else label] = cards[metric].to_numpy() * (100 if percent else 1)
     table["Data (%)"] = cards["coverage"].to_numpy() * 100
+    return table
+
+
+def with_styles_and_flags(table: pd.DataFrame) -> pd.DataFrame:
+    """Adds the styles a company fits and its serious red flags once the ten-year history was loaded."""
+    found, flags = market_styles(), market_red_flags()
+    if found is None or flags.empty:
+        return table
+    place = table.columns.get_loc("Sector") + 1
+    table.insert(place, "Styles", style_names(found, table["Ticker"]).to_numpy())
+    table.insert(place + 1, "Serious flags", flags["serious"].reindex(table["Ticker"]).to_numpy())
+    table.insert(place + 2, "Which flags", flags["names"].reindex(table["Ticker"]).to_numpy())
     return table
 
 
@@ -293,6 +313,9 @@ def _column_config(table: pd.DataFrame, ranking: str) -> Dict[str, object]:
             columns[name] = st.column_config.NumberColumn(name, format="%.0f")
         elif pd.api.types.is_numeric_dtype(table[name]):
             columns[name] = st.column_config.NumberColumn(name, format="%.2f")
+    if "Serious flags" in table:
+        columns["Serious flags"] = st.column_config.NumberColumn(format="%.0f", help="Of the checks that the annual figures allow; the page of a company knows more")
+        columns["Styles"] = st.column_config.TextColumn(help="At least 70% of the checks of the style passed")
     columns["Ticker"] = st.column_config.TextColumn("Ticker", pinned=True)
     return columns
 
@@ -416,7 +439,7 @@ def _render_companies(cards: pd.DataFrame) -> None:
     if found.empty:
         st.info("No company matches these filters. Widen a range or choose a larger list.")
         return
-    table = display_table(found, ranking, list(bounds))
+    table = with_styles_and_flags(display_table(found, ranking, list(bounds)))
     st.dataframe(table, hide_index=True, height=560, column_config=_column_config(table, ranking), key="ms_table")
     render_analyze_jump(found.index.tolist(), "ms", found["name"].to_dict())
     csv, js, _ = st.columns([1, 1, 3])
@@ -459,10 +482,14 @@ def _render_sectors(cards: pd.DataFrame) -> None:
         render_analyze_jump(symbols, "ms_map", listed["name"].to_dict())
 
 
+def _listed(cards: pd.DataFrame, key: str, default: str = DEFAULT_LIST) -> pd.DataFrame:
+    """Companies of the list chosen in the box with this key."""
+    st.session_state.setdefault(key, default)
+    return filter_companies(cards, st.selectbox("List", LISTS, key=key))
+
+
 def _render_similar(cards: pd.DataFrame) -> None:
-    st.session_state.setdefault("ms_similar_list", DEFAULT_LIST)
-    listed = filter_companies(cards, st.selectbox("List", LISTS, key="ms_similar_list"))
-    render_similar(listed)
+    render_similar(_listed(cards, "ms_similar_list"))
 
 
 def _render_changes(cards: pd.DataFrame) -> None:
@@ -513,15 +540,24 @@ def run_market_screener_page() -> None:
         return
     for warning in st.session_state.pop("ms_refresh_warnings", []):
         st.warning(warning)
-    companies, sectors, similar, changes = st.tabs(["Companies", "Sectors", "Similar companies", "What changed"])
+    companies, tree, style, past, sectors, similar, changes, worked = st.tabs(
+        ["Companies", "Map", "Styles", "By history", "Sectors", "Similar companies", "What changed", "Did it work"])
     with companies:
         _render_companies(cards)
+    with tree:
+        render_map(_listed(cards, "ms_tree_list", SP500))
+    with style:
+        render_styles(_listed(cards, "ms_style_list"))
+    with past:
+        render_by_history(_listed(cards, "ms_past_list"))
     with sectors:
         _render_sectors(cards)
     with similar:
         _render_similar(cards)
     with changes:
         _render_changes(cards)
+    with worked:
+        render_record()
     _render_method()
     _refresh_button("Update data")
     _render_value_run()

@@ -21,6 +21,7 @@ import pandas as pd
 import requests
 
 from StockAnalysisSystem.src.config import DATA_DIR
+from StockAnalysisSystem.src.scoring import record
 from StockAnalysisSystem.src.scoring import validation as v
 from StockAnalysisSystem.src.scoring.scorecard import BLOCKS
 from StockAnalysisSystem.src.universe.sources import PREDECESSOR_CIKS
@@ -134,6 +135,7 @@ def main() -> int:
     results, market = pd.DataFrame(results), pd.DataFrame(market)
     results.to_csv(FOLDER / "results.csv", index=False)
     market.to_csv(FOLDER / "market.csv", index=False)
+    record.build(results).to_csv(record.FILE, index=False)
 
     pd.set_option("display.width", 250, "display.max_rows", 500, "display.max_columns", 30)
     results = results[(results["sample"] != "equal weights") | (results["score"] == "rating")]
