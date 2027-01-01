@@ -15,7 +15,7 @@ from StockAnalysisSystem.src import config
 from StockAnalysisSystem.src.industry import sector_metrics as sm
 from StockAnalysisSystem.src.pages.comparison.macro_view import _series
 from StockAnalysisSystem.src.scoring import market_flags, styles
-from StockAnalysisSystem.src.universe import history
+from StockAnalysisSystem.src.universe import fact_checks, history
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils import history_store, sec_edgar
 
@@ -33,7 +33,7 @@ def _modified(path: Any) -> float:
 @st.cache_data(show_spinner="Reading ten years of every company ...", max_entries=1)
 def _history_table(universe: float, loaded: float, sectors: float, day: str) -> pd.DataFrame:
     """One row per company; the arguments renew the cache when a file changed. A copy on disk saves ten seconds after a start."""
-    copy, state = history.store().path.with_name("market_table.parquet"), [universe, loaded, sectors, day[:7], *(_modified(Path(m.__file__)) for m in (history, styles))]
+    copy, state = history.store().path.with_name("market_table.parquet"), [universe, loaded, sectors, day[:7], *(_modified(Path(m.__file__)) for m in (fact_checks, history, styles))]
     if copy.exists():
         try:
             table = pd.read_parquet(copy)

@@ -390,6 +390,10 @@ The rating compares companies with each other. It never feeds a fair value or th
 - **Universe**: US-listed companies with a market cap of $300M or more and a price of $1 or more (Yahoo screener), one share
   class per company. Annual fundamentals come from SEC XBRL frames, prices from Yahoo. "Top 1000" and "Top 3000" are ranks by
   market cap, not an index.
+- **Checks of the SEC figures** (`universe/fact_checks.py`). The SEC tables of one figure for all companies keep what was filed last, often the
+  proxy statement, and some of these give net income in thousands or millions. A net income below a thousandth of revenue (without revenue:
+  below 0.01 % of assets) or above five times both is not used; the company's annual report decides. Some banks tag only their fees as
+  revenue: contract revenue below 3 % of assets, or total revenue below 1 %, at a company without current assets is "No data".
 - **Metrics** are ranked within the sector (market-wide below 20 values) as percentiles, 100 is best. A missing value stays missing.
 - **Seven blocks** average their metrics (at least half must exist) and are ranked again: quality, value, growth, safety,
   shareholder yield, earnings quality, momentum. Financials and Real Estate use their own metric sets.
@@ -406,14 +410,14 @@ date. IC = rank correlation between score and return; t-values are Newey-West. A
 
 | 12-month IC (t) | All | Top 1000 | All, before 2020 | All, from 2020 |
 |---|---|---|---|---|
-| Rating | 0.028 (1.4) | 0.041 (2.2) | 0.038 (2.5) | 0.017 (0.4) |
+| Rating | 0.028 (1.4) | 0.040 (2.1) | 0.037 (2.5) | 0.017 (0.4) |
 | Quality | 0.029 (1.3) | 0.043 (2.0) | 0.051 (1.8) | 0.002 (0.1) |
-| Value | 0.014 (0.5) | 0.010 (0.3) | -0.042 (-1.1) | 0.080 (2.0) |
-| Growth | 0.007 (0.4) | 0.010 (0.5) | 0.034 (1.3) | -0.024 (-2.4) |
-| Safety | 0.003 (0.1) | 0.010 (0.5) | 0.025 (1.2) | -0.023 (-0.6) |
-| Shareholder yield | 0.045 (2.4) | 0.063 (2.9) | 0.036 (1.9) | 0.056 (1.7) |
-| Earnings quality | 0.012 (0.9) | 0.020 (1.4) | 0.030 (2.1) | -0.010 (-0.5) |
-| Momentum | 0.005 (0.2) | 0.013 (0.6) | 0.023 (0.9) | -0.015 (-0.4) |
+| Value | 0.014 (0.5) | 0.010 (0.3) | -0.043 (-1.1) | 0.080 (2.0) |
+| Growth | 0.008 (0.5) | 0.010 (0.5) | 0.035 (1.3) | -0.023 (-2.3) |
+| Safety | 0.002 (0.1) | 0.010 (0.5) | 0.024 (1.2) | -0.024 (-0.6) |
+| Shareholder yield | 0.045 (2.4) | 0.062 (2.9) | 0.036 (1.9) | 0.055 (1.7) |
+| Earnings quality | 0.011 (0.8) | 0.020 (1.4) | 0.029 (2.0) | -0.010 (-0.4) |
+| Momentum | 0.006 (0.3) | 0.013 (0.6) | 0.023 (0.9) | -0.015 (-0.3) |
 
 - **The rating is not a proven return forecast.** The link is weak and faded after 2020. The best-rated fifth did not earn more
   than the worst-rated fifth: 12-month difference -4.9 points (t -1.3) for all companies, -0.9 (t -0.3) for the top 1000.
@@ -740,7 +744,7 @@ statements run.
 ### 9.39 Did the rating work (`scoring/record.py`, `data/reference/rating_record.csv`)
 - The rating of every 31 December with the reports known on that day, and the total return of the next 252 trading days of the best and the worst
   fifth, 2014 to 2025 (12 years). Written by `tools/validate_scores.py`.
-- **Result for the 1,000 largest companies**: best fifth +13.0% a year on average, worst fifth +13.6%, all rated +12.3%; the best fifth was ahead in 5 of 12 years.
+- **Result for the 1,000 largest companies**: best fifth +13.0% a year on average, worst fifth +13.7%, all rated +12.2%; the best fifth was ahead in 5 of 12 years.
   A high rating did not mean a higher return in the next year.
 - Only companies still listed today are in the test. Bankrupt and taken-over companies are missing, which flatters weak companies most.
 

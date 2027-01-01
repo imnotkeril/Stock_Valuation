@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set
 import pandas as pd
 
 from StockAnalysisSystem.src import config
-from StockAnalysisSystem.src.universe import sources
+from StockAnalysisSystem.src.universe import fact_checks, sources
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils import sec_edgar
 
@@ -65,6 +65,27 @@ def refresh_frames(store: UniverseStore, today: date, progress: Progress = _sile
             logger.warning("SEC frame %s %s failed: %s", spec.concept, spec.period, exc)
         progress("SEC fundamentals", i, len(due))
     return {"frames_due": len(due), "frames_failed": failed}
+
+
+def confirm_profits(store: UniverseStore, ciks: Set[int]) -> int:
+    """
+    Read the net incomes that look like a unit error (``fact_checks``) in the annual reports of these companies, one request each.
+
+    Former registrants of the companies are read too. Returns the number of requests that failed; the next run asks for them again.
+    """
+    ciks = ciks | {sources.PREDECESSOR_CIKS[c] for c in ciks if c in sources.PREDECESSOR_CIKS}
+    due: Dict[int, Set[str]] = {}
+    for cik, end in fact_checks.to_confirm(store.raw_facts("WHERE item IN ('net_income', 'revenue', 'total_assets')")):
+        if cik in ciks:
+            due.setdefault(cik, set()).add(end)
+    concept, failed = sources.DURATION_CONCEPTS["net_income"][0], 0
+    for cik, ends in due.items():
+        try:
+            store.save_facts("net_income", fact_checks.CONFIRMED, [row for row in sources.fetch_annual(cik, concept) if row[1] in ends])
+        except Exception as exc:  # noqa: BLE001 - network, HTTP or JSON: the figure stays missing
+            failed += 1
+            logger.warning("Annual reports of CIK %s failed: %s", cik, exc)
+    return failed
 
 
 def refresh_prices(store: UniverseStore, symbols: Sequence[str], as_of: str, progress: Progress = _silent) -> int:
@@ -172,9 +193,11 @@ def refresh_universe(store: Optional[UniverseStore] = None, today: Optional[date
         raise RefreshError("The company list came back empty.")
 
     warnings: List[str] = []
+    cik_map = sources.fetch_cik_map()
     frames = {"frames_due": 0, "frames_failed": 0}
     if sec_edgar.is_configured():
         frames = refresh_frames(store, today, progress)
+        frames["frames_failed"] += confirm_profits(store, {cik_map[s] for s in quotes if s in cik_map})
         if frames["frames_failed"]:
             warnings.append(f"{frames['frames_failed']} SEC requests failed; run the refresh again to complete them.")
     else:
@@ -186,7 +209,7 @@ def refresh_universe(store: Optional[UniverseStore] = None, today: Optional[date
         warnings.append("The S&P 500 list is unavailable.")
         sp500 = set()
     without_prices = refresh_prices(store, list(quotes), as_of, progress)
-    rows = assemble(list(quotes.values()), sources.fetch_cik_map(),
+    rows = assemble(list(quotes.values()), cik_map,
                     fundamentals_table(store.load_facts(), today), store.load_price_stats(as_of), sp500)
     store.save_snapshot(as_of, rows)
     return {"as_of": as_of, "companies": len(rows),

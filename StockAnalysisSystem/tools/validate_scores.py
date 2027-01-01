@@ -24,6 +24,7 @@ from StockAnalysisSystem.src.config import DATA_DIR
 from StockAnalysisSystem.src.scoring import record
 from StockAnalysisSystem.src.scoring import validation as v
 from StockAnalysisSystem.src.scoring.scorecard import BLOCKS
+from StockAnalysisSystem.src.universe.fact_checks import fees
 from StockAnalysisSystem.src.universe.sources import PREDECESSOR_CIKS
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils import sec_edgar
@@ -110,6 +111,7 @@ def main() -> int:
         download_prices([BENCHMARK, *companies.index])
 
     facts, prices = load_data(companies)
+    facts = facts[~fees(facts)]  # banks tag only their fees as revenue from contracts
     today = v.snapshot_at(prices.close.index[-1], facts, prices, companies.drop(columns="market_cap"))
     ratio = today["market_cap"] / companies["market_cap"].reindex(today.index)
     usable = ratio.index[ratio.between(*v.UNIT_CHECK)]

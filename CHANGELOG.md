@@ -2,6 +2,15 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Checks before release (2027-01-02)
+- **Fixed: wrong source data in the company rating.** Net income of 67 companies (Arista, FedEx, Medtronic, Schwab) came from a proxy statement
+  in another unit, so their returns read as zero; the annual report decides now. 46 banks and lenders (M&T, Huntington, Zions) and two property owners report only fees
+  as revenue there; their revenue is "No data" instead of a wrong margin and growth. **Ratings of these companies change**, those of others
+  in their sectors a little. Refresh the company list on Market Screener to get the corrected figures.
+- The historical test of the rating was counted again with the corrected bank figures: the conclusions are the same.
+- Sector and industry names from the data provider are escaped before they are shown.
+- Fair values and labels do not change.
+
 ## Similar situations (2027-01-02)
 - **Valuation, Similar Situations**: companies of the sector that once were in a similar situation, and what became of them in 3 and 5 years. Labelled "Examples,
   not a forecast": a test on eight past years, with rules written down beforehand, found no power to tell the later return.

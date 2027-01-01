@@ -20,6 +20,7 @@ import pandas as pd
 from StockAnalysisSystem.src.models import similar_cases as sc
 from StockAnalysisSystem.src.scoring import validation as v
 from StockAnalysisSystem.src.universe.build import fundamentals_table
+from StockAnalysisSystem.src.universe.fact_checks import fees
 from StockAnalysisSystem.src.universe.sources import MIN_MARKET_CAP
 from StockAnalysisSystem.tools.validate_scores import load_companies, load_data
 
@@ -39,6 +40,7 @@ def write_cases() -> pd.DataFrame:
     """Cases of all years; kept in a file for the application and because they take half a minute."""
     companies = load_companies()
     facts, prices = load_data(companies)
+    facts = facts[~fees(facts)]  # banks tag only their fees as revenue from contracts
     today = v.snapshot_at(prices.close.index[-1], facts, prices, companies.drop(columns="market_cap"))
     ratio = today["market_cap"] / companies["market_cap"].reindex(today.index)
     usable = ratio.index[ratio.between(*v.UNIT_CHECK)]

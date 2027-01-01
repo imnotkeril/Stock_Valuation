@@ -20,7 +20,7 @@ import pandas as pd
 from StockAnalysisSystem.src.models.shareholder_returns import dividend_history, payments_frame
 from StockAnalysisSystem.src.scoring.metrics import with_debt_and_gross_profit
 from StockAnalysisSystem.src.universe import build, sources
-from StockAnalysisSystem.src.universe.store import UniverseStore
+from StockAnalysisSystem.src.universe.store import UniverseStore, tidy_facts
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +151,7 @@ def refresh(snapshot: pd.DataFrame, today: Optional[date] = None, progress: buil
     """Download what is missing; a stopped or refused run continues where it ended."""
     today, db = today or date.today(), store()
     found = build.refresh_frames(db, today, progress, frame_specs(today))
+    found["frames_failed"] += build.confirm_profits(db, set(members(snapshot).get("cik", pd.Series(dtype=float)).dropna().astype(int)))
     month, symbols = _month(today), list(members(snapshot).index)
     done = db.price_stat_symbols(month)
     todo = [s for s in symbols if s not in done]
@@ -239,7 +240,7 @@ def _quarters(facts: pd.DataFrame, item: str, today: date) -> pd.DataFrame:
 
 def _facts(ciks: pd.Series) -> pd.DataFrame:
     """Figures of both files; those of the snapshot first. Years before a new registration come from the former registrant."""
-    found = pd.concat([UniverseStore().load_facts(), store().load_facts()], ignore_index=True)
+    found = tidy_facts(pd.concat([UniverseStore().raw_facts(), store().raw_facts()], ignore_index=True))
     earlier = {old: new for new, old in sources.PREDECESSOR_CIKS.items()}
     found["cik"] = found["cik"].replace(earlier)
     return found[found["cik"].isin(set(ciks))].drop_duplicates(["cik", "item", "period_end"])

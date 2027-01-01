@@ -10,6 +10,7 @@ navigation, company selection and data loading. Every page lives in
 one page never takes the whole application down.
 """
 
+import html
 import importlib
 import logging
 import sys
@@ -314,7 +315,7 @@ def render_company_header(bundle: Dict[str, Any]) -> None:
                 args=(ticker, info.get('name')), type="primary" if watched else "secondary",
                 icon=":material/star:", width="stretch",
                 help="Remove from the watchlist on Home" if watched else "Add to the watchlist on Home")
-    subtitle = " · ".join(str(x) for x in (info.get('sector'), info.get('industry'), info.get('exchange'),
+    subtitle = " · ".join(html.escape(str(x)) for x in (info.get('sector'), info.get('industry'), info.get('exchange'),
                                             info.get('currency')) if x and x != 'N/A')
     close = prices['Close'].dropna() if prices is not None and not prices.empty else pd.Series(dtype=float)
     loaded = (f"Prices through {pd.Timestamp(close.index[-1]):%Y-%m-%d} · {bundle['period']} statements · "
