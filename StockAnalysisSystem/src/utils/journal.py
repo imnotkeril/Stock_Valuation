@@ -3,7 +3,8 @@ Idea journal: why a company looked good, the conditions of it and how they stood
 
 One SQLite file in the git-ignored ``data/user`` folder. It is the user's own record and can not be rebuilt: a stored state is
 never changed (triggers refuse it), a condition that is edited is ended and a new one begins, and only the user deletes an
-idea. There are no quantities and no money in it. Saved bear, base and bull cases (SPEC F63) are kept here too.
+idea. There are no quantities and no money in it. Saved bear, base and bull cases (SPEC F63) and the user's own words about
+the advantages of a company (F66) are kept here too.
 """
 
 from __future__ import annotations
@@ -57,6 +58,9 @@ MIGRATIONS = (
     """
     CREATE TABLE scenarios (
         id TEXT PRIMARY KEY, symbol TEXT NOT NULL, created TEXT NOT NULL, price REAL, fair_value REAL, content TEXT NOT NULL);
+    """,
+    """
+    CREATE TABLE advantages (symbol TEXT PRIMARY KEY, changed TEXT NOT NULL, text TEXT NOT NULL);
     """,
 )
 _STATE_COLUMNS = ("condition", "checked", "period", "filed", "form", "url", "state", "value", "figure", "detail", "source")
@@ -382,6 +386,32 @@ def delete_scenarios(key: str) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Own words about the advantages of a company
+# ---------------------------------------------------------------------------
+_ADVANTAGE_COLUMNS = ("symbol", "changed", "text")
+
+
+def advantages(symbol: str) -> Optional[Tuple[str, str]]:
+    """When it was written and the text; None when there is none."""
+    if not path().exists():
+        return None
+    with _connect() as db:
+        return db.execute("SELECT changed, text FROM advantages WHERE symbol=?", (symbol.strip().upper(),)).fetchone()
+
+
+def save_advantages(symbol: str, text: str) -> None:
+    """Replace the text of a company; an empty one removes it."""
+    key, words = symbol.strip().upper(), text.strip()[:MAX_TEXT]
+    if not words and not path().exists():
+        return
+    with _connect() as db:
+        if words:
+            db.execute("INSERT OR REPLACE INTO advantages (symbol, changed, text) VALUES (?,?,?)", (key, _now(), words))
+        else:
+            db.execute("DELETE FROM advantages WHERE symbol=?", (key,))
+
+
+# ---------------------------------------------------------------------------
 # Export and import
 # ---------------------------------------------------------------------------
 _IDEA_COLUMNS = ("id", "symbol", "name", "created", "price", "fair_value", "text", "closed", "outcome", "lesson")
@@ -389,8 +419,8 @@ _CONDITION_COLUMNS = ("id", "idea", "place", "metric", "direction", "bound", "di
 
 
 def export_json() -> str:
-    """The whole journal, also closed ideas, ended conditions, every state and the saved scenarios."""
-    out: Dict[str, Any] = {"format": FORMAT, "version": FORMAT_VERSION, "exported": _now(), "ideas": [], "scenarios": []}
+    """The whole journal, also closed ideas, ended conditions, every state, the saved scenarios and the words about advantages."""
+    out: Dict[str, Any] = {"format": FORMAT, "version": FORMAT_VERSION, "exported": _now(), "ideas": [], "scenarios": [], "advantages": []}
     if path().exists():
         with _connect() as db:
             def rows(table: str, columns: Sequence[str], order: str) -> List[Dict[str, Any]]:
@@ -404,6 +434,7 @@ def export_json() -> str:
                      "states": [{k: v for k, v in s.items() if k != "condition"} for s in checks if s["condition"] == c["id"]]}
                     for c in own]})
             out["scenarios"] = [{**row, "content": json.loads(row["content"])} for row in rows("scenarios", _SCENARIO_COLUMNS, "created")]
+            out["advantages"] = rows("advantages", _ADVANTAGE_COLUMNS, "symbol")
     return json.dumps(out, indent=2, ensure_ascii=False)
 
 
@@ -474,10 +505,16 @@ def _read_saved(row: Any) -> tuple:
             _number(row, "fair_value"), json.dumps(_read_scenarios(row.get("content"))))
 
 
+def _read_advantage(row: Any) -> tuple:
+    if not isinstance(row, dict):
+        raise ValueError("a text that can not be read")
+    return _field(row, "symbol", _TICKER), _moment(row, "changed"), _field(row, "text")
+
+
 def import_json(content: str) -> Dict[str, int]:
     """
     Add the ideas of an exported file: ``added`` and ``skipped`` (already here; they are left as they are), and its saved
-    scenarios. ``ValueError`` when any part of the file is damaged; then nothing is added.
+    scenarios and texts about advantages (a text that is already here stays). ``ValueError`` when any part of the file is damaged; then nothing is added.
     """
     if len(content.encode("utf-8")) > MAX_IMPORT_BYTES:
         raise ValueError("The file is too large for a journal.")
@@ -492,6 +529,7 @@ def import_json(content: str) -> Dict[str, int]:
     try:
         rows = [_read_idea(row) for row in data["ideas"]]
         saved = [_read_saved(row) for row in data.get("scenarios") or []]  # files of earlier versions have none
+        words = [_read_advantage(row) for row in data.get("advantages") or []]
     except ValueError as exc:
         raise ValueError(f"The file is damaged: {exc}. Nothing was imported.") from None
     known = {i.id for i in ideas()}
@@ -502,12 +540,13 @@ def import_json(content: str) -> Dict[str, int]:
                                      ("conditions", _CONDITION_COLUMNS, [c for _, own, _ in fresh for c in own]),
                                      ("states", _STATE_COLUMNS, [s for _, _, own in fresh for s in own])):
             tables.append((f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})", part))
-        if fresh or saved:
+        if fresh or saved or words:
             with _connect() as db:
                 for statement, part in tables:
                     db.executemany(statement, part)
                 here = {key for (key,) in db.execute("SELECT id FROM scenarios")}
                 db.executemany(f"INSERT INTO scenarios ({', '.join(_SCENARIO_COLUMNS)}) VALUES (?,?,?,?,?,?)", [r for r in saved if r[0] not in here])
+                db.executemany("INSERT OR IGNORE INTO advantages (symbol, changed, text) VALUES (?,?,?)", words)
     except sqlite3.IntegrityError:
         raise ValueError("The file is damaged: something stands in it twice. Nothing was imported.") from None
     return {"added": len(fresh), "skipped": len(rows) - len(fresh)}

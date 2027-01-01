@@ -13,7 +13,7 @@ OLD_BLOCKS = {
     "Price History": ("Overview",), "Key Statistics": ("Overview",), "Company rating": ("Overview",),
     "Financial Snapshot": ("Overview",), "Key Ratios vs Sector Benchmark": ("Overview",),
     "Technical Indicators": ("Overview",),
-    "Business Description": ("Business",), "Products and regions": ("Business",),
+    "Business Description": ("Business", "How It Earns"), "Products and regions": ("Business", "Products and Regions"),
     "Analyst consensus": ("Opinions", "Brokers"), "Bets against the company": ("Opinions", "Insiders and Funds"),
     "Events and earnings reactions": ("Reports and News", "Earnings and Dates"),
     "SEC filings": ("Reports and News", "SEC Filings"), "News and sentiment": ("Reports and News", "News"),

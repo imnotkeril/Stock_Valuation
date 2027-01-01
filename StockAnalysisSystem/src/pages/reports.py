@@ -230,6 +230,18 @@ def add_scenarios(report: Report, ticker: str) -> None:
         report.add_section(scenario_section(saved[0]))
 
 
+def add_advantages(report: Report, ticker: str) -> None:
+    """Section with the user's own words about the advantages of the company, marked as an opinion; nothing when there are none."""
+    try:
+        found = journal.advantages(ticker)
+    except Exception:
+        logger.exception("The text about the advantages of %s can not be read", ticker)
+        return
+    if found:
+        report.add_section(ReportSection("Advantages of the Business", text=[
+            f"Opinion of the author of this report, written on {found[0][:10]}. It is not a figure and not part of the fair value.", found[1]]))
+
+
 def build_company_report(ticker: str, years: int = 3, include_valuation: bool = True, include_ratios: bool = True,
                          include_risk: bool = True, include_statements: bool = True,
                          include_charts: bool = True) -> Report:
@@ -243,6 +255,7 @@ def build_company_report(ticker: str, years: int = 3, include_valuation: bool = 
         risk=run_risk(bundle) if include_risk else None,
         include_statements=include_statements, include_charts=include_charts)
     add_scenarios(report, ticker)
+    add_advantages(report, ticker)
     return report
 
 

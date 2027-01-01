@@ -9,7 +9,7 @@ from streamlit.testing.v1 import AppTest
 from StockAnalysisSystem.src import navigation as nav
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
-TAB_KEYS = {"Financials": "ca_tabs_financials", "Valuation": "ca_tabs_valuation", "Models": "ca_tabs_models",
+TAB_KEYS = {"Business": "ca_tabs_business", "Financials": "ca_tabs_financials", "Valuation": "ca_tabs_valuation", "Models": "ca_tabs_models",
             "Opinions": "ca_tabs_opinions", "Risk": "ca_tabs_risk", "Management": "ca_tabs_management",
             "Reports and News": "ca_tabs_reports"}
 
@@ -55,6 +55,7 @@ def tab_labels(at: AppTest, key):
 
 
 LABELS = {
+    "ca_tabs_business": ("How It Earns", "Products and Regions", "Advantages"),
     "ca_tabs_financials": ("Income Statement", "Balance Sheet", "Cash Flow", "Ratios", "Returns on Capital", "Growth",
                            "10-Year History"),
     "ca_tabs_valuation": ("Summary", "Models", "Expectations", "Scenarios", "Adjustments", "History"),

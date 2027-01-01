@@ -22,10 +22,10 @@ from StockAnalysisSystem.src.utils import sec_edgar
 
 def render_business(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
                     price_data: pd.DataFrame, **_: Any) -> None:
-    """What the company does and where its revenue comes from."""
-    _render_business_description(company_info or {})
-    st.subheader("Products and regions")
-    render_section("Products and regions", render_filing_facts, ticker, "segments")
+    """What the company does, where its revenue comes from and goes, and its advantages."""
+    from StockAnalysisSystem.src.pages.company_analysis.business import render_business_tabs
+
+    render_business_tabs(ticker, financial_data, company_info or {})
 
 
 def render_management(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
@@ -68,7 +68,7 @@ def _render_filings(ticker: str) -> None:
     render_section("Risk factors", render_filing_facts, ticker, "risks")
 
 
-def _render_business_description(company_info: Dict[str, Any]) -> None:
+def render_business_description(company_info: Dict[str, Any]) -> None:
     st.subheader("Business Description")
     description = (company_info.get("description") or company_info.get("longBusinessSummary") or "").strip()
     if description:

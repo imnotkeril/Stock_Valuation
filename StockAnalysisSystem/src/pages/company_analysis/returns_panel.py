@@ -35,6 +35,14 @@ def company_figures(ticker: str, financial_data: Dict[str, Any], company_info: D
     return _figures(ticker, financial_data, company_info)
 
 
+def cost_of_capital(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any], lender: bool) -> float:
+    """Today's WACC, for banks and insurers the cost of equity."""
+    sector = canonical_sector(company_info, financial_data)
+    rates = capital.cost_of_capital_for({**financial_data, **_annual(ticker, financial_data)},
+                                        float(SECTOR_DCF_PARAMETERS.get(sector, {}).get("default_discount_rate", 0.10)))
+    return rates["cost_of_equity"] if lender else rates["wacc"]
+
+
 # ---------------------------------------------------------------------------
 # Returns on capital
 # ---------------------------------------------------------------------------
@@ -85,10 +93,7 @@ def render_returns(ticker: str, financial_data: Dict[str, Any], company_info: Di
         st.info(f"{NO}{'profit and tangible equity' if lender else 'operating profit, debt, equity and cash'} of two years in a row "
                 "are needed, with more capital than cash.")
         return
-    sector = canonical_sector(company_info, financial_data)
-    rates = capital.cost_of_capital_for({**financial_data, **_annual(ticker, financial_data)},
-                                        float(SECTOR_DCF_PARAMETERS.get(sector, {}).get("default_discount_rate", 0.10)))
-    cost = rates["cost_of_equity"] if lender else rates["wacc"]
+    cost = cost_of_capital(ticker, financial_data, company_info, lender)
     name, cost_name = ("ROTCE", "Cost of equity") if lender else ("ROIC", "WACC")
     known = table["return"].dropna()
     above = int((known >= cost).sum())

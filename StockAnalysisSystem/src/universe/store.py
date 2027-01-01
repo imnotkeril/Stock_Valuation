@@ -96,6 +96,19 @@ class UniverseStore:
         frame["period_end"] = pd.to_datetime(frame["period_end"])
         return frame.reset_index(drop=True)
 
+    def facts_of(self, ciks: Iterable[int], items: Iterable[str]) -> pd.DataFrame:
+        """The rows of :meth:`load_facts` for some companies and items, without reading the whole store."""
+        ciks, items = [int(c) for c in ciks], list(items)
+        if not self.path.exists() or not ciks or not items:
+            return pd.DataFrame(columns=["cik", "item", "period_end", "value"])
+        with self._connect() as db:
+            frame = pd.read_sql_query(
+                f"SELECT cik, item, priority, period_end, value FROM facts WHERE cik IN ({','.join('?' * len(ciks))}) "
+                f"AND item IN ({','.join('?' * len(items))}) ORDER BY cik, item, period_end, priority", db, params=[*ciks, *items])
+        frame = frame.drop_duplicates(["cik", "item", "period_end"], keep="first").drop(columns="priority")
+        frame["period_end"] = pd.to_datetime(frame["period_end"])
+        return frame.reset_index(drop=True)
+
     # -- Price statistics ---------------------------------------------------
     def save_price_stats(self, as_of: str, stats: Mapping[str, Mapping[str, Any]]) -> None:
         with self._connect() as db:
