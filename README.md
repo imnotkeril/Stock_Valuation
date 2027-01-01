@@ -14,13 +14,13 @@ A dedicated valuation model per GICS sector blends DCF, APV, multiples and asset
 
 <p align="center">
   <a href="https://github.com/imnotkeril/Stock_Valuation/actions/workflows/ci.yml"><img src="https://github.com/imnotkeril/Stock_Valuation/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tests-724%20passing-brightgreen" alt="724 tests passing">
+  <img src="https://img.shields.io/badge/tests-1875%20passing-brightgreen" alt="1875 tests passing">
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-blue?logo=python&logoColor=white" alt="Python 3.11 | 3.12 | 3.13">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/03-aapl-fair-value.jpg" alt="Fair value summary for Apple: weighted fair value $184.41 against a $355.58 price, Sell with High confidence" width="900">
+  <img src="docs/screenshots/03-aapl-fair-value.jpg" alt="Fair value summary for Apple: weighted fair value $191.16 against a $337.33 price, far above the model value, confidence High" width="900">
 </p>
 
 > **For research and education only. This is not investment advice.** Every value the app shows is a model estimate built from public data (Yahoo Finance, FRED, SEC EDGAR). No output is a recommendation to buy or sell a security, and the app never trades. There is no hosted demo: it runs locally in a minute (see [Quickstart](#quickstart)).
@@ -93,24 +93,24 @@ Pages call the valuation factory and the analysis models; all market data goes t
 All models return the same result schema (`BaseValuation.build_valuation_result`): per-method values, a weighted fair value, upside versus the current price, a label and a confidence level. Method weights and subsector overrides are listed in [docs/METHODOLOGY.md §6](docs/METHODOLOGY.md#6-sector-models-and-blending-weights).
 
 ## Screenshots
-All shots are 1920x1080 from a local run on live data (prices through 2026-11-25).
+All shots are 1920x1080 from a local run on live data (prices through 2026-12-31).
 
 | | |
 |---|---|
-| ![Home: Entry to every tool, quick-start tickers and a sector snapshot.](docs/screenshots/01-home.jpg) | ![Company overview (AAPL): Price, key statistics and a 1Y candlestick chart with 50/200-day averages.](docs/screenshots/02-aapl-overview.jpg) |
-| **Home.** Entry to every tool, quick-start tickers and a sector snapshot. | **Company overview (AAPL).** Price, key statistics and a 1Y candlestick chart with 50/200-day averages. |
-| ![Fair value summary (AAPL): Technology model: SBC-adjusted DCF and multiples weighted into $184.41, Sell, High confidence.](docs/screenshots/03-aapl-fair-value.jpg) | ![Interactive DCF (AAPL): Unlevered FCF, growth fade, SBC deducted, WACC from FRED; a separate cross-check of the sector DCF.](docs/screenshots/04-aapl-dcf.jpg) |
-| **Fair value summary (AAPL).** Technology model: SBC-adjusted DCF and multiples weighted into $184.41, Sell, High confidence. | **Interactive DCF (AAPL).** Unlevered FCF, growth fade, SBC deducted, WACC from FRED; a separate cross-check of the sector DCF. |
-| ![Ratios vs sector (AAPL): Profitability against the Technology benchmark, with four years of ratio history.](docs/screenshots/05-aapl-ratios.jpg) | ![Distress models (AAPL): Altman Z, Springate and Zmijewski gauges plus liquidity and solvency vs the sector.](docs/screenshots/06-aapl-distress.jpg) |
-| **Ratios vs sector (AAPL).** Profitability against the Technology benchmark, with four years of ratio history. | **Distress models (AAPL).** Altman Z, Springate and Zmijewski gauges plus liquidity and solvency vs the sector. |
-| ![Market risk (AAPL): Volatility, VaR, drawdown, Sharpe, Sortino, Treynor, Calmar and Jensen's alpha.](docs/screenshots/07-aapl-market-risk.jpg) | ![Bank valuation (JPM): Residual income, justified P/B and DDM instead of a DCF: $278.97, Reduce.](docs/screenshots/08-jpm-fair-value.jpg) |
-| **Market risk (AAPL).** Volatility, VaR, drawdown, Sharpe, Sortino, Treynor, Calmar and Jensen's alpha. | **Bank valuation (JPM).** Residual income, justified P/B and DDM instead of a DCF: $278.97, Reduce. |
-| ![Sector model controls (JPM): Pick the subsector, methods and assumptions; the value updates in place.](docs/screenshots/09-jpm-sector-model.jpg) | ![Stock screener: Value preset (P/E, P/B, dividend yield): 16 of 132 large caps match.](docs/screenshots/10-stock-screener.jpg) |
-| **Sector model controls (JPM).** Pick the subsector, methods and assumptions; the value updates in place. | **Stock screener.** Value preset (P/E, P/B, dividend yield): 16 of 132 large caps match. |
-| ![Valuation filter: Whole universe ranked by model upside, implausible results hidden.](docs/screenshots/11-valuation-filter.jpg) | ![Peer comparison: AAPL against five technology peers on 1-year price performance and metrics.](docs/screenshots/12-peer-comparison.jpg) |
-| **Valuation filter.** Whole universe ranked by model upside, implausible results hidden. | **Peer comparison.** AAPL against five technology peers on 1-year price performance and metrics. |
-| ![Sector analysis: Technology ETF (XLK) against the S&P 500 with its key companies.](docs/screenshots/13-sector-analysis.jpg) | ![Price forecast (AAPL): ARIMA, exponential smoothing and trend ensemble with a 95 % band and P(price up).](docs/screenshots/14-aapl-forecast.jpg) |
-| **Sector analysis.** Technology ETF (XLK) against the S&P 500 with its key companies. | **Price forecast (AAPL).** ARIMA, exponential smoothing and trend ensemble with a 95 % band and P(price up). |
+| ![Home: Market figures, every tool, recently viewed companies; with a watch list also what is new.](docs/screenshots/01-home.jpg) | ![Passport (AAPL): One screen: fair value with its usual miss, what the price needs, rating, red flags, opinions, reports.](docs/screenshots/02-aapl-passport.jpg) |
+| **Home.** Market figures, every tool, recently viewed companies; with a watch list also what is new. | **Passport (AAPL).** One screen: fair value with its usual miss, what the price needs, rating, red flags, opinions, reports. |
+| ![Fair value (AAPL): SBC-adjusted DCF and multiples weighted into $191.16, with the range the past misses give.](docs/screenshots/03-aapl-fair-value.jpg) | ![What the price expects (AAPL): The growth the price needs, next to our model, the past of the company and the analysts.](docs/screenshots/04-aapl-expectations.jpg) |
+| **Fair value (AAPL).** SBC-adjusted DCF and multiples weighted into $191.16, with the range the past misses give. | **What the price expects (AAPL).** The growth the price needs, next to our model, the past of the company and the analysts. |
+| ![Interactive DCF (AAPL): Unlevered FCF, growth fade, SBC deducted, WACC from FRED; a cross-check of the sector model.](docs/screenshots/05-aapl-dcf.jpg) | ![Red flags (AAPL): 29 checks by fiscal year, each cell with its rule and source.](docs/screenshots/06-aapl-red-flags.jpg) |
+| **Interactive DCF (AAPL).** Unlevered FCF, growth fade, SBC deducted, WACC from FRED; a cross-check of the sector model. | **Red flags (AAPL).** 29 checks by fiscal year, each cell with its rule and source. |
+| ![Who thinks what (AAPL): Our value and every broker target on one scale, and where the difference comes from.](docs/screenshots/07-aapl-opinions.jpg) | ![How it earns (AAPL): From revenue to net income in amounts or percent.](docs/screenshots/08-aapl-how-it-earns.jpg) |
+| **Who thinks what (AAPL).** Our value and every broker target on one scale, and where the difference comes from. | **How it earns (AAPL).** From revenue to net income in amounts or percent. |
+| ![Bank valuation (JPM): Residual income, justified P/B and DDM instead of a DCF: $272.83.](docs/screenshots/09-jpm-fair-value.jpg) | ![Market map: The S&P 500 by size, coloured by rating, valuation, price change or our value.](docs/screenshots/10-market-map.jpg) |
+| **Bank valuation (JPM).** Residual income, justified P/B and DDM instead of a DCF: $272.83. | **Market map.** The S&P 500 by size, coloured by rating, valuation, price change or our value. |
+| ![Known investors: Portfolios from form 13F by quarter, side by side.](docs/screenshots/11-known-investors.jpg) | ![Peer comparison (JPM): JPM against five banks: value, what the price needs, rating, flags; then performance and ratios.](docs/screenshots/12-peer-comparison.jpg) |
+| **Known investors.** Portfolios from form 13F by quarter, side by side. | **Peer comparison (JPM).** JPM against five banks: value, what the price needs, rating, flags; then performance and ratios. |
+| ![Sector guide: How a sector earns, its economics over ten years and its leaders.](docs/screenshots/13-sector-guide.jpg) | ![Reports: A dossier, note, comparison or workbook: choose the sections, edit the conclusions, download.](docs/screenshots/14-reports.jpg) |
+| **Sector guide.** How a sector earns, its economics over ten years and its leaders. | **Reports.** A dossier, note, comparison or workbook: choose the sections, edit the conclusions, download. |
 
 ## Quickstart
 Requirements: Python 3.11+ (CI runs 3.11, 3.12 and 3.13).
@@ -150,7 +150,7 @@ Use **Data & settings > Clear cached data** in the sidebar to force a refresh. O
 | Task | Command |
 |---|---|
 | Install dev tools | `uv sync` (or `pip install -r StockAnalysisSystem/requirements-dev.txt`) |
-| Tests (offline, 724) | `python -m pytest -o addopts="" -p no:warnings` |
+| Tests (offline, 1875) | `python -m pytest -o addopts="" -p no:warnings` |
 | Lint | `python -m ruff check StockAnalysisSystem` |
 | Docs check | `python StockAnalysisSystem/tools/docs_check.py` |
 
