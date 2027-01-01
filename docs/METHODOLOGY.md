@@ -788,7 +788,19 @@ statements run.
 ### 9.45 Learning mode (`learning.py`, `data/reference/learning.json`)
 - Fixed texts, the same for every company; they know nothing of its figures. Tests check that every section has one and that none promises or advises.
 
-None of 9.24-9.45 changes a fair value, a rating or a label.
+### 9.46 Similar situations (`models/similar_cases.py`, `tools/similar_cases_study.py`)
+- **Case**: a company on 30 June of 2012 or later, described by what was filed and traded by then: size in the sector, revenue growth over three years,
+  margin and price multiple against their usual level, debt. Operating margin and price to sales; banks, insurers and real estate net margin and
+  equity / assets; banks and insurers price to book.
+- **Similar**: same sector, at least three years ago, places in the sector differ by at most 20% on average, four of five characteristics known, cases of one
+  company three years apart. The closest 50; with fewer than 30 nothing is drawn.
+- **Outcome**: yearly total return over 3 and 5 years and revenue growth over 3, each minus the middle company of the sector.
+- **Test**, rules written down before the first result, eight dates from June 2016 to June 2023: rank correlation with the later 3-year return 0.04 (0.05 was
+  needed), the spread of the similar cases was worse than that of the whole sector in six of eight years. **No predictive power**, so the section is labelled
+  "Examples, not a forecast". For revenue the correlation was 0.16, no better than past growth alone (0.18).
+- Only companies still listed today. The cases are built on your own computer from stored prices and filings and are not part of the repository.
+
+None of 9.24-9.46 changes a fair value, a rating or a label.
 
 ## 10. Known biases and open items
 

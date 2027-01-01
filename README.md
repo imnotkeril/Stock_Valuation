@@ -178,6 +178,7 @@ StockAnalysisSystem/
 │   ├── docs_check.py              # Checks README / USER_GUIDE / METHODOLOGY links, screenshots and disclaimer
 │   ├── live_valuation_check.py    # Live fair values for given tickers (network)
 │   ├── refresh_universe.py        # Builds or updates the Market Screener snapshot
+│   ├── similar_cases_study.py     # Tests similar situations on history and builds their cases
 │   └── validate_scores.py         # Tests the rating on history (long download)
 ├── src/
 │   ├── main.py                    # App shell: navigation, company selection, data loading

@@ -83,7 +83,7 @@ tables) stay while you look at another section. A new company starts from its ow
 | Overview | Price chart with moving averages, key statistics, **company rating**, **investment styles**, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators |
 | Business | **How It Earns** (what the company does, the way from revenue to net income), **Products and Regions** (revenue by segment, product and region, by button; orders not delivered yet), **Advantages** (their traces in the figures, your own words), **Industry Metrics** (figures that matter in this sector); see below |
 | Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, ratios vs. sector benchmarks with the **A1-A4 / P1-P4 liquidity grouping**, **10-year history** from SEC EDGAR (button), **Returns on Capital** by year; Balance Sheet also shows when the debt has to be repaid and the type of financial stability |
-| Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Expectations** (what the price needs), **Scenarios** (bear, base, bull), **Adjustments** (what-if), **History** (multiples against the own past, our value by year, what the app showed on earlier days) |
+| Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Expectations** (what the price needs), **Scenarios** (bear, base, bull), **Adjustments** (what-if), **History** (multiples against the own past, our value by year, what the app showed on earlier days), **Similar Situations** (examples from the past, not a forecast) |
 | Opinions | What others think: **Overall Picture** (everyone on one price scale, where we differ), **Brokers** (targets firm by firm with their record), **Investors** (known investors from form 13F, owners above 5%), **Insiders and Funds** (trades of directors, short positions, largest funds), **Company Outlook** (forecasts of the company and how earlier ones came out), **Letters and Documents** (your own entries, public letters of funds); the SEC parts need `SEC_EDGAR_USER_AGENT` |
 | Management | **Dividends and Buybacks** (history, years of increases, payout, effect of the share count on EPS, simple five-year dividend projection), **Where the Money Goes** (sources and uses of cash over ten years), **CEO Pay** (pay against results) |
 | Risk | **Red Flags** (checks by fiscal year), **Financial Health** (score, Altman Z / Springate / Zmijewski, earnings quality, productivity, liquidity and solvency vs. sector), **Stress Tests** (revenue stress test, macro shocks, 2008 / 2020 / 2022, sensitivity by button), **Market Risk** with the risk-adjusted ratios, **Crises and Economy** (results in past crises, sensitivity to the economy) |
@@ -213,6 +213,15 @@ price per dollar of FFO and cap rate for real estate trusts.
 - **FFO** (funds from operations) is profit plus depreciation without gains from sold buildings: the usual profit measure of real estate.
 - "The model does not reach the price" means that no value in the allowed range explains the price with this method.
 - The page needs annual statements. It never changes the fair value.
+
+#### Similar Situations
+
+Up to 50 companies of the same sector that once had a similar size, growth, margin, price and debt, and what became of their share and their revenue in the
+next years, against the middle company of the sector. These are **examples, not a forecast**: our test on eight past years found that they do not tell how the
+share will do. Use them for questions: why did one go well and the other not? With fewer than 30 close cases the section says so and draws nothing.
+
+The cases are not part of the download. `python StockAnalysisSystem/tools/validate_scores.py` (long download) and then
+`python StockAnalysisSystem/tools/similar_cases_study.py` build them on your computer; run both again once a year, after 30 June.
 
 #### Adjustments
 - A **what-if**: the fair value, the label and the reports do not change.

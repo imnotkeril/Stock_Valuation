@@ -27,11 +27,17 @@ outcome better than the quarters of all cases of the sector, by at least 1% on a
 judged by the same conditions on its own. Five years of outcome leave too few dates, so they are shown and not judged. Nothing is tuned afterwards.
 
 Only companies still listed today are covered (rule R6): those that failed or were bought are missing among the cases and the answers.
+
+**Result** (2027-01-02, docs/review/SIMILAR_CASES.md): no power for the return, so the page shows the cases as examples and not as a
+forecast. ``tools/similar_cases_study.py`` writes the cases to ``data/universe/validation``; they stay on this computer, because they come
+from prices of Yahoo Finance.
 """
 
 from __future__ import annotations
 
 import math
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import numpy as np
@@ -40,6 +46,8 @@ import pandas as pd
 from StockAnalysisSystem.src.scoring.metrics import with_debt_and_gross_profit
 from StockAnalysisSystem.src.scoring.similar import FINANCIAL_SECTORS
 from StockAnalysisSystem.src.scoring.validation import mean_t_stat
+from StockAnalysisSystem.src.universe.sources import MIN_MARKET_CAP
+from StockAnalysisSystem.src.universe.store import UniverseStore
 
 FEATURES = ("size", "growth", "margin_gap", "multiple_gap", "debt")
 BOOK_SECTORS = ("Financials",)
@@ -119,7 +127,7 @@ def build_cases(snapshots: Mapping[pd.Timestamp, pd.DataFrame], total_return: pd
             rows[name] = against_sector(found, rows["sector"])
         out.append(rows.assign(as_of=day))
     table = pd.concat(out).rename_axis("symbol").reset_index()
-    return table[["as_of", "symbol", "sector", *FEATURES, *OUTCOMES]]
+    return table[["as_of", "symbol", "sector", *FEATURES, "multiple", *OUTCOMES]]
 
 
 # ---------------------------------------------------------------------------
@@ -164,6 +172,41 @@ def similar(pool: pd.DataFrame, targets: pd.DataFrame) -> List[pd.DataFrame]:
         chosen = chosen if len(chosen) >= MIN_CASES else []
         out.append(pool.iloc[chosen].assign(distance=distance[chosen]))
     return out
+
+
+# ---------------------------------------------------------------------------
+# A company today
+# ---------------------------------------------------------------------------
+def cases_file() -> Path:
+    return UniverseStore().path.parent / "validation" / "similar_cases.parquet"
+
+
+@lru_cache(maxsize=1)
+def _read(path: str, modified: float) -> pd.DataFrame:
+    return pd.read_parquet(path)
+
+
+def load_cases(path: Optional[Path] = None) -> pd.DataFrame:
+    """The stored cases; empty when the study was never run on this computer."""
+    path = path or cases_file()
+    return _read(str(path), path.stat().st_mtime) if path.exists() else pd.DataFrame()
+
+
+def today(snapshot: pd.DataFrame, cases: pd.DataFrame, symbol: str, day: pd.Timestamp) -> pd.DataFrame:
+    """
+    One row like those of ``cases`` for ``symbol`` out of the universe of ``day``; empty when the company is not in it.
+
+    The usual multiple is the median on the 30 June of the five years that ended a year before ``day`` or earlier, as in the cases.
+    """
+    rows = snapshot[~snapshot["secondary_class"].astype(bool) & snapshot["fiscal_year_end"].notna()
+                    & (pd.to_numeric(snapshot["market_cap"]) >= MIN_MARKET_CAP)]
+    if symbol not in rows.index:
+        return pd.DataFrame()
+    row = describe(rows).loc[[symbol]]
+    past = cases[(cases["symbol"] == symbol) & (cases["as_of"] <= day - pd.DateOffset(years=1)) & (cases["as_of"] > day - pd.DateOffset(years=NORM_YEARS + 1))]
+    usual = past["multiple"].median() if past["multiple"].notna().sum() >= MIN_NORM_YEARS else math.nan
+    row["multiple_gap"] = np.log(_ratio(row["multiple"], pd.Series(usual, index=row.index, dtype=float)))
+    return row.assign(as_of=day).rename_axis("symbol").reset_index()[["as_of", "symbol", "sector", *FEATURES, "multiple"]]
 
 
 # ---------------------------------------------------------------------------

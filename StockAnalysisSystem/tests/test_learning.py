@@ -35,7 +35,7 @@ ALL = [(f"{part}: {name}", text) for part, entries in learning.texts().items() f
 
 def test_every_page_and_every_section_has_a_text():
     assert list(learning.texts()["pages"]) and set(learning.texts()["pages"]) == set(nav.PAGES)
-    assert list(learning.texts()["sections"]) == expected_sections() and len(expected_sections()) == 45
+    assert list(learning.texts()["sections"]) == expected_sections() and len(expected_sections()) == 46
 
 
 def test_groups_of_tabs_are_those_of_the_page():

@@ -2,6 +2,11 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Similar situations (2027-01-02)
+- **Valuation, Similar Situations**: companies of the sector that once were in a similar situation, and what became of them in 3 and 5 years. Labelled "Examples,
+  not a forecast": a test on eight past years, with rules written down beforehand, found no power to tell the later return.
+- Fair values, ratings and labels do not change.
+
 ## Reports (2027-01-02)
 - **Reports, Dossier**: everything about one company in ten chapters, and **Passport** on two pages, as PDF, PowerPoint or HTML. Every table and
   chart has its source and date; conclusions with reasons for and against are drafted by rules and can be edited.

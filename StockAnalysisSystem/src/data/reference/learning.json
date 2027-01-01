@@ -177,6 +177,11 @@
       "good": "A multiple low for this company is interesting when the business has not become worse.",
       "misleads": "The past values use today's method, so they know a little of what came later, and an old average is no law."
     },
+    "Valuation/Similar Situations": {
+      "what": "Companies of the same sector that once had a similar size, growth, margin, price and debt, and how their next years went.",
+      "good": "Use the cases as material for questions: look up one that went well and one that did not, and ask what made the difference.",
+      "misleads": "Our test on past years found that such cases do not tell the later return, and failed companies are missing among them."
+    },
     "Opinions/Overall Picture": {
       "what": "Everyone on one scale: brokers, known investors, company managers, the market and our model.",
       "good": "The place where opinions differ most shows which assumption you have to understand.",
