@@ -64,7 +64,7 @@ from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import (
     get_valuation_factory,
     render_sector_valuation,
 )
-from StockAnalysisSystem.src.pages.company_analysis.value_history_panel import render_value_history
+from StockAnalysisSystem.src.pages.company_analysis.value_history_panel import render_past_values, render_value_history
 from StockAnalysisSystem.src.utils.financial_data import cagr, get_latest, safe_divide, to_float
 from StockAnalysisSystem.src.valuation import capital
 from StockAnalysisSystem.src.valuation import liquidation as liq
@@ -120,6 +120,7 @@ def render_company_valuation(ticker: str, financial_data: Dict[str, Any], compan
 
     def history() -> None:
         render_section("Multiples against the own past", render_multiples_history, ticker, financial_data, company_info)
+        render_section("Price against the value by year", render_past_values, ticker)
         render_section("Stored values", render_value_history, ticker)
 
     lazy_tabs([

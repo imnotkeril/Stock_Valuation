@@ -8,6 +8,7 @@ The date a DCF value refers to, and the investments that operating profit does n
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from datetime import date
 from typing import Any, List, Optional, Tuple
 
@@ -21,13 +22,16 @@ SECTORS_WITHOUT_FREE_SECURITIES = frozenset({"Industrials", "Utilities", "Financ
 #: The property models use EBITDA, which already contains the income of equity-method stakes
 SECTORS_WITHOUT_INVESTMENTS = frozenset({"Financials", "Real Estate"})
 
+#: The day a past value refers to (valuation/past_values.py); empty for every value of today
+PAST_DAY: ContextVar[Optional[date]] = ContextVar("past_day", default=None)
+
 
 def years_since(period_end: Any) -> float:
     """Part of the first forecast year that has already passed, 0 to 1 (0 when the date is unknown)."""
     end = pd.to_datetime(period_end, errors="coerce")
     if pd.isna(end):
         return 0.0
-    return min(max((date.today() - end.date()).days / 365.25, 0.0), 1.0)
+    return min(max(((PAST_DAY.get() or date.today()) - end.date()).days / 365.25, 0.0), 1.0)
 
 
 def elapsed_since_report(income: Optional[pd.DataFrame]) -> float:

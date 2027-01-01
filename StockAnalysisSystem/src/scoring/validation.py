@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Dict, List, Mapping, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -51,14 +51,22 @@ RETURN_LIMITS = (0.01, 0.99)
 # ---------------------------------------------------------------------------
 # Fundamentals as filed
 # ---------------------------------------------------------------------------
-def extract_facts(cik: int, payload: Mapping[str, Any]) -> List[Tuple[int, str, int, str, str, float]]:
-    """Annual values of the scorecard items with their filing date; repeated unchanged values are dropped."""
+def extract_facts(cik: int, payload: Mapping[str, Any], durations: Optional[Mapping[str, Sequence[str]]] = None,
+                  instants: Optional[Mapping[str, Sequence[str]]] = None) -> List[Tuple[int, str, int, str, str, float]]:
+    """
+    Annual values of the scorecard items with their filing date; repeated unchanged values are dropped.
+
+    Other items can be given as ``{item: concepts in the order of preference}``.
+    """
+    own = durations is not None or instants is not None
+    durations, instants = (durations or {}, instants or {}) if own else (DURATION_CONCEPTS, INSTANT_CONCEPTS)
+    fallback = {} if own else FALLBACK_CONCEPTS
     gaap = payload.get("facts", {}).get("us-gaap", {})
     rows = []
-    for concepts, instant in ((DURATION_CONCEPTS, False), (INSTANT_CONCEPTS, True)):
+    for concepts, instant in ((durations, False), (instants, True)):
         for item, names in concepts.items():
             unit = "shares" if item in SHARE_ITEMS else "USD"
-            for priority, name in enumerate([*names, *FALLBACK_CONCEPTS.get(item, ())]):
+            for priority, name in enumerate([*names, *fallback.get(item, ())]):
                 known: Dict[str, float] = {}
                 for fact in sorted(gaap.get(name, {}).get("units", {}).get(unit, []), key=lambda f: f["filed"]):
                     if fact.get("form") not in ANNUAL_FORMS or fact.get("val") is None:
