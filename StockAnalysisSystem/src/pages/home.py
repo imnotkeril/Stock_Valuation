@@ -31,6 +31,7 @@ from StockAnalysisSystem.src.navigation import (
     COMPANY_ANALYSIS,
     FORECASTING,
     IDEA_JOURNAL,
+    KNOWN_INVESTORS,
     MARKET_SCREENER,
     PAGES,
     PEER_COMPARISON,
@@ -60,6 +61,7 @@ FEATURES = [
     (SECTOR_ANALYSIS, "Sector ETF performance against the market and the fundamentals of each sector's "
                       "leading companies."),
     (MARKET_SCREENER, "Rank about 3,500 US-listed companies by quality, value, growth, safety and other factors."),
+    (KNOWN_INVESTORS, "Portfolios of 20 well-known managers by quarter: weights, changes, what several of them hold."),
     (STOCK_SCREENER, "Filter about 130 large caps on live data by sector, size, profitability and valuation."),
     (VALUATION_FILTER, "Rank companies by the upside of their model fair value over the market price."),
     (REPORTS, "Generate company, valuation, comparison and sector reports as PDF, PowerPoint, Excel, HTML, CSV or JSON."),

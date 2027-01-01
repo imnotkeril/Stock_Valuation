@@ -66,6 +66,7 @@ PAGE_RENDERERS = {
     nav.PEER_COMPARISON: ("StockAnalysisSystem.src.pages.comparison.peer_comparison", "run_peer_comparison_page"),
     nav.SECTOR_ANALYSIS: ("StockAnalysisSystem.src.pages.comparison.sector_analysis", "run_sector_analysis_page"),
     nav.MARKET_SCREENER: ("StockAnalysisSystem.src.pages.screening.market_screener", "run_market_screener_page"),
+    nav.KNOWN_INVESTORS: ("StockAnalysisSystem.src.pages.known_investors", "render_known_investors"),
     nav.STOCK_SCREENER: ("StockAnalysisSystem.src.pages.screening.stock_screener", "run_stock_screener_page"),
     nav.VALUATION_FILTER: ("StockAnalysisSystem.src.pages.screening.valuation_filter", "run_valuation_filter_page"),
     nav.FORECASTING: ("StockAnalysisSystem.src.pages.forecasting", "run_forecasting_page"),

@@ -334,11 +334,11 @@ def _position(manager: Manager, data: Mapping[str, Any], ticker: str, cusips: se
     held = next((i for i, q in enumerate(quarters) if history[q] <= 0), len(quarters))
     return Position(
         manager.investor, manager.firm, manager.note, ticker, last, data["filed"][last], data["status"], shares, value or None,
-        value / portfolio if portfolio and value else None, *_change(shares, previous), held,
+        value / portfolio if portfolio and value else None, *change_since(shares, previous), held,
         bool(held) and held == len(quarters), calls, puts, history=history)
 
 
-def _change(shares: float, previous: Optional[float]) -> Tuple[str, Optional[float], Optional[float]]:
+def change_since(shares: float, previous: Optional[float]) -> Tuple[str, Optional[float], Optional[float]]:
     """Word, shares and share of the change to the quarter before."""
     if previous is None:
         return "No earlier report", None, None

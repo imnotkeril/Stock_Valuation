@@ -34,17 +34,21 @@ def render_investors(ticker: str, company_info: Dict[str, Any]) -> None:
     positions, loaded = _positions(ticker, company_info, managers)
     _render_positions(ticker, positions, managers, loaded)
     _render_owners(ticker)
-    _render_list(managers)
+    render_list(managers)
 
 
 # ---------------------------------------------------------------------------
 # Known investors
 # ---------------------------------------------------------------------------
-def _positions(ticker: str, company_info: Dict[str, Any], managers: Sequence[holdings_13f.Manager]
-               ) -> Tuple[List[holdings_13f.Position], List[Dict[str, Any]]]:
-    """Positions in the company and the reports behind them; the reports are read once per session."""
+def reports_read(managers: Sequence[holdings_13f.Manager]) -> bool:
+    """Whether this session has the reports of these investors."""
+    return (st.session_state.get(f"{KEY}memo") or {}).get("managers") == list(managers)
+
+
+def read_reports(managers: Sequence[holdings_13f.Manager]) -> Dict[str, Any]:
+    """``loaded`` reports of the managers and the ``positions`` found in them; read once per session."""
     memo = st.session_state.get(f"{KEY}memo") or {}
-    if memo.get("managers") != managers:
+    if memo.get("managers") != list(managers):
         bar = st.progress(0.0, text="Reading the reports of the investors; about a minute the first time...")
         loaded = holdings_13f.load_quarters(
             managers, lambda done, total, firm: bar.progress(done / total, text=f"Reading reports: {firm} ({done} of {total})"))
@@ -52,6 +56,13 @@ def _positions(ticker: str, company_info: Dict[str, Any], managers: Sequence[hol
         memo = {"managers": list(managers), "loaded": loaded, "positions": {}}
         if not any(data["unread"] or data["status"] == holdings_13f.NOT_LOADED for data in loaded):
             st.session_state[f"{KEY}memo"] = memo  # incomplete reports are tried again on the next look
+    return memo
+
+
+def _positions(ticker: str, company_info: Dict[str, Any], managers: Sequence[holdings_13f.Manager]
+               ) -> Tuple[List[holdings_13f.Position], List[Dict[str, Any]]]:
+    """Positions in the company and the reports behind them; the reports are read once per session."""
+    memo = read_reports(managers)
     if ticker not in memo["positions"]:
         names = [*sec_edgar.registrant_names(sec_edgar.get_cik(ticker) or ""), str(company_info.get("name") or "")]
         splits = DataLoader().get_company_extras(ticker).get("splits") or []
@@ -99,7 +110,7 @@ def options_words(position: holdings_13f.Position) -> str:
 
 def _render_positions(ticker: str, positions: List[holdings_13f.Position], managers: Sequence[holdings_13f.Manager],
                       loaded: Sequence[Dict[str, Any]]) -> None:
-    _render_gaps(managers, loaded)
+    render_gaps(managers, loaded)
     read = sum(1 for data in loaded if data["quarters"])
     if not read:
         return
@@ -121,7 +132,7 @@ def _render_positions(ticker: str, positions: List[holdings_13f.Position], manag
     _render_history(ticker, positions)
 
 
-def _render_gaps(managers: Sequence[holdings_13f.Manager], loaded: Sequence[Dict[str, Any]]) -> None:
+def render_gaps(managers: Sequence[holdings_13f.Manager], loaded: Sequence[Dict[str, Any]]) -> None:
     """Name what is missing: reports that were not read and managers that stopped."""
     missing = [m.firm for m, data in zip(managers, loaded) if data["status"] == holdings_13f.NOT_LOADED or data["unread"]]
     if missing:
@@ -209,7 +220,7 @@ def read_list(edited: pd.DataFrame) -> Tuple[List[holdings_13f.Manager], List[st
     return managers, problems
 
 
-def _render_list(managers: Sequence[holdings_13f.Manager]) -> None:
+def render_list(managers: Sequence[holdings_13f.Manager]) -> None:
     with st.expander("Edit the list of investors"):
         st.caption("The CIK is the number of the manager at SEC: find it with the company search on sec.gov. Two numbers "
                    "separated by a space are two entities of one manager.")

@@ -25,6 +25,7 @@ IDEA_JOURNAL = "Idea Journal"
 PEER_COMPARISON = "Peer Comparison"
 SECTOR_ANALYSIS = "Sector Analysis"
 MARKET_SCREENER = "Market Screener"
+KNOWN_INVESTORS = "Known Investors"
 STOCK_SCREENER = "Stock Screener"
 VALUATION_FILTER = "Valuation Filter"
 FORECASTING = "Forecasting"
@@ -38,6 +39,7 @@ PAGES = {
     PEER_COMPARISON: ":material/compare_arrows:",
     SECTOR_ANALYSIS: ":material/donut_large:",
     MARKET_SCREENER: ":material/leaderboard:",
+    KNOWN_INVESTORS: ":material/groups:",
     STOCK_SCREENER: ":material/filter_alt:",
     VALUATION_FILTER: ":material/price_check:",
     REPORTS: ":material/description:",

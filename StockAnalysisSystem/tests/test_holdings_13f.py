@@ -124,7 +124,7 @@ def test_position_change_weight_and_quarters():
 @pytest.mark.parametrize("now, before, word", [(100, None, "No earlier report"), (100, 0, "New"), (0, 100, "Sold out"),
                                                (100, 100, "Unchanged"), (50, 100, "Reduced"), (0, 0, "Options only")])
 def test_words_of_change(now, before, word):
-    assert h._change(now, before)[0] == word
+    assert h.change_since(now, before)[0] == word
 
 
 def test_split_is_no_purchase():

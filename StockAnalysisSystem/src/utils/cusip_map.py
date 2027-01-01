@@ -64,6 +64,13 @@ def _request(cusips: Sequence[str]) -> List[Dict]:
     return response.json()
 
 
+def cached(cusips: Iterable[str]) -> Dict[str, Optional[str]]:
+    """What is known without a request; unknown ones come back as None until it is time to ask again."""
+    with _LOCK:
+        known, now = _load(), time.time()
+    return {c: known[c][0] for c in cusips if c in known and (known[c][0] is not None or now - known[c][1] <= UNKNOWN_TTL_SECONDS)}
+
+
 def tickers(cusips: Iterable[str]) -> Dict[str, Optional[str]]:
     """CUSIP -> ticker; None where the service knows none. CUSIPs that could not be asked are left out."""
     wanted = sorted({c for c in cusips if c})
