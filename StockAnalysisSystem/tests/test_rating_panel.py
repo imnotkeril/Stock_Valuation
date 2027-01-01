@@ -4,28 +4,18 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.pages.company_analysis import rating_panel
 from StockAnalysisSystem.src.scoring.scorecard import build_scorecard
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils import consensus
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
+from StockAnalysisSystem.tests.app_driver import open_company, open_section
 from StockAnalysisSystem.tests.test_market_screener import snapshot  # noqa: F401 - fixture
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 ANALYST = {"target_low": 80, "target_mean": 110, "target_median": 112, "target_high": 140, "rating_mean": 2.1,
            "analysts": 24, "counts": {"strongBuy": 5, "buy": 10, "hold": 7, "sell": 1, "strongSell": 1}}
-
-
-def _company(ticker: str) -> AppTest:
-    at = AppTest.from_file(MAIN, default_timeout=600)
-    at.run()
-    at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.COMPANY_ANALYSIS).run()
-    at.sidebar.text_input(key="ca_search").input(ticker).run()
-    assert not at.exception and not at.error
-    return at
 
 
 def test_consensus_figures():
@@ -71,8 +61,9 @@ def test_second_share_class_uses_the_rated_one(snapshot):  # noqa: F811
 
 
 def test_overview_without_snapshot_explains_the_download():
-    at = _company("AAPL")
+    at = open_company("AAPL", "Overview")
     assert any("Ratings need the company universe" in i.value for i in at.info)
+    open_section(at, "Opinions", "Brokers")
     labels = {m.label: m.value for m in at.metric}
     assert labels["Analysts"] == "24" and labels["Mean rating"] == "Buy" and labels["Our fair value"].startswith("$")
 
@@ -81,14 +72,17 @@ def test_overview_shows_the_rating_and_the_tab_fair_value(snapshot):  # noqa: F8
     data = snapshot.rename(index={"T0": "AAPL"})
     data.index.name = "symbol"
     UniverseStore().save_snapshot("2026-12-22", data.reset_index().to_dict("records"))
-    at = _company("AAPL")
-    labels = {m.label: m.value for m in at.metric}
-    assert labels["Rating"].endswith("/ 100") and labels["Our fair value"] == labels["Fair value / share"]
+    at = open_company("AAPL", "Overview")
+    assert next(m.value for m in at.metric if m.label == "Rating").endswith("/ 100")
+    open_section(at, "Opinions")
+    ours = next(m.value for m in at.metric if m.label == "Our fair value")
+    open_section(at, "Valuation", "Models", "Sector Model")
+    assert ours == next(m.value for m in at.metric if m.label == "Fair value / share")
 
 
 def test_overview_of_a_company_outside_the_universe(snapshot):  # noqa: F811
     UniverseStore().save_snapshot("2026-12-22", snapshot.reset_index().to_dict("records"))
-    assert any("not in the rated universe" in c.value for c in _company("JPM").caption)
+    assert any("not in the rated universe" in c.value for c in open_company("JPM", "Overview").caption)
 
 
 class _Stock:

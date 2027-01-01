@@ -4,7 +4,7 @@ import pytest
 
 from StockAnalysisSystem.src.models.sensitivity import analyse, display_table, operating_break_even
 from StockAnalysisSystem.src.pages.reports import build_valuation_report
-from StockAnalysisSystem.tests.test_rating_panel import _company
+from StockAnalysisSystem.tests.app_driver import open_company
 
 SPECS = {
     "rate": {"label": "Discount rate", "kind": "percent", "min": 0.05, "max": 0.20},
@@ -61,7 +61,7 @@ def test_operating_break_even():
 
 
 def test_risk_tab_runs_on_demand():
-    at = _company("AAPL")
+    at = open_company("AAPL", "Risk", "Stress Tests")
     assert any(m.label == "Break-even revenue" for m in at.metric)
     at.button(key="risk_sensitivity_run").click().run()
     assert not at.exception

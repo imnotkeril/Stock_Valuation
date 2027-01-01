@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import logging
 import warnings
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -37,6 +37,8 @@ INDICATOR_MODELS = ("arima", "ml")
 #: Price history used for fitting (about two years of trading days)
 MAX_PRICE_HISTORY = 504
 LINEAR_WINDOW = 252
+#: Fewest prices a model is fitted on when it is compared with "the price stays where it is"
+MIN_TRAINING_DAYS = 120
 #: Cap on the annualised log drift used in Monte Carlo probabilities
 MAX_ANNUAL_DRIFT = 0.30
 
@@ -316,6 +318,43 @@ class ForecastEngineMixin:
                 rows.append({"model": model, **metrics})
         frame = pd.DataFrame(rows, columns=["model", "mae", "rmse", "mape"])
         return frame.sort_values("rmse").reset_index(drop=True)
+
+    def compare_with_no_change(self, price_data: Any, models: Sequence[str], horizon: int = 30,
+                               max_periods: int = 6) -> pd.DataFrame:
+        """
+        Average error of each model against "the price stays where it is" on past periods it did not see.
+
+        The last ``max_periods`` periods of ``horizon`` days that do not overlap are used; every model is fitted only on
+        the prices before the period. Columns: model, error, no_change, better (periods won), periods. The row
+        "average" is the plain average of the models and is present with two or more of them.
+        """
+        close = _close_series(price_data).iloc[-MAX_PRICE_HISTORY:]
+        horizon = max(int(horizon), 1)
+        columns = ["model", "error", "no_change", "better", "periods"]
+        errors: Dict[str, List[Tuple[float, float]]] = {}
+        for number in range(1, max_periods + 1):
+            start = len(close) - number * horizon
+            if start < max(MIN_TRAINING_DAYS, horizon):
+                break
+            train, actual = close.iloc[:start], close.iloc[start:start + horizon].to_numpy(dtype=float)
+            paths = {}
+            for model in models:
+                try:
+                    path = np.asarray(self._run_price_model(train, horizon, str(model).lower(), 0.95)[0], dtype=float)
+                except Exception as exc:  # noqa: BLE001 - one failing model must not break the others
+                    logger.info(f"Comparison of {model} with no change failed: {exc}")
+                    continue
+                if np.isfinite(path).all():
+                    paths[model] = path
+            if len(models) > 1 and len(paths) == len(models):
+                paths["average"] = np.mean(list(paths.values()), axis=0)
+            unchanged = float(np.mean(np.abs(actual - train.iloc[-1]) / actual))
+            for model, path in paths.items():
+                errors.setdefault(model, []).append((float(np.mean(np.abs(actual - path) / actual)), unchanged))
+        rows = [{"model": model, "error": float(np.mean([e for e, _ in pairs])),
+                 "no_change": float(np.mean([u for _, u in pairs])),
+                 "better": sum(e < u for e, u in pairs), "periods": len(pairs)} for model, pairs in errors.items()]
+        return pd.DataFrame(rows, columns=columns).sort_values("error").reset_index(drop=True)
 
     @staticmethod
     def _blend(results: Dict[str, Dict[str, Any]], history: pd.Series, confidence: float,

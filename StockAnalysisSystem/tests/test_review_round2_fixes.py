@@ -8,8 +8,8 @@ import time
 import pytest
 
 from StockAnalysisSystem.src.industry import benchmarks
-from StockAnalysisSystem.src.pages.screening import stock_screener as ss
 from StockAnalysisSystem.src.pages.screening import valuation_filter as vf
+from StockAnalysisSystem.src.utils import parallel
 
 RATIOS = {"valuation": {"pe_ratio": 20.0, "pb_ratio": 4.0, "ps_ratio": 5.0}}
 SECTOR = {"pe_ratio": 25.0, "pb_ratio": 4.0, "ps_ratio": 5.0}
@@ -37,7 +37,7 @@ def test_r10_a_raising_progress_callback_cancels_queued_work():
         raise KeyboardInterrupt("user pressed stop")
 
     with pytest.raises(KeyboardInterrupt):
-        ss.parallel_map(task, range(40), workers=2, progress_callback=stop, limiter=ss.RateLimiter(0))
+        parallel.parallel_map(task, range(40), workers=2, progress_callback=stop, limiter=parallel.RateLimiter(0))
     time.sleep(0.2)
     assert len(started) < 40
 

@@ -27,7 +27,10 @@ from StockAnalysisSystem.tests.offline import (  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _offline(monkeypatch, tmp_path):
-    """Never hit the network and never write into the repository cache."""
+    """Never hit the network, never write into the repository cache, never see the session of the test before."""
+    import streamlit as st
+
+    st.session_state.clear()  # outside the application all tests share one session
     install_offline_data_loader(monkeypatch)
     from StockAnalysisSystem.src import config
 

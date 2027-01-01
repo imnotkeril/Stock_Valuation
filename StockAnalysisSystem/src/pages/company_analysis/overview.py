@@ -26,8 +26,6 @@ from StockAnalysisSystem.src.pages.company_analysis.charts import (
     rebased_performance_chart,
     show_chart,
 )
-from StockAnalysisSystem.src.pages.company_analysis.events_panel import render_events
-from StockAnalysisSystem.src.pages.company_analysis.filing_panel import render_filing_facts, render_stability
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     NEGATIVE,
     NEUTRAL,
@@ -45,14 +43,15 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     get_company_ratios,
     get_sector_benchmarks,
     get_statement,
+    how_table,
     item_series,
-    latest_close,
     market_snapshot,
     normalized_prices,
+    ratio_meta,
     render_section,
 )
-from StockAnalysisSystem.src.pages.company_analysis.rating_panel import render_consensus, render_rating
-from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import base_valuation
+from StockAnalysisSystem.src.pages.company_analysis.rating_panel import render_rating
+from StockAnalysisSystem.src.pages.company_analysis.style_panel import render_styles
 from StockAnalysisSystem.src.utils.financial_data import get_latest, safe_divide, to_float
 
 logger = logging.getLogger("company_overview")
@@ -98,106 +97,11 @@ def render_company_overview(ticker: str, financial_data: Dict[str, Any], company
     _render_price_chart(ticker, company_info, prices)
     _render_key_statistics(financial_data, company_info, prices, sector_prices, sector)
     render_section("Company rating", render_rating, ticker)
-    render_section("Analyst consensus", _render_analyst_consensus, ticker, financial_data, company_info, price_data)
-    render_section("Events", render_events, ticker, sector)
-    _render_business_description(company_info)
+    render_section("Investment styles", render_styles, ticker, financial_data, company_info)
     _render_financial_snapshot(financial_data)
-    _render_key_ratios(financial_data, company_info, price_data, sector)
+    _render_key_ratios(ticker, financial_data, company_info, price_data, sector)
     _render_sector_performance(ticker, prices, sector_prices, sector)
     _render_technical_indicators(prices)
-    _render_sec_edgar(ticker)
-    _render_insider_transactions(ticker)
-
-
-def _render_analyst_consensus(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
-                              price_data: pd.DataFrame) -> None:
-    result = base_valuation(ticker, financial_data, company_info)
-    price = to_float(result.get("current_price")) or latest_close(price_data)
-    render_consensus(ticker, price, to_float(result.get("value_per_share")))
-
-
-def _render_insider_transactions(ticker: str) -> None:
-    """Form 4 insider trades from Finnhub (optional key)."""
-    from StockAnalysisSystem.src.utils import insider
-
-    st.subheader("Insider transactions")
-    if not insider.is_configured():
-        st.info(f"Add `{insider.FINNHUB_ENV}` (free at finnhub.io) to `.env` to list insider buys and sells "
-                "reported on SEC Form 4.", icon=":material/info:")
-        return
-    trades = insider.get_insider_transactions(ticker)
-    if trades.empty:
-        st.caption(f"No insider transactions reported for {ticker} in the last 12 months (or Finnhub is unavailable).")
-        return
-    summary = insider.summarize(trades)
-    cols = st.columns(3)
-    cols[0].metric("Open-market buys (90 days)", f"{summary['buys']}",
-                   help=f"{summary['insiders_buying']} insider(s), {fmt_money(summary['buy_value'])}")
-    cols[1].metric("Open-market sells (90 days)", f"{summary['sells']}",
-                   help=f"{summary['insiders_selling']} insider(s), {fmt_money(summary['sell_value'])}")
-    cols[2].metric("Net buy value (90 days)", fmt_money(summary["net_value"]))
-    st.caption("Only open-market purchases (code P) and sales (S) count above. Grants, option exercises and tax "
-               "withholding are routine; many sales are pre-planned (10b5-1), so a single sale says little.")
-    table = trades.head(25).copy()
-    table["date"] = table["date"].dt.strftime("%Y-%m-%d")
-    st.dataframe(table.drop(columns=["code"]), hide_index=True, width="stretch", key=f"{KEY}insider_table",
-                 column_config={"name": "Insider", "type": "Transaction",
-                                "shares": st.column_config.NumberColumn("Shares", format="%+,.0f"),
-                                "price": st.column_config.NumberColumn("Price", format="$%.2f"),
-                                "value": st.column_config.NumberColumn("Value", format="$%,.0f"),
-                                "holding_after": st.column_config.NumberColumn("Shares held after", format="%,.0f")})
-
-
-def _render_sec_edgar(ticker: str) -> None:
-    """SEC filings and 10-year annual history from EDGAR, loaded on demand."""
-    from StockAnalysisSystem.src.utils import sec_edgar
-
-    st.subheader("SEC filings and long-term history")
-    if not sec_edgar.is_configured():
-        st.info(f"Add `{sec_edgar.USER_AGENT_ENV}=\"Your Name you@yourdomain.com\"` to `.env` to load SEC EDGAR "
-                "filings and 10 years of reported financials (free; SEC requires a contact address).",
-                icon=":material/info:")
-        return
-    flag = f"ov_edgar_loaded_{ticker}"
-    if not st.session_state.get(flag):
-        # A callback hides the button in the same run: if it went one run later, the tabs below would reset
-        st.button("Load from SEC EDGAR", key=f"ov_edgar_{ticker}", icon=":material/description:",
-                  on_click=st.session_state.update, args=({flag: True},))
-        st.caption("US-listed companies only; foreign filers may report under IFRS and show fewer items.")
-        return
-    with st.spinner("Loading SEC EDGAR data..."):
-        filings = sec_edgar.get_recent_filings(ticker)
-        history = sec_edgar.get_annual_history(ticker)
-    if filings.empty and history.empty:
-        st.warning(f"No SEC EDGAR data found for {ticker}.")
-        return
-    tab_history, tab_filings, tab_report = st.tabs(["Annual history", "Recent filings", "Segments and risks"])
-    with tab_report:
-        render_section("Annual report facts", render_filing_facts, ticker)
-    with tab_history:
-        if history.empty:
-            st.info("No XBRL financial facts available.")
-        else:
-            table = history.copy()
-            table.columns = [c.strftime("%Y-%m") for c in table.columns]
-            display = table / 1e9
-            if "Diluted EPS" in table.index:
-                display.loc["Diluted EPS"] = table.loc["Diluted EPS"]
-            st.dataframe(display, width="stretch",
-                         column_config={c: st.column_config.NumberColumn(format="%.2f") for c in display.columns})
-            st.caption("USD billions (Diluted EPS in USD), fiscal year ends as reported in 10-K filings.")
-            growth = [f"{r['item']}: {r['cagr']:+.1%} over {r['years']} yrs"
-                      for r in sec_edgar.history_summary(history) if r["cagr"] is not None
-                      and r["item"] in ("Revenue", "Net income", "Diluted EPS", "Free cash flow")]
-            if growth:
-                st.markdown("**CAGR** - " + " · ".join(growth))
-            render_stability(history)
-    with tab_filings:
-        if filings.empty:
-            st.info("No recent filings found.")
-        else:
-            st.dataframe(filings, width="stretch", hide_index=True,
-                         column_config={"url": st.column_config.LinkColumn("Document", display_text="Open")})
 
 
 # ---------------------------------------------------------------------------
@@ -336,34 +240,6 @@ def _render_key_statistics(financial_data: Dict[str, Any], company_info: Dict[st
 
 
 # ---------------------------------------------------------------------------
-# Business description
-# ---------------------------------------------------------------------------
-def _render_business_description(company_info: Dict[str, Any]) -> None:
-    st.subheader("Business Description")
-    description = (company_info.get("description") or company_info.get("longBusinessSummary") or "").strip()
-    if description:
-        if len(description) > 700:
-            cut = description[:700].rsplit(" ", 1)[0]
-            st.write(cut + " …")
-            with st.expander("Read full description"):
-                st.write(description)
-        else:
-            st.write(description)
-    else:
-        st.info("No business description is available for this company.")
-
-    facts = [
-        ("Country", company_info.get("country")),
-        ("Exchange", company_info.get("exchange")),
-        ("Currency", company_info.get("currency")),
-        ("Website", company_info.get("website")),
-    ]
-    facts = [(label, value) for label, value in facts if value]
-    if facts:
-        st.markdown(" · ".join(f"**{label}:** {value}" for label, value in facts))
-
-
-# ---------------------------------------------------------------------------
 # Financial snapshot
 # ---------------------------------------------------------------------------
 def _latest_and_change(series: pd.Series) -> tuple:
@@ -413,7 +289,7 @@ def _render_financial_snapshot(financial_data: Dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 # Key ratios vs sector benchmarks
 # ---------------------------------------------------------------------------
-def _render_key_ratios(financial_data: Dict[str, Any], company_info: Dict[str, Any], price_data: pd.DataFrame,
+def _render_key_ratios(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any], price_data: pd.DataFrame,
                        sector: str) -> None:
     st.subheader("Key Ratios vs Sector Benchmark")
     ratios = get_company_ratios(financial_data, company_info, price_data)
@@ -430,7 +306,8 @@ def _render_key_ratios(financial_data: Dict[str, Any], company_info: Dict[str, A
                "higher is better for margins, returns, liquidity and coverage.")
     col1, col2 = st.columns([1.1, 1])
     with col1:
-        st.dataframe(table, hide_index=True)
+        shown = [k for k in OVERVIEW_RATIOS if ratios.get(ratio_meta(k)["category"], {}).get(k) is not None]
+        how_table(table, shown, f"{KEY}how_ratios", ticker, financial_data, company_info)
     with col2:
         fig = benchmark_bar_chart(ratios, benchmarks, OVERVIEW_RATIOS, "Premium / discount to sector")
         if is_empty_figure(fig):

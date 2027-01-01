@@ -15,15 +15,14 @@ from StockAnalysisSystem.src.config import (
 )
 from StockAnalysisSystem.src.models.ratio_analysis import FinancialRatioAnalyzer
 from StockAnalysisSystem.src.pages.screening.stock_screener import (
-    DEFAULT_WORKERS,
     get_stock_universe,
     get_stocks_by_sector,
     get_stocks_by_sector_and_subsector,
-    parallel_map,
     progress_reporter,
 )
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import build_financial_data, cagr, get_series
+from StockAnalysisSystem.src.utils.parallel import DEFAULT_WORKERS, parallel_map
 from StockAnalysisSystem.src.utils.rates import risk_free_rate
 from StockAnalysisSystem.src.utils.visualization import FinancialVisualizer
 from StockAnalysisSystem.src.valuation import capital
@@ -41,7 +40,7 @@ def run_valuation_filter_page():
     """Main function to run the valuation-based stock filter page"""
     st.title("Valuation-Based Stock Filter")
     st.markdown(
-        "Screen stocks based on intrinsic value and relative valuation metrics to find potentially undervalued opportunities.")
+        "Screen stocks based on intrinsic value and relative valuation metrics to find stocks priced below their model value.")
 
     # Initialize data loader, analyzers and visualizer
     data_loader = DataLoader()
@@ -149,7 +148,7 @@ def run_valuation_filter_page():
                     max_value=50.0,
                     value=25.0,
                     step=5.0,
-                    help="Required discount to fair value for considering a stock undervalued"
+                    help="Required discount to fair value for a stock to pass"
                 )
 
         # Relative valuation parameters expander (if Relative or Combined approach)
@@ -309,7 +308,7 @@ def run_valuation_filter_page():
                     return
 
                 # Display count of results
-                st.success(f"Found {len(valuation_results)} potentially undervalued stocks.")
+                st.success(f"Found {len(valuation_results)} stocks priced below their model value.")
                 if hidden_outliers:
                     st.caption(f"{len(hidden_outliers)} more with upside beyond {OUTLIER_UPSIDE:.0%} hidden as "
                                f"implausible ({', '.join(hidden_outliers[:10])}"
@@ -321,7 +320,7 @@ def run_valuation_filter_page():
 
                 # Tab 1: Summary Table
                 with tabs[0]:
-                    st.subheader("Potentially Undervalued Stocks")
+                    st.subheader("Stocks Priced Below Their Model Value")
 
                     # Create a summary table
                     summary_table = []
@@ -578,7 +577,7 @@ def run_valuation_filter_page():
                     # Create a pie chart
                     fig = visualizer.plot_sector_distribution(
                         sector_df,
-                        title="Sector Distribution of Undervalued Stocks",
+                        title="Sectors of the Stocks Found",
                         height=500
                     )
                     st.plotly_chart(fig, width="stretch")
@@ -616,7 +615,7 @@ def run_valuation_filter_page():
                     st.dataframe(upside_df, width="stretch")
 
                     # Display stocks by sector
-                    st.subheader("Undervalued Stocks by Sector")
+                    st.subheader("Stocks Found, by Sector")
 
                     # Create expandable sections for each sector
                     for sector in sector_df["Sector"]:

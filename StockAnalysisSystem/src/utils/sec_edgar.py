@@ -21,12 +21,13 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import pandas as pd
 import requests
 
 from StockAnalysisSystem.src import config
+from StockAnalysisSystem.src.utils.parallel import RateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -36,13 +37,23 @@ OLDER_FILINGS_URL = "https://data.sec.gov/submissions/{name}"
 MAX_OLDER_PAGES = 12
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 ARCHIVE_URL = "https://www.sec.gov/Archives/edgar/data/{cik_int}/{accession}/{document}"
+#: One text file with every document of a filing
+SUBMISSION_URL = "https://www.sec.gov/Archives/edgar/data/{cik_int}/{folder}/{accession}.txt"
 CACHE_TTL_SECONDS = 24 * 3600
 TIMEOUT_SECONDS = 20
+#: SEC allows ten requests a second from one address
+_LIMITER = RateLimiter(0.15)
+#: After a refusal nothing is asked for this long: every further request would prolong the block
+BLOCK_SECONDS = 600
+_REFUSAL: Dict[str, Any] = {"until": 0.0, "response": None}
+#: Two concepts report the same thing when most of their common years differ by no more than this
+CONCEPT_TOLERANCE = 0.02
 
 #: Line item -> US-GAAP concepts tried in order (companies report revenue under different tags)
 ANNUAL_CONCEPTS: Dict[str, Sequence[str]] = {
     "Revenue": ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet",
-                "RevenuesNetOfInterestExpense"),
+                "RevenuesNetOfInterestExpense", "RegulatedAndUnregulatedOperatingRevenue",
+                "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueGoodsNet"),
     "Operating income": ("OperatingIncomeLoss",),
     "Net income": ("NetIncomeLoss", "ProfitLoss"),
     "Diluted EPS": ("EarningsPerShareDiluted",),
@@ -53,6 +64,35 @@ ANNUAL_CONCEPTS: Dict[str, Sequence[str]] = {
     "Operating cash flow": ("NetCashProvidedByUsedInOperatingActivities",),
     "Capital expenditure": ("PaymentsToAcquirePropertyPlantAndEquipment",),
     "Dividends paid": ("PaymentsOfDividends", "PaymentsOfDividendsCommonStock"),
+}
+#: Claim on the company -> groups of balance concepts. Each group is added up and the largest total counts: some
+#: companies tag only the current part under one group and the whole claim under another.
+CLAIM_CONCEPTS: Dict[str, Sequence[Sequence[str]]] = {
+    "Pension and retiree benefit deficit": (
+        ("PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent",
+         "PensionAndOtherPostretirementDefinedBenefitPlansCurrentLiabilities"),
+        ("PensionAndOtherPostretirementAndPostemploymentBenefitPlansLiabilitiesNoncurrent",
+         "PensionAndOtherPostretirementAndPostemploymentBenefitPlansLiabilitiesCurrent"),
+        ("DefinedBenefitPensionPlanLiabilitiesNoncurrent", "DefinedBenefitPensionPlanLiabilitiesCurrent",
+         "OtherPostretirementDefinedBenefitPlanLiabilitiesNoncurrent",
+         "OtherPostretirementDefinedBenefitPlanLiabilitiesCurrent"),
+    ),
+    "Site clean-up and dismantling": (
+        ("AssetRetirementObligation",),
+        ("AssetRetirementObligationsNoncurrent", "AssetRetirementObligationCurrent"),
+    ),
+    "Legal claims, booked": (
+        ("LossContingencyAccrualAtCarryingValue",),
+        ("EstimatedLitigationLiability",),
+        ("LitigationReserve",),
+        ("LitigationReserveNoncurrent", "LitigationReserveCurrent"),
+        ("EstimatedLitigationLiabilityNoncurrent", "EstimatedLitigationLiabilityCurrent"),
+    ),
+    "Legal claims, possible but not booked": (
+        ("LossContingencyRangeOfPossibleLossPortionNotAccrued",),
+        ("LossContingencyEstimateOfPossibleLoss",),
+    ),
+    "Disputed taxes": (("UnrecognizedTaxBenefits",),),
 }
 ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F"}
 
@@ -80,12 +120,28 @@ def _cache_path(name: str) -> Path:
     return Path(config.CACHE_DIR) / "sec" / f"{name}.json"
 
 
+def refused() -> bool:
+    """Whether SEC refused requests a short while ago, so that nothing is asked for now."""
+    return time.monotonic() < _REFUSAL["until"]
+
+
+def get(url: str, timeout: float = TIMEOUT_SECONDS) -> requests.Response:
+    """HTTP GET with the shared pause between requests; stops asking for a while once SEC answers 403 or 429."""
+    if refused():
+        raise requests.HTTPError("SEC refused earlier requests, waiting", response=_REFUSAL["response"])
+    _LIMITER.wait()
+    response = requests.get(url, headers={"User-Agent": _user_agent(), "Accept-Encoding": "gzip, deflate"},
+                            timeout=timeout)
+    if response.status_code in (403, 429):
+        _REFUSAL.update(until=time.monotonic() + BLOCK_SECONDS, response=response)
+        logger.warning("SEC refuses requests (%s): pausing for %s minutes", response.status_code, BLOCK_SECONDS // 60)
+    response.raise_for_status()
+    return response
+
+
 def _fetch_json(url: str) -> Any:
     """HTTP GET -> JSON (network only; patched in tests)."""
-    response = requests.get(url, headers={"User-Agent": _user_agent(), "Accept-Encoding": "gzip, deflate"},
-                            timeout=TIMEOUT_SECONDS)
-    response.raise_for_status()
-    return response.json()
+    return get(url).json()
 
 
 def _cached_json(name: str, url: str) -> Optional[Any]:
@@ -112,6 +168,74 @@ def _cached_json(name: str, url: str) -> Optional[Any]:
     except OSError:
         logger.warning("Could not cache SEC EDGAR response %s", name)
     return data
+
+
+def _fetch_text(url: str) -> str:
+    """HTTP GET -> text (network only; patched in tests)."""
+    return get(url).content.decode("utf-8", errors="replace")
+
+
+def parsed_submission(cik: str, accession: str, kind: str, parser: Callable[[str], Any]) -> Optional[Any]:
+    """
+    ``parser(full text of a filing)``, kept for good: a filing never changes. ``kind`` names the parser in the cache
+    file; change it when the parser changes. None when the filing cannot be loaded or read.
+    """
+    return parsed_document(f"{kind}_{accession}", SUBMISSION_URL.format(
+        cik_int=int(cik), folder=accession.replace("-", ""), accession=accession), parser)
+
+
+def parsed_document(name: str, url: str, parser: Callable[[str], Any]) -> Optional[Any]:
+    """``parser(text of a page of a filing)``, kept for good in the cache file ``name``; None when it cannot be read."""
+    path = _cache_path(name)
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    if config.OFFLINE_MODE or not is_configured():
+        return None
+    try:
+        parsed = parser(_fetch_text(url))
+    except Exception as exc:  # noqa: BLE001 - network, HTTP errors, a damaged document
+        logger.info("SEC document %s could not be read: %s", name, exc)
+        return None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(parsed), encoding="utf-8")
+    except OSError:
+        logger.warning("Could not cache SEC document %s", name)
+    return parsed
+
+
+def list_filings(cik: str, forms: Sequence[str], since: str = "", max_pages: int = 4) -> List[Dict[str, str]]:
+    """
+    Filings of a registrant whose form is in ``forms``, newest first: form, filed, report_date, accession,
+    file_number, items (of an 8-K).
+
+    Older pages of the list are read until ``since`` (ISO date) is reached, at most ``max_pages``.
+    """
+    data = _cached_json(f"submissions_{cik}", SUBMISSIONS_URL.format(cik=cik))
+    filings = data.get("filings", {}) if isinstance(data, dict) else {}
+    pages = [filings.get("recent") or {}]
+    for page in (filings.get("files") or [])[:max_pages]:
+        if not since or str(page.get("filingTo") or "") < since:
+            break
+        name = str(page.get("name") or "")
+        older = _cached_json(name.removesuffix(".json"), OLDER_FILINGS_URL.format(name=name)) if name else None
+        pages.append(older if isinstance(older, dict) else {})
+    columns = ("form", "filingDate", "reportDate", "accessionNumber", "fileNumber", "items")
+    rows = [dict(zip(("form", "filed", "report_date", "accession", "file_number", "items"), values))
+            for page in pages if page.get("form") for values in zip(*(page.get(c) or [""] * len(page["form"]) for c in columns))]
+    wanted = set(forms)
+    return sorted((r for r in rows if r["form"] in wanted and r["filed"] >= since), key=lambda r: r["filed"], reverse=True)
+
+
+def registrant_names(cik: str) -> List[str]:
+    """Name of a registrant and its former names."""
+    data = _cached_json(f"submissions_{cik}", SUBMISSIONS_URL.format(cik=cik)) if cik else None
+    if not isinstance(data, dict):
+        return []
+    former = [str(row.get("name") or "") for row in data.get("formerNames") or [] if isinstance(row, dict)]
+    return [name for name in [str(data.get("name") or ""), *former] if name]
 
 
 def get_cik(ticker: str) -> Optional[str]:
@@ -188,9 +312,10 @@ def _filing_frame(recent: Dict[str, Any], cik: str, forms: Optional[Sequence[str
     return frame[["form", "filed", "report_date", "description", "url"]]
 
 
-def _annual_series(facts: Dict[str, Any], concepts: Sequence[str]) -> pd.Series:
-    """Annual values by fiscal year end (from the first concept with data); duplicates keep the latest filing."""
+def _concept_series(facts: Dict[str, Any], concepts: Sequence[str]) -> List[pd.Series]:
+    """Annual values by fiscal year end for each concept with data; duplicates keep the latest filing."""
     gaap = facts.get("facts", {}).get("us-gaap", {})
+    found = []
     for concept in concepts:
         units = gaap.get(concept, {}).get("units", {})
         entries = units.get("USD") or units.get("USD/shares") or []
@@ -203,15 +328,58 @@ def _annual_series(facts: Dict[str, Any], concepts: Sequence[str]) -> pd.Series:
         frame = pd.DataFrame(rows).sort_values("filed")
         series = frame.drop_duplicates("end", keep="last").set_index("end")["val"].astype(float)
         series.index = pd.to_datetime(series.index)
-        return series.sort_index()
-    return pd.Series(dtype=float)
+        found.append(series.sort_index())
+    return found
+
+
+def _annual_series(facts: Dict[str, Any], concepts: Sequence[str]) -> pd.Series:
+    """
+    Annual values of one line item, joined over concepts because companies change them (revenue in 2018).
+
+    The concept that reaches the latest year leads; the first of the list when several do. Years it lacks come from the
+    others, unless their figures differ from it in the years both report: then the definitions are not the same.
+    """
+    found = _concept_series(facts, concepts)
+    if not found:
+        return pd.Series(dtype=float)
+    lead = max(found, key=lambda series: series.index[-1])
+    for series in found:
+        both = lead.index.intersection(series.index)
+        if series is not lead and (both.empty or _agree(lead[both], series[both])):
+            lead = lead.combine_first(series)
+    return lead.sort_index()
+
+
+def _agree(a: pd.Series, b: pd.Series) -> bool:
+    return bool(((a - b).abs() <= CONCEPT_TOLERANCE * a.abs()).mean() > 0.5)
+
+
+def expire(ticker: str) -> None:
+    """Ask SEC again for the list of filings and the figures of a company; the stored copies stay for the case that it fails."""
+    cik = get_cik(ticker)
+    for name in (f"submissions_{cik}", f"facts_{cik}") if cik else ():
+        path = _cache_path(name)
+        if path.exists():
+            os.utime(path, (0, 0))
+
+
+def get_company_facts(cik: str) -> Dict[str, Any]:
+    """All tagged figures of one registrant as SEC publishes them; empty when there are none."""
+    facts = _cached_json(f"facts_{cik}", FACTS_URL.format(cik=cik))
+    return facts if isinstance(facts, dict) else {}
+
+
+def get_facts(ticker: str) -> List[Dict[str, Any]]:
+    """Tagged figures of a company and of the registrant before it, those that there are."""
+    cik = get_cik(ticker)
+    predecessor = PREDECESSOR_CIKS.get(int(cik)) if cik else None
+    ciks = ([cik] if cik else []) + ([f"{predecessor:010d}"] if predecessor else [])
+    return [facts for facts in map(get_company_facts, ciks) if facts]
 
 
 def _annual_rows(cik: str) -> Dict[str, pd.Series]:
     """Line item -> annual values of one registrant; items without data are left out."""
-    facts = _cached_json(f"facts_{cik}", FACTS_URL.format(cik=cik))
-    if not isinstance(facts, dict):
-        return {}
+    facts = get_company_facts(cik)
     rows = {item: _annual_series(facts, concepts) for item, concepts in ANNUAL_CONCEPTS.items()}
     return {item: series for item, series in rows.items() if not series.empty}
 
@@ -225,10 +393,62 @@ def get_annual_history(ticker: str, years: int = 10) -> pd.DataFrame:
     if not rows:
         return pd.DataFrame()
     table = pd.DataFrame(rows).T
+    # Balance items are also tagged on other days (equity at a quarter end): only flows cover a full fiscal year
+    flows = table.reindex([item for item in ("Revenue", "Net income", "Operating cash flow") if item in table.index])
+    if not flows.empty:
+        table = table.loc[:, flows.notna().any()]
     table = table[sorted(table.columns)[-years:]]
     if "Operating cash flow" in table.index and "Capital expenditure" in table.index:
         table.loc["Free cash flow"] = table.loc["Operating cash flow"] - table.loc["Capital expenditure"]
     return table
+
+
+def get_concept_history(ticker: str) -> Dict[str, List[pd.Series]]:
+    """
+    Line item -> one annual series per reporting concept, all years.
+
+    Companies change concepts over time (revenue in 2018); keeping them apart lets the caller compare
+    years within one definition.
+    """
+    cik = get_cik(ticker)
+    if not cik:
+        return {}
+    ciks = [cik] + ([f"{PREDECESSOR_CIKS[int(cik)]:010d}"] if int(cik) in PREDECESSOR_CIKS else [])
+    for number in ciks:
+        facts = _cached_json(f"facts_{number}", FACTS_URL.format(cik=number))
+        if not isinstance(facts, dict):
+            continue
+        history = {item: _concept_series(facts, concepts) for item, concepts in ANNUAL_CONCEPTS.items()}
+        history = {item: series for item, series in history.items() if series}
+        if history:
+            return history
+    return {}
+
+
+def get_claims(ticker: str) -> Dict[str, Any]:
+    """
+    Claims that are not financial debt, from the last annual report.
+
+    ``as_of`` is the balance sheet date, ``claims`` maps a name of :data:`CLAIM_CONCEPTS` to dollars. Only figures
+    of that date count; a claim that is absent was not found, which does not mean that it is zero. Empty dict
+    without data.
+    """
+    cik = get_cik(ticker)
+    if not cik:
+        return {}
+    for number in [cik] + ([f"{PREDECESSOR_CIKS[int(cik)]:010d}"] if int(cik) in PREDECESSOR_CIKS else []):
+        facts = _cached_json(f"facts_{number}", FACTS_URL.format(cik=number))
+        assets = _annual_series(facts, ("Assets",)) if isinstance(facts, dict) else pd.Series(dtype=float)
+        if assets.empty:
+            continue
+        as_of, claims = assets.index[-1], {}
+        for name, groups in CLAIM_CONCEPTS.items():
+            amount = max(sum(float(series[as_of]) for series in _concept_series(facts, group) if as_of in series.index)
+                         for group in groups)
+            if amount > 0:
+                claims[name] = amount
+        return {"as_of": as_of, "claims": claims}
+    return {}
 
 
 def cagr(series: pd.Series) -> Optional[float]:
@@ -245,8 +465,11 @@ def cagr(series: pd.Series) -> Optional[float]:
 
 
 def history_summary(table: pd.DataFrame) -> List[Dict[str, Any]]:
-    """CAGR per line item over the available history (for display)."""
+    """CAGR per line item and the years between its first and last positive figure (for display)."""
     out = []
     for item in table.index:
-        out.append({"item": item, "years": int(table.loc[item].notna().sum()), "cagr": cagr(table.loc[item])})
+        known = table.loc[item].dropna()
+        known = known[known > 0]
+        years = round((known.index[-1] - known.index[0]).days / 365.25) if len(known) else 0
+        out.append({"item": item, "years": years, "cagr": cagr(table.loc[item])})
     return out

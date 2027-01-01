@@ -17,10 +17,10 @@ import json
 import logging
 import re
 from datetime import date
+from itertools import combinations
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
-import requests
 from lxml import etree
 from lxml import html as lxml_html
 
@@ -140,6 +140,63 @@ def segment_table(rows: Sequence[Dict[str, Any]], axis: str) -> pd.DataFrame:
     table["operating_income"] = profit.groupby("member")["value"].first().reindex(table.index)
     table["margin"] = (table["operating_income"] / table["revenue"]).where(table["revenue"] > 0)
     return table.sort_values("revenue", ascending=False).reset_index()[columns]
+
+
+MAX_SUBTOTALS = 4
+#: The lines make up the whole revenue within this part of it
+ROUNDING = 0.01
+#: Names that only say "the rest" or "all of it"
+_NOT_ONE = re.compile(r"^(all other|other|rest|total|sales and other operating|non[ -]?us|international|foreign|outside|consolidated)\b", re.IGNORECASE)
+
+
+def segment_history(rows: Sequence[Dict[str, Any]], older: Sequence[Dict[str, Any]], axis: str) -> Tuple[pd.DataFrame, pd.Series]:
+    """
+    Revenue by line (rows) and fiscal year (columns, oldest first), and the revenue of the company.
+
+    The newest report counts for each of its years; the one before only adds its first year for lines with the same name.
+    Subtotals that stand next to their own parts are left out when the other lines make up the whole revenue.
+    """
+    lines: Dict[str, Dict[str, float]] = {}
+    total: Dict[str, float] = {}
+    for source, newest in ((older, False), (rows, True)):
+        for row in source:
+            if row["item"] != "revenue":
+                continue
+            if row["axis"] == axis:
+                lines.setdefault(row["member"], {})[row["end"]] = row["value"]
+            elif not row["axis"]:
+                total[row["end"]] = max(row["value"], total.get(row["end"], 0.0)) if newest else row["value"]
+    named = {row["member"] for row in rows if row["axis"] == axis and row["item"] == "revenue"}
+    table = pd.DataFrame.from_dict({name: years for name, years in lines.items() if name in named}, orient="index", dtype=float)
+    company = pd.Series(total, dtype=float).sort_index()
+    if table.empty:
+        return table, company
+    table = table[sorted(table.columns)]
+    last = table.columns[-1]
+    table = table[table[last].fillna(0) != 0].sort_values(last, ascending=False)
+    return table.drop(index=_subtotals(table[last], company.get(last))), company
+
+
+def _subtotals(values: pd.Series, total: Optional[float]) -> List[str]:
+    """The fewest lines without which the others add up to the total; none when nothing fits or nothing is counted twice."""
+    surplus = values.sum() - total if total else 0.0
+    if not total or surplus <= ROUNDING * total or len(values) > 25:
+        return []
+    for count in range(1, min(MAX_SUBTOTALS, len(values) - 2) + 1):
+        fits = [names for names in combinations(values.index, count) if abs(values[list(names)].sum() - surplus) <= ROUNDING * total]
+        if fits:
+            return list(min(fits, key=lambda names: abs(values[list(names)].sum() - surplus)))
+    return []
+
+
+def largest_line(table: pd.DataFrame, company: pd.Series) -> Optional[Tuple[str, float]]:
+    """The line with the most revenue in the newest year and its share; "Other" and totals are not one line."""
+    if table.empty:
+        return None
+    last = table.columns[-1]
+    named = table[last][[not _NOT_ONE.match(str(name)) for name in table.index]].dropna()
+    total = company.get(last)
+    return (str(named.idxmax()), float(named.max() / total)) if len(named) and total else None
 
 
 # ---------------------------------------------------------------------------
@@ -265,10 +322,7 @@ def profitability_stability(history: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 def _fetch_document(url: str) -> bytes:
     """HTTP GET of a filing (network only; patched in tests)."""
-    response = requests.get(url, headers={"User-Agent": sec_edgar._user_agent(), "Accept-Encoding": "gzip, deflate"},
-                            timeout=TIMEOUT_SECONDS)
-    response.raise_for_status()
-    return response.content
+    return sec_edgar.get(url, timeout=TIMEOUT_SECONDS).content
 
 
 def _parsed(url: str) -> Optional[Dict[str, Any]]:
@@ -298,6 +352,19 @@ def _parsed(url: str) -> Optional[Dict[str, Any]]:
     return data
 
 
+def get_risk_changes(ticker: str, filed: str) -> Dict[str, Any]:
+    """Risk-factor changes of the 10-K filed on a day against the one before it; ``{}`` when either cannot be read."""
+    filings = sec_edgar.get_annual_reports(ticker, limit=4)
+    place = next((i for i, day in enumerate(filings["filed"]) if day == filed), None)
+    if place is None or place + 1 >= len(filings):
+        return {}
+    now, before = (_parsed(filings["url"].iloc[i]) for i in (place, place + 1))
+    if not now or not before:
+        return {}
+    return {"report_date": filings["report_date"].iloc[place], "previous_report_date": filings["report_date"].iloc[place + 1],
+            "risks": risk_factor_changes(now["risks"], before["risks"])}
+
+
 def get_filing_facts(ticker: str) -> Dict[str, Any]:
     """Facts of the latest 10-K and its risk-factor changes; ``{}`` when no 10-K can be read."""
     filings = sec_edgar.get_annual_reports(ticker, limit=2)
@@ -310,6 +377,6 @@ def get_filing_facts(ticker: str) -> Dict[str, Any]:
     return {"url": filings["url"].iloc[0], "filed": filings["filed"].iloc[0], "report_date": filings["report_date"].iloc[0],
             "previous_url": filings["url"].iloc[1] if previous else None,
             "previous_report_date": filings["report_date"].iloc[1] if previous else None,
-            "segments": latest["segments"],
+            "segments": latest["segments"], "previous_segments": (previous or {}).get("segments", []),
             "risks": risk_factor_changes(latest["risks"], (previous or {}).get("risks", [])),
             "read_on": date.today().isoformat()}

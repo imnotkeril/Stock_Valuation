@@ -19,8 +19,12 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 import streamlit as st
+from streamlit.errors import StreamlitAPIException
 
+from StockAnalysisSystem.src import learning
 from StockAnalysisSystem.src.config import COLORS, normalize_sector
+from StockAnalysisSystem.src.utils import provenance as pv
+from StockAnalysisSystem.src.utils import report_facts
 from StockAnalysisSystem.src.utils.financial_data import (
     debt_excluding_leases,
     find_row,
@@ -102,6 +106,11 @@ def fmt_shares(value: Any) -> str:
 def colored_text(text: str, color: str, bold: bool = True) -> str:
     weight = "font-weight:600;" if bold else ""
     return f"<span style='color:{color};{weight}'>{text}</span>"
+
+
+def plain_text(text: str) -> str:
+    """Text from outside (a filing, the user) for ``st.markdown`` without Markdown, formula or HTML effects."""
+    return "".join(f"\\{c}" if c in "\\`*_{}[]<>#|~:$" else c for c in text)
 
 
 def show_colored(text: str, color: str) -> None:
@@ -671,6 +680,92 @@ def benchmark_table(ratios: Dict[str, Dict[str, float]], benchmarks: Dict[str, D
 
 
 # ---------------------------------------------------------------------------
+# Formula under the figure (SPEC F72)
+# ---------------------------------------------------------------------------
+HOW = ":material/calculate: How"
+HOW_HELP = "Formula, inputs, period and the report behind this figure"
+_HOW_FORMATS: Dict[str, Callable[[Any], str]] = {
+    pv.MONEY: fmt_money, pv.PER_SHARE: fmt_price, pv.SHARES: fmt_shares, pv.PCT: fmt_pct, pv.TIMES: fmt_ratio,
+    pv.DAYS: lambda v: f"{v:,.0f} days", pv.NUMBER: lambda v: f"{v:,.2f}",
+}
+
+
+def ratio_record(key: str, financial_data: Optional[Dict[str, Any]], company_info: Optional[Dict[str, Any]] = None,
+                 label: str = "", kind: str = "") -> Optional[pv.Record]:
+    """How a ratio of this page is calculated; None when its figures are missing."""
+    meta = ratio_meta(key)
+    return pv.record(key, financial_data, company_info, label or meta["label"], kind or meta["kind"])
+
+
+def how_inputs(record: pv.Record, facts: Sequence[Dict[str, Any]]) -> Tuple[pd.DataFrame, List[str]]:
+    """Inputs of a record with their concept and report, and remarks about those that the report tells differently."""
+    rows, remarks = [], []
+    for given in record.inputs:
+        found = pv.find_source(facts, given)
+        show = _HOW_FORMATS[given.kind]
+        rows.append({
+            "Input": given.name, "Value": show(given.value),
+            "Period": "" if given.end is None else f"{'On' if given.point else 'Year to'} {given.end:%Y-%m-%d}",
+            "Concept in the report": found.concept if found else "" if given.end is None else "Not tagged as one figure",
+            "Report": f"{found.form}, {found.filed}" if found else "", "Link": (found.url or None) if found else None,
+            "Taken from": given.source})
+        if found is not None and not found.same:
+            remarks.append(f"{given.name}: the report has {show(found.value)} under {found.concept}, Yahoo Finance counts {show(given.value)}.")
+    return pd.DataFrame(rows), remarks
+
+
+@st.dialog("How it is calculated", width="large")
+def show_how(ticker: str, record: pv.Record) -> None:
+    last = record.steps[-1]
+    result = _HOW_FORMATS[last.kind](record.value)
+    st.markdown(f"**{last.name} of {ticker}: {result}**".replace("$", "\\$"))
+    for step in record.steps:
+        numbers = record.text(step, lambda s: _HOW_FORMATS[s.kind](s.value))
+        line = f"{step.name} = {record.text(step)}  \n= {numbers}"
+        if numbers != (value := _HOW_FORMATS[step.kind](step.value)):
+            line += f" = **{value}**"
+        st.markdown(line.replace("$", "\\$"))
+        if step.note:
+            st.caption(step.note)
+    with st.spinner("Looking for the figures in the annual report ..."):
+        facts = safe_call(report_facts.get_facts, ticker, default=[], label="report_facts.get_facts")
+    table, remarks = how_inputs(record, facts)
+    st.dataframe(table, hide_index=True, column_config={
+        "Link": st.column_config.LinkColumn("Link", display_text="Open"),
+        "Concept in the report": st.column_config.TextColumn(help="Name of the figure in the annual report filed with SEC (US-GAAP)")})
+    if not facts:
+        st.info("SEC gave no figures of this company for now, so the concepts and the links are missing.", icon=":material/info:")
+    for remark in remarks:
+        st.caption(remark.replace("$", "\\$"))
+    st.caption("The lines above use rounded figures; the calculation does not. Yahoo Finance sorts some lines of a report in its own way, so a "
+               "figure can differ from the report. The report is the first one that has this figure.")
+
+
+def how_button(place: Any, key: str, shown: Optional[float], ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
+               label: str = "", kind: str = "") -> None:
+    """Small button under a figure; left out when the record does not give exactly this figure."""
+    record = safe_call(ratio_record, key, financial_data, company_info, label, kind, label=f"record of {key}")
+    if record is None or shown is None or not math.isclose(record.value, shown, rel_tol=1e-9, abs_tol=1e-12):
+        return
+    if place.button(HOW, key=f"how_{key}", type="tertiary", help=HOW_HELP):
+        show_how(ticker, record)
+
+
+def how_table(table: pd.DataFrame, keys: Sequence[str], key: str, ticker: str, financial_data: Dict[str, Any],
+              company_info: Dict[str, Any]) -> None:
+    """Table of ratios, one row per key, with a button next to every figure."""
+    table = table.copy()
+    table.insert(2, "Calculation", [HOW if k in pv.FORMULAS else None for k in keys])
+    st.dataframe(table, hide_index=True, column_config={
+        "Calculation": st.column_config.ButtonColumn("", type="tertiary", help=HOW_HELP, key=key, width="small")})
+    clicked = st.session_state.get(key)
+    if clicked and clicked["row"] < len(keys):
+        record = safe_call(ratio_record, keys[clicked["row"]], financial_data, company_info, label="record of a ratio")
+        if record is not None:
+            show_how(ticker, record)
+
+
+# ---------------------------------------------------------------------------
 # DCF engine (interactive what-if analysis)
 # ---------------------------------------------------------------------------
 def dcf_projection(base_fcf: Optional[float], growth: float, discount_rate: float, terminal_growth: float,
@@ -744,6 +839,57 @@ def render_section(label: str, renderer: Callable[..., None], *args: Any, **kwar
     except Exception as exc:
         logger.exception("%s section failed", label)
         st.error(f"The {label} section could not be displayed: {exc}")
+
+
+def lazy_tabs(sections: Sequence[Tuple[str, Callable[[], None]]], key: str) -> None:
+    """
+    Tabs of which only the open one runs (SPEC AC50.1).
+
+    ``key`` must start with ``TABS_PREFIX``: the open tab is then remembered like any other input, and another page
+    can choose it through ``st.session_state[key]``.
+    """
+    tabs = st.tabs([label for label, _ in sections], key=key, on_change="rerun")
+    for tab, (label, renderer) in zip(tabs, sections):
+        if tab.open:
+            with tab:
+                learning.show_section(key, label)
+                render_section(label, renderer)
+
+
+#: Key prefix of tab groups on the company page
+TABS_PREFIX = "ca_tabs_"
+#: Key prefixes of the inputs on the company page
+INPUT_PREFIXES = (TABS_PREFIX, "ov_", "fin_", "val_", "risk_", "sh_", "op_", "jr_")
+
+
+def keep_inputs() -> None:
+    """
+    Keep the inputs of sections that are closed now. Streamlit forgets a widget that was not drawn in a run, so without
+    this a changed DCF slider would jump back after a look at another section. Call it after the page is drawn.
+    """
+    state = st.session_state
+    for key in [k for k in state if isinstance(k, str) and k.startswith(INPUT_PREFIXES)]:
+        value = state[key]
+        if not isinstance(value, (bool, int, float, str, list, tuple)):
+            continue  # editors, uploads and stored results: see kept_editor
+        try:
+            state[key] = value
+        except StreamlitAPIException:
+            pass  # drawn in this run, so Streamlit keeps it itself
+
+
+def kept_editor(data: pd.DataFrame, key: str, **kwargs: Any) -> pd.DataFrame:
+    """``st.data_editor`` whose edits survive a visit to another section; new ``data`` starts it afresh."""
+    state, base_key, last_key = st.session_state, f"{key}__base", f"{key}__last"
+    source, base = state.get(base_key, (None, None))
+    if source is None or not source.equals(data):
+        base = data
+    elif key not in state:  # the editor was not drawn in the previous run: continue from the last edits
+        base = state.get(last_key, data)
+    state[base_key] = (data, base)
+    edited = st.data_editor(base, key=key, **kwargs)
+    state[last_key] = edited
+    return edited
 
 
 def reset_widgets_on_change(scope: str, signature: Any, widget_keys: Sequence[str]) -> None:

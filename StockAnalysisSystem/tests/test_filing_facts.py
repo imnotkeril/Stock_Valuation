@@ -160,13 +160,14 @@ def test_unreadable_report_gives_no_facts(edgar, monkeypatch):
 
 def _panel_script():
     from StockAnalysisSystem.src.pages.company_analysis.filing_panel import render_filing_facts
-    render_filing_facts("BANK")
+    render_filing_facts("BANK", "segments")
+    render_filing_facts("BANK", "risks")
 
 
 def test_panel_loads_on_click(edgar):
-    at = AppTest.from_function(_panel_script).run()
+    at = AppTest.from_function(_panel_script, default_timeout=60).run()
     assert not edgar
-    at.button(key="ov_filing_BANK").click().run()
+    at.button(key="ov_filing_segments_BANK").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert not at.button  # gone in the same run, otherwise the open tab would reset
     assert len(at.dataframe) == 1
@@ -183,7 +184,36 @@ def test_typical_range_is_a_factor_up_and_down():
     assert accuracy.typical_range(None, "Energy") is None and accuracy.typical_range(-5, "Energy") is None
 
 
+def _result(sector, **values):
+    return {"sector": sector, "value_per_share": 100.0, "valuation_summary": {"weights": {k: 0.5 for k in values}},
+            "valuation_methods": {**{k: {"method": k.upper(), "value_per_share": v} for k, v in values.items()},
+                                  "unused": {"method": "Unused", "value_per_share": 9999.0}}}
+
+
+@pytest.mark.parametrize("high, level", [(160, "agree"), (161, "differ"), (299, "differ"), (300, "argue")])
+def test_agreement_is_the_highest_weighted_method_to_the_lowest(high, level):
+    found = accuracy.method_agreement(_result("Technology", dcf=high, relative=100))
+    assert (found["level"], found["ratio"]) == (level, pytest.approx(high / 100))
+    assert "DCF" in found["note"] and "RELATIVE" in found["note"] and "Unused" not in found["note"]
+
+
+def test_agreement_promises_accuracy_only_where_the_test_showed_it():
+    shown = accuracy.method_agreement(_result("Financial Services", dcf=100, relative=100))
+    assert shown["color"] == "green" and "1.33 times when methods agreed" in shown["note"]
+    silent = accuracy.method_agreement(_result("Industrials", dcf=100, relative=100))
+    assert silent["color"] == "gray" and "did not show" in silent["note"]
+    for past in accuracy.AGREEMENT_MISS.values():
+        assert past["agree"] < past["argue"]
+
+
+def test_one_method_confirms_nothing_and_no_value_has_no_note():
+    assert accuracy.method_agreement(_result("Technology", dcf=100))["level"] == "one"
+    assert accuracy.method_agreement(_result("Technology", dcf=100, relative=None))["level"] == "one"
+    assert accuracy.method_agreement({**_result("Technology", dcf=100), "value_per_share": None}) is None
+    assert accuracy.method_agreement({}) is None
+
+
 def test_note_names_the_range_and_is_not_a_forecast():
     note = accuracy.accuracy_note(143.0, "Financials")
-    assert "1.43 times" in note and "USD 100.00" in note and "not a forecast" in note
+    assert "1.43 times" in note and "USD 100.00" in note and "not a one-year forecast" in note
     assert accuracy.accuracy_note(None, "Financials") == ""

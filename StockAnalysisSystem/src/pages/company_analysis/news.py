@@ -1,4 +1,4 @@
-"""Company Analysis - News tab: headlines and sentiment from Finnhub / Alpha Vantage (optional keys)."""
+"""Reports and News section: the event feed from SEC, and headlines from Finnhub / Alpha Vantage (optional keys)."""
 
 from __future__ import annotations
 
@@ -7,9 +7,45 @@ from typing import Any, Dict
 import pandas as pd
 import streamlit as st
 
+from StockAnalysisSystem.src.pages.company_analysis.filing_panel import edgar_loaded
+from StockAnalysisSystem.src.pages.company_analysis.page_helpers import plain_text
 from StockAnalysisSystem.src.utils import news_sentiment as ns
+from StockAnalysisSystem.src.utils import sec_events
 
 DAYS = 30
+FEED_YEARS = 3
+FEED_ROWS = 40
+#: Choice of the filter -> weights that are shown
+WEIGHTS = {"All": (sec_events.SERIOUS, sec_events.WATCH, sec_events.NORMAL), "Watch and serious": (sec_events.SERIOUS, sec_events.WATCH),
+           "Serious": (sec_events.SERIOUS,)}
+BADGES = {sec_events.SERIOUS: "red", sec_events.WATCH: "orange", sec_events.NORMAL: "gray"}
+
+
+def render_event_feed(ticker: str) -> None:
+    """What the company had to tell SEC, newest first, with a filter by weight."""
+    st.subheader("Events")
+    if not edgar_loaded(ticker, "events"):
+        return
+    with st.spinner("Reading the list of filings..."):
+        events = sec_events.get_events(ticker, FEED_YEARS)
+    if not events.attrs.get("since"):
+        st.info("No data: the list of filings could not be read from SEC.", icon=":material/cloud_off:")
+        return
+    weights = WEIGHTS[st.segmented_control("Importance", list(WEIGHTS), default="All", key="ov_feed_weight") or "All"]
+    shown = events[events["weight"].isin(weights)]
+    st.caption(f"{len(shown)} events since {events.attrs['since']}.")
+    lines = []
+    for event in shown.head(FEED_ROWS).itertuples():
+        note = f" {plain_text(event.note)}" if event.note else ""
+        badge = f" :{BADGES[event.weight]}-badge[{event.weight}]" if event.weight != sec_events.NORMAL else ""
+        lines.append(f"- {event.filed:%b %d, %Y}: [{plain_text(event.event)}]({event.url}), form {event.form}{badge}{note}")
+    st.markdown("\n".join(lines) or "None.")
+    if len(shown) > FEED_ROWS:
+        st.caption(f"The newest {FEED_ROWS} are shown.")
+    if events.attrs.get("foreign"):
+        st.caption("Foreign companies report events on form 6-K, which names no kind of event, so this list is short.")
+    st.caption("The list tells that something was reported, not how bad it is: read the document. A letter from SEC staff is published weeks "
+               "after a review ends.")
 
 
 def render_company_news(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],

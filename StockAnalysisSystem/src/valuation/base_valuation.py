@@ -82,13 +82,18 @@ MULTIPLE_LABELS = {
 }
 
 
+#: Version of the valuation method, stored with every value in the history (SPEC F52): the date of the last change that
+#: moved fair values. tests/test_values_frozen.py fails when values move and this does not.
+METHOD_VERSION = "2026-12-23"
+
+#: Where the price stands against the model value. Not advice: the words Buy, Hold and Sell belong to brokers (F51).
 RECOMMENDATION_THRESHOLDS = (
     # (minimum upside in %, label, colour, rationale)
-    (25.0, "Strong Buy", "#74f174", "The price is far below the model value (by the 25 % rule)."),
-    (10.0, "Buy", "#a5d6a7", "The price is below the model value."),
-    (-10.0, "Hold", "#fff59d", "The price is close to the model value."),
-    (-25.0, "Reduce", "#ffab91", "The price is above the model value."),
-    (float("-inf"), "Sell", "#faa1a4", "The price is far above the model value (by the 25 % rule)."),
+    (25.0, "Far below model value", "#74f174", "The price is far below the model value (by the 25 % rule)."),
+    (10.0, "Below model value", "#a5d6a7", "The price is below the model value."),
+    (-10.0, "Close to model value", "#fff59d", "The price is close to the model value."),
+    (-25.0, "Above model value", "#ffab91", "The price is above the model value."),
+    (float("-inf"), "Far above model value", "#faa1a4", "The price is far above the model value (by the 25 % rule)."),
 )
 
 
@@ -152,13 +157,13 @@ def assess_confidence(methods: Dict[str, Dict[str, Any]], summary: Dict[str, Any
 
 def get_recommendation(upside_pct: Optional[float], confidence: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
-    Translate an upside/downside percentage into an investment recommendation.
+    Translate an upside/downside percentage into the position of the price against the model value.
 
     Args:
         upside_pct: Upside of fair value over the current price, in percent.
         confidence: Optional result of :func:`assess_confidence`. With a Low level a
-            Buy/Sell-type label is softened to "Below model value" / "Above model value"
-            (the price relative to the model), keeping the strong label in ``model_label``.
+            "Far below" / "Far above" is softened to "Below" / "Above" with a neutral colour, keeping the original
+            label in ``model_label``.
 
     Returns:
         Dict with ``label``, ``color``, ``rationale`` and, with ``confidence``,
@@ -166,8 +171,9 @@ def get_recommendation(upside_pct: Optional[float], confidence: Optional[Dict[st
         ``"N/A"`` when the upside is unknown.
     """
     if upside_pct is None or not np.isfinite(upside_pct):
-        return {"label": "N/A", "color": "#9e9e9e", "rationale": "Insufficient data to generate a recommendation."}
-    result = {"label": "Sell", "color": "#faa1a4", "rationale": RECOMMENDATION_THRESHOLDS[-1][3]}
+        return {"label": "N/A", "color": "#9e9e9e", "rationale": "Not enough data to compare the price with a model value."}
+    _, label, color, rationale = RECOMMENDATION_THRESHOLDS[-1]
+    result = {"label": label, "color": color, "rationale": rationale}
     for threshold, label, color, rationale in RECOMMENDATION_THRESHOLDS:
         if upside_pct > threshold:
             result = {"label": label, "color": color, "rationale": rationale}
@@ -176,13 +182,13 @@ def get_recommendation(upside_pct: Optional[float], confidence: Optional[Dict[st
         return result
     result.update(confidence=confidence.get("level"), confidence_reasons=list(confidence.get("reasons") or []),
                   model_label=result["label"])
-    if confidence.get("level") == "Low" and result["label"] != "Hold":
+    if confidence.get("level") == "Low" and result["label"] != RECOMMENDATION_THRESHOLDS[2][1]:
         below = upside_pct > 0
         result.update(
             label="Below model value" if below else "Above model value", color=SOFT_COLOR,
             rationale=(f"The price is {'below' if below else 'above'} the model value ({upside_pct:+.0f} %), "
-                       f"but confidence is low ({'; '.join(confidence.get('reasons') or [])}), so this is not "
-                       f"read as a '{result['label']}' signal."))
+                       f"but confidence is low ({'; '.join(confidence.get('reasons') or [])}), so the "
+                       f"size of the gap says little."))
     return result
 
 

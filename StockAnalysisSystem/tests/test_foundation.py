@@ -100,8 +100,9 @@ def test_summarize_valuations_empty():
     assert BaseValuation.summarize_valuations({}, None, 10)["weighted_value"] is None
 
 
-@pytest.mark.parametrize("upside, label", [(30, "Strong Buy"), (15, "Buy"), (0, "Hold"),
-                                           (-15, "Reduce"), (-40, "Sell"), (None, "N/A")])
+@pytest.mark.parametrize("upside, label", [(30, "Far below model value"), (15, "Below model value"),
+                                           (0, "Close to model value"),
+                                           (-15, "Above model value"), (-40, "Far above model value"), (None, "N/A")])
 def test_recommendation(upside, label):
     assert get_recommendation(upside)["label"] == label
 

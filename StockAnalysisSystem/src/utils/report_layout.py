@@ -13,7 +13,9 @@ import binascii
 import io
 import re
 from dataclasses import replace
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+
+import pandas as pd
 
 from StockAnalysisSystem.src.utils import user_store
 from StockAnalysisSystem.src.utils.export import DEFAULT_COLOR, Branding, Report, ReportSection, format_value
@@ -21,6 +23,8 @@ from StockAnalysisSystem.src.utils.export import DEFAULT_COLOR, Branding, Report
 TEMPLATES_FILE = "report_templates"
 BRANDING_FILE = "report_branding"
 CONCLUSIONS = "Conclusions"
+#: The section with this title lists the sources of the other ones and follows the choice of sections
+SOURCES = "Sources"
 MAX_LOGO_BYTES = 1_000_000
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -28,6 +32,8 @@ _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 # -- Content ----------------------------------------------------------------
 def draft_conclusions(report: Report) -> str:
     """First version of the conclusions, one line per finding, from the figures of the report."""
+    if report.draft:
+        return report.draft
     lines: List[str] = []
     summary = report.section("Valuation Summary")
     if summary:
@@ -36,8 +42,8 @@ def draft_conclusions(report: Report) -> str:
             side = "below" if value < price else "above"
             lines.append(f"The model fair value is {format_value(value, 'price')} per share, "
                          f"{abs(value / price - 1):.0%} {side} the price of {format_value(price, 'price')}.")
-        if summary.metrics.get("Recommendation"):
-            lines.append(f"Model recommendation: {summary.metrics['Recommendation']}.")
+        if summary.metrics.get("Price vs Model"):
+            lines.append(f"Price against the model: {summary.metrics['Price vs Model'].lower()}.")
     risk = report.section("Financial Risk")
     if risk and risk.metrics.get("Overall Assessment"):
         lines.append(f"Financial distress risk: {risk.metrics['Overall Assessment']}.")
@@ -49,6 +55,18 @@ def draft_conclusions(report: Report) -> str:
     return "\n".join(lines)
 
 
+def sources_list(sections: Sequence[ReportSection]) -> ReportSection:
+    """Every table and chart of ``sections`` with its source, date and address; those of one source stand together."""
+    found: Dict[Tuple[str, str], List[str]] = {}
+    for section in sections:
+        for block in (section, *section.parts):
+            if block.source:
+                found.setdefault((block.source, block.link), []).append(block.title)
+    rows = [{"Table or chart": "; ".join(titles), "Source and date": source[:1].upper() + source[1:], "Address": link or "Counted in this application"}
+            for (source, link), titles in found.items()]
+    return ReportSection("All tables and charts", table=pd.DataFrame(rows, columns=["Table or chart", "Source and date", "Address"]))
+
+
 def customise(report: Report, sections: Optional[Sequence[str]] = None, conclusions: str = "",
               comments: Optional[Mapping[str, str]] = None, contents: bool = False,
               branding: Optional[Branding] = None, interactive: bool = False) -> Report:
@@ -57,7 +75,7 @@ def customise(report: Report, sections: Optional[Sequence[str]] = None, conclusi
 
     Args:
         sections: Section titles in the wanted order; None keeps all. Unknown titles are ignored.
-        conclusions: Text of the first section, one paragraph per line; empty adds no section.
+        conclusions: One paragraph per line, at the head of ``report.lead`` or as a first section; empty adds nothing.
         comments: ``{section title: text}``, shown at the end of the section text.
         contents: Add a table of contents (PDF, HTML).
         branding: Name, colour and logo.
@@ -68,11 +86,15 @@ def customise(report: Report, sections: Optional[Sequence[str]] = None, conclusi
         else list(report.sections)
     result = []
     paragraphs = [line.strip() for line in str(conclusions or "").splitlines() if line.strip()]
-    if paragraphs:
+    if paragraphs and report.lead not in {s.title for s in chosen}:
         result.append(ReportSection(CONCLUSIONS, text=paragraphs))
     for section in chosen:
         comment = " ".join(str((comments or {}).get(section.title) or "").split())
-        result.append(replace(section, text=[*section.text, f"Comment: {comment}"]) if comment else section)
+        if section.title == SOURCES:
+            section = replace(section, parts=[sources_list([s for s in chosen if s is not section])])
+        before = paragraphs if report.lead == section.title else []
+        after = [f"Comment: {comment}"] if comment else []
+        result.append(replace(section, text=[*before, *section.text, *after]) if before or after else section)
     branding = branding or Branding()
     metadata = dict(report.metadata)
     if branding.author:

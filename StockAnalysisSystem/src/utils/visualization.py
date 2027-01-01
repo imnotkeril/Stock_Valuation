@@ -485,7 +485,7 @@ class FinancialVisualizer:
             if mos is not None and 0 < mos < 1:
                 buy_below = fair * (1 - mos)
                 fig.add_hline(y=buy_below, line=dict(color=COLORS["warning"], width=1.5, dash="dot"),
-                              annotation_text=f"Buy below ${buy_below:,.2f} ({mos:.0%} MoS)",
+                              annotation_text=f"With margin of safety ${buy_below:,.2f} ({mos:.0%})",
                               annotation_position="bottom left")
         name = company_name or ticker
         self._apply_layout(fig, title or f"{name} ({ticker}) - Price vs. Fair Value" if name != ticker

@@ -30,8 +30,12 @@ def run_sector_analysis_page():
     st.title("Sector Analysis")
     st.markdown("Analyze sector performance, metrics, and key companies to identify investment opportunities.")
 
-    view = st.segmented_control("View", ["Single sector", "Compare sectors", "Macro context"], default="Single sector",
+    view = st.segmented_control("View", ["Single sector", "Sector guide", "Compare sectors", "Macro context"], default="Single sector",
                                 key="sector_view", label_visibility="collapsed")
+    if view == "Sector guide":
+        from StockAnalysisSystem.src.pages.comparison.sector_guide import render_sector_guide
+        render_sector_guide()
+        return
     if view == "Compare sectors":
         from StockAnalysisSystem.src.pages.comparison.sector_compare import render_sector_comparison
         render_sector_comparison()
@@ -624,7 +628,7 @@ def run_sector_analysis_page():
                             for risk in sector_benchmark['risks']:
                                 st.markdown(f"- **{risk['name']}**: {risk['description']}")
 
-                        # Show sector recommendations
+                        # Show sector outlook
                         if 'outlook' in sector_benchmark:
                             st.markdown("### Editorial view (static)")
                             outlook = sector_benchmark['outlook']
@@ -647,12 +651,6 @@ def run_sector_analysis_page():
                             # Display outlook details
                             if 'details' in outlook:
                                 st.markdown(outlook['details'])
-
-                            # Display investment recommendations
-                            if 'recommendations' in outlook:
-                                st.markdown("#### Investment Recommendations")
-                                for rec in outlook['recommendations']:
-                                    st.markdown(f"- {rec}")
                     else:
                         st.info(
                             f"Sector information for {selected_sector} is not available. Please select another sector.")
@@ -668,7 +666,6 @@ def run_sector_analysis_page():
                         3. Regulatory environment and potential changes
                         4. Competitive landscape analysis
                         5. Technology disruption potential
-                        6. Investment recommendations based on sector outlook
 
                         For a complete sector analysis, please check financial research platforms or analyst reports that specialize in this sector.
                         """)

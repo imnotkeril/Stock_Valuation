@@ -51,7 +51,7 @@ docs/                    ARCHITECTURE, METHODOLOGY, USER_GUIDE, adr/, research/,
 File cache under `src/data/cache` (pickle/JSON per provider call, keyed without API keys), lifetimes:
 prices `CACHE_EXPIRY_DAYS`, info/statements 7 days, search 3 days, SEC/FRED 1 day. Order: fresh cache -> fetch ->
 stale cache. `src/data/universe/universe.db` (SQLite) holds SEC frame values and dated snapshots of the
-wide universe; pages read only the snapshot. User data (screener templates, watchlist, report templates, precedent deals) as JSON in `src/data/user/`.
+wide universe; pages read only the snapshot. User data (screener templates, watchlist, report templates, precedent deals) as JSON in `src/data/user/`; daily values per company in SQLite, `src/data/user/history.db` (`utils/history_store.py`).
 
 ## 5. Interfaces
 Streamlit pages only; no public API. Provider endpoints: Yahoo (yfinance), Alpha Vantage REST, Finnhub REST,

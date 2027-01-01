@@ -1,27 +1,30 @@
 """
-Insider transactions (SEC Form 4) from Finnhub ``stock/insider-transactions``.
+Insider transactions from SEC Form 4 (SPEC AC56.4); no key, only the contact address that SEC asks for.
 
-Optional: needs ``FINNHUB_API_KEY`` (free plan). Without the key nothing is requested and the
-caller shows how to enable it. Network or provider errors give an empty table, never an exception.
-Responses are cached like the news feed (``utils.news_sentiment._cached``; the key never reaches
-the cache file name).
+Directors, officers and owners above 10 % report every trade within two business days. Purchases with own money (code P)
+and sales on the open market (S) are kept apart from grants, exercised options and tax withholding, and sales under a plan
+fixed in advance (Rule 10b5-1) from sales by own decision. Filings are read once and kept.
 """
 
 from __future__ import annotations
 
 import logging
+import re
+import xml.etree.ElementTree as ET
 from datetime import date, timedelta
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import pandas as pd
 
-from StockAnalysisSystem.src.utils import news_sentiment as ns
+from StockAnalysisSystem.src.utils import sec_edgar
+from StockAnalysisSystem.src.utils.financial_data import to_float
+from StockAnalysisSystem.src.utils.parallel import RateLimiter, parallel_map
 
 logger = logging.getLogger(__name__)
 
-FINNHUB_ENV = ns.FINNHUB_ENV
-ENDPOINT = "stock/insider-transactions"
-COLUMNS = ["date", "name", "code", "type", "shares", "price", "value", "holding_after"]
+FORMS = ("4", "4/A")
+YEARS = 2
+COLUMNS = ["date", "name", "role", "code", "type", "plan", "shares", "price", "value", "holding_after", "filed", "url"]
 #: Form 4 transaction codes (SEC). Only P and S are open-market trades that carry a signal.
 CODES = {
     "P": "Buy (open market)", "S": "Sell (open market)", "A": "Grant / award", "M": "Option exercise",
@@ -29,70 +32,109 @@ CODES = {
     "J": "Other",
 }
 MARKET_CODES = ("P", "S")
+PLAN = re.compile(r"10b5\s*-\s*1", re.I)
 
 
-def is_configured() -> bool:
-    return bool(ns._key(FINNHUB_ENV))
+# ---------------------------------------------------------------------------
+# One filing
+# ---------------------------------------------------------------------------
+def parse_form4(text: str) -> Dict[str, Any]:
+    """``issuer`` (CIK), ``owner`` (CIK), ``name``, ``role`` and ``trades`` in shares: date, code, shares (signed), price,
+    holding after, whether under a plan."""
+    found = re.search(r"<ownershipDocument\b.*?</ownershipDocument>", text, re.S)
+    if not found:
+        raise ValueError("no ownership document")
+    root = ET.fromstring(found.group(0))
+    owners = root.findall("reportingOwner")
+    names = [_text(o, "reportingOwnerId/rptOwnerName") for o in owners]
+    footnotes = {f.get("id"): "".join(f.itertext()) for f in root.iter("footnote")}
+    trades, noted = [], False
+    for node in root.iterfind("nonDerivativeTable/nonDerivativeTransaction"):
+        shares = to_float(_text(node, "transactionAmounts/transactionShares/value"))
+        if not shares:
+            continue
+        sign = -1 if _text(node, "transactionAmounts/transactionAcquiredDisposedCode/value") == "D" else 1
+        by_note = any(PLAN.search(footnotes.get(link.get("id"), "")) for link in node.iter("footnoteId"))
+        noted = noted or by_note
+        trades.append([_text(node, "transactionDate/value")[:10], _text(node, "transactionCoding/transactionCode").upper(),
+                       sign * shares, to_float(_text(node, "transactionAmounts/transactionPricePerShare/value")) or None,
+                       to_float(_text(node, "postTransactionAmounts/sharesOwnedFollowingTransaction/value")), by_note])
+    if not noted and _text(root, "aff10b5One").lower() in ("true", "1"):  # the box on the cover counts for all trades
+        trades = [[*trade[:5], trade[1] in MARKET_CODES] for trade in trades]
+    return {"issuer": _text(root, "issuer/issuerCik").zfill(10), "name": (names or [""])[0] + (" and others" if len(names) > 1 else ""),
+            "owner": _text(owners[0], "reportingOwnerId/rptOwnerCik") if owners else "",
+            "role": _role(owners[0]) if owners else "", "trades": trades}
 
 
-def parse_transactions(payload: Any) -> pd.DataFrame:
-    """Finnhub payload -> one row per transaction, newest first (empty frame for anything unexpected)."""
+def _text(node: ET.Element, path: str) -> str:
+    return (node.findtext(path) or "").strip()
+
+
+def _role(owner: ET.Element) -> str:
+    """Title of an officer, else director or owner above 10 %."""
+    def flag(name: str) -> bool:
+        return _text(owner, f"reportingOwnerRelationship/{name}").lower() in ("true", "1")
+
+    if flag("isOfficer"):
+        return _text(owner, "reportingOwnerRelationship/officerTitle") or "Officer"
+    return "Director" if flag("isDirector") else "Owner above 10%" if flag("isTenPercentOwner") else "Other"
+
+
+# ---------------------------------------------------------------------------
+# A company
+# ---------------------------------------------------------------------------
+def transactions_table(filings: List[Dict[str, Any]]) -> pd.DataFrame:
+    """
+    One row per transaction, newest first, from parsed filings with ``form``, ``filed`` and ``url``.
+
+    An amendment replaces the lines with the same person, day and code. One trade reported by two persons of a group counts
+    once.
+    """
+    amended = {(f["owner"], trade[0], trade[1]) for f in filings if f["form"].endswith("/A") for trade in f["trades"]}
     rows = []
-    items = payload.get("data") if isinstance(payload, dict) else None
-    for item in items if isinstance(items, list) else []:
-        if not isinstance(item, dict):
-            continue
-        when = pd.to_datetime(item.get("transactionDate") or item.get("filingDate"), errors="coerce")
-        change = pd.to_numeric(item.get("change"), errors="coerce")
-        if pd.isna(when) or pd.isna(change) or change == 0:
-            continue
-        price = pd.to_numeric(item.get("transactionPrice"), errors="coerce")
-        code = str(item.get("transactionCode") or "").strip().upper()
-        price = float(price) if pd.notna(price) and price > 0 else None
-        rows.append({
-            "date": when.normalize(), "name": str(item.get("name") or "").strip() or "n/a", "code": code,
-            "type": CODES.get(code, code or "n/a"), "shares": float(change), "price": price,
-            "value": float(change) * price if price is not None else None,
-            "holding_after": pd.to_numeric(item.get("share"), errors="coerce"),
-        })
-    frame = pd.DataFrame(rows, columns=COLUMNS)
-    return frame.sort_values("date", ascending=False, kind="stable").reset_index(drop=True) if not frame.empty \
-        else frame
-
-
-def get_insider_transactions(ticker: str, days: int = 365, today: Optional[date] = None) -> pd.DataFrame:
-    """Transactions of the last ``days`` days (empty without a key or on any provider failure)."""
-    key = ns._key(FINNHUB_ENV)
-    if not key or not ticker:
+    for filing in filings:
+        for day, code, shares, price, after, plan in filing["trades"]:
+            when = pd.to_datetime(day, errors="coerce")
+            if pd.isna(when) or (not filing["form"].endswith("/A") and (filing["owner"], day, code) in amended):
+                continue
+            rows.append({"date": when, "name": filing["name"].strip() or "n/a", "role": filing["role"], "code": code,
+                         "type": CODES.get(code, code or "n/a"), "plan": bool(plan), "shares": shares, "price": price,
+                         "value": shares * price if price else None, "holding_after": after, "filed": filing["filed"],
+                         "url": filing["url"], "owner": filing["owner"]})
+    if not rows:
         return pd.DataFrame(columns=COLUMNS)
-    end = today or date.today()
-    params = {"symbol": ticker.upper(), "from": (end - timedelta(days=days)).isoformat(), "to": end.isoformat(),
-              "token": key}
-    try:
-        payload = ns._cached("finnhub_insider", ns.FINNHUB_URL.format(endpoint=ENDPOINT), params)
-    except Exception as exc:  # noqa: BLE001 - optional provider must never break the page
-        logger.info("Insider transactions unavailable: %s", type(exc).__name__)
+    table = pd.DataFrame(rows).sort_values(["date", "filed"], ascending=False, kind="stable")
+    first = table.groupby(["date", "code", "shares", "price", "holding_after"], dropna=False)["owner"].transform("first")
+    repeated = table["code"].isin(MARKET_CODES) & (table["owner"] != first)
+    return table[~repeated][COLUMNS].reset_index(drop=True)
+
+
+def get_insider_transactions(ticker: str, today: Optional[date] = None,
+                             progress: Optional[Callable[[int, int, str], None]] = None) -> pd.DataFrame:
+    """Transactions of the last two years. ``attrs``: ``filings`` listed and ``unread`` ones that could not be loaded."""
+    cik = sec_edgar.get_cik(ticker) if ticker else None
+    if not cik:
         return pd.DataFrame(columns=COLUMNS)
-    return parse_transactions(payload)
+    since = f"{pd.Timestamp(today or date.today()) - pd.DateOffset(years=YEARS):%Y-%m-%d}"
+    ciks = [cik] + ([f"{sec_edgar.PREDECESSOR_CIKS[int(cik)]:010d}"] if int(cik) in sec_edgar.PREDECESSOR_CIKS else [])
+    filings = [{**row, "cik": c} for c in ciks for row in sec_edgar.list_filings(c, FORMS, since, max_pages=12)]
+    # sec_edgar spaces the requests itself, so filings from the cache are not held up
+    parsed = parallel_map(lambda f: sec_edgar.parsed_submission(f["cik"], f["accession"], "form4", parse_form4), filings,
+                          workers=8, progress_callback=progress, label=lambda f: f["filed"], limiter=RateLimiter(0))
+    table = transactions_table([
+        {**found, "form": f["form"], "filed": f["filed"],
+         "url": f"https://www.sec.gov/Archives/edgar/data/{int(f['cik'])}/{f['accession'].replace('-', '')}/{f['accession']}-index.htm"}
+        for f, found in zip(filings, parsed) if found and found["issuer"] in ciks])  # a bank also reports about others
+    table.attrs.update(filings=len(filings), unread=sum(found is None for found in parsed))
+    return table
 
 
-def summarize(transactions: pd.DataFrame, days: int = 90, today: Optional[date] = None) -> Dict[str, Any]:
-    """Open-market buys vs sells over the last ``days`` days (codes P / S only)."""
-    end = pd.Timestamp(today or date.today())
-    recent = transactions[(transactions["date"] >= end - pd.Timedelta(days=days))] if not transactions.empty \
-        else transactions
-    market = recent[recent["code"].isin(MARKET_CODES)] if not recent.empty else recent
-    buys = market[market["code"] == "P"] if not market.empty else market
-    sells = market[market["code"] == "S"] if not market.empty else market
-
-    def total(frame, column):
-        return float(frame[column].abs().sum()) if not frame.empty and frame[column].notna().any() else 0.0
-
-    buy_value, sell_value = total(buys, "value"), total(sells, "value")
-    return {
-        "days": days, "transactions": int(len(recent)), "buys": int(len(buys)), "sells": int(len(sells)),
-        "buy_shares": total(buys, "shares"), "sell_shares": total(sells, "shares"),
-        "buy_value": buy_value, "sell_value": sell_value, "net_value": buy_value - sell_value,
-        "insiders_buying": int(buys["name"].nunique()) if not buys.empty else 0,
-        "insiders_selling": int(sells["name"].nunique()) if not sells.empty else 0,
-    }
+def summarize(transactions: pd.DataFrame, days: int = 365, today: Optional[date] = None) -> Dict[str, Any]:
+    """Open-market trades of the last ``days`` days: purchases, sales by own decision and sales under a plan."""
+    start = pd.Timestamp(today or date.today()) - timedelta(days=days)
+    recent = transactions[transactions["date"] >= start] if len(transactions) else transactions
+    parts = {"purchases": recent[recent["code"] == "P"], "sales": recent[(recent["code"] == "S") & ~recent["plan"].astype(bool)],
+             "plan_sales": recent[(recent["code"] == "S") & recent["plan"].astype(bool)]}
+    return {"days": days, "transactions": len(recent),
+            **{name: {"trades": len(part), "people": int(part["name"].nunique()), "shares": float(part["shares"].abs().sum()),
+                      "value": float(pd.to_numeric(part["value"]).abs().sum())} for name, part in parts.items()}}

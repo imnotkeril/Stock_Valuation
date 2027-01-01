@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set
 import pandas as pd
 
 from StockAnalysisSystem.src import config
-from StockAnalysisSystem.src.universe import sources
+from StockAnalysisSystem.src.universe import fact_checks, sources
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils import sec_edgar
 
@@ -41,14 +41,21 @@ def _silent(stage: str, done: int, total: int) -> None:
     """Default progress callback."""
 
 
-def refresh_frames(store: UniverseStore, today: date, progress: Progress = _silent) -> Dict[str, int]:
-    """Download missing or outdated SEC frames. A failed frame is logged and retried by the next run."""
+def due_frames(store: UniverseStore, specs: Sequence[sources.FrameSpec], today: date) -> List[sources.FrameSpec]:
+    """Those of ``specs`` that are missing or out of date."""
     due = []
-    for spec in sources.frame_specs(today):
+    for spec in specs:
         age = store.frame_age_days(spec.concept, spec.period)
         settled = (today - spec.period_end).days > SETTLED_DAYS
         if age is None or age > (SETTLED_FRAME_TTL_DAYS if settled else RECENT_FRAME_TTL_DAYS):
             due.append(spec)
+    return due
+
+
+def refresh_frames(store: UniverseStore, today: date, progress: Progress = _silent,
+                   specs: Optional[Sequence[sources.FrameSpec]] = None) -> Dict[str, int]:
+    """Download missing or outdated SEC frames, those of the snapshot by default. A failed frame is retried by the next run."""
+    due = due_frames(store, sources.frame_specs(today) if specs is None else specs, today)
     failed = 0
     for i, spec in enumerate(due, start=1):  # sequential: about 2 requests/s, SEC allows 10
         try:
@@ -58,6 +65,27 @@ def refresh_frames(store: UniverseStore, today: date, progress: Progress = _sile
             logger.warning("SEC frame %s %s failed: %s", spec.concept, spec.period, exc)
         progress("SEC fundamentals", i, len(due))
     return {"frames_due": len(due), "frames_failed": failed}
+
+
+def confirm_profits(store: UniverseStore, ciks: Set[int]) -> int:
+    """
+    Read the net incomes that look like a unit error (``fact_checks``) in the annual reports of these companies, one request each.
+
+    Former registrants of the companies are read too. Returns the number of requests that failed; the next run asks for them again.
+    """
+    ciks = ciks | {sources.PREDECESSOR_CIKS[c] for c in ciks if c in sources.PREDECESSOR_CIKS}
+    due: Dict[int, Set[str]] = {}
+    for cik, end in fact_checks.to_confirm(store.raw_facts("WHERE item IN ('net_income', 'revenue', 'total_assets')")):
+        if cik in ciks:
+            due.setdefault(cik, set()).add(end)
+    concept, failed = sources.DURATION_CONCEPTS["net_income"][0], 0
+    for cik, ends in due.items():
+        try:
+            store.save_facts("net_income", fact_checks.CONFIRMED, [row for row in sources.fetch_annual(cik, concept) if row[1] in ends])
+        except Exception as exc:  # noqa: BLE001 - network, HTTP or JSON: the figure stays missing
+            failed += 1
+            logger.warning("Annual reports of CIK %s failed: %s", cik, exc)
+    return failed
 
 
 def refresh_prices(store: UniverseStore, symbols: Sequence[str], as_of: str, progress: Progress = _silent) -> int:
@@ -91,16 +119,22 @@ def fundamentals_table(facts: pd.DataFrame, today: date) -> pd.DataFrame:
         return pd.DataFrame()
     anchor = facts[facts["item"].isin(["net_income", "revenue"])].groupby("cik")["period_end"].max()
     anchor = anchor[(pd.Timestamp(today) - anchor).dt.days <= MAX_REPORT_AGE_DAYS]
+    table = by_years_back(facts, anchor)
+    table["fiscal_year_end"] = anchor.dt.strftime("%Y-%m-%d")
+    return table
+
+
+def by_years_back(facts: pd.DataFrame, anchor: pd.Series, max_lag: int = MAX_LAG_YEARS) -> pd.DataFrame:
+    """One row per CIK with columns ``<item>_<lag>``, counted back from the fiscal year end in ``anchor``."""
     data = facts[facts["cik"].isin(anchor.index)].copy()
     days = (data["cik"].map(anchor) - data["period_end"]).dt.days
     data["lag"] = (days / 365.25).round().astype(int)
     data["distance"] = (days - data["lag"] * 365.25).abs()
-    data = data[(data["distance"] <= YEAR_TOLERANCE_DAYS) & data["lag"].between(0, MAX_LAG_YEARS)]
+    data = data[(data["distance"] <= YEAR_TOLERANCE_DAYS) & data["lag"].between(0, max_lag)]
     data = data.sort_values("distance").drop_duplicates(["cik", "item", "lag"])
     data["column"] = data["item"] + "_" + data["lag"].astype(str)
     table = data.pivot(index="cik", columns="column", values="value")
     table.columns.name = None
-    table["fiscal_year_end"] = anchor.dt.strftime("%Y-%m-%d")
     return table
 
 
@@ -159,9 +193,11 @@ def refresh_universe(store: Optional[UniverseStore] = None, today: Optional[date
         raise RefreshError("The company list came back empty.")
 
     warnings: List[str] = []
+    cik_map = sources.fetch_cik_map()
     frames = {"frames_due": 0, "frames_failed": 0}
     if sec_edgar.is_configured():
         frames = refresh_frames(store, today, progress)
+        frames["frames_failed"] += confirm_profits(store, {cik_map[s] for s in quotes if s in cik_map})
         if frames["frames_failed"]:
             warnings.append(f"{frames['frames_failed']} SEC requests failed; run the refresh again to complete them.")
     else:
@@ -173,7 +209,7 @@ def refresh_universe(store: Optional[UniverseStore] = None, today: Optional[date
         warnings.append("The S&P 500 list is unavailable.")
         sp500 = set()
     without_prices = refresh_prices(store, list(quotes), as_of, progress)
-    rows = assemble(list(quotes.values()), sources.fetch_cik_map(),
+    rows = assemble(list(quotes.values()), cik_map,
                     fundamentals_table(store.load_facts(), today), store.load_price_stats(as_of), sp500)
     store.save_snapshot(as_of, rows)
     return {"as_of": as_of, "companies": len(rows),

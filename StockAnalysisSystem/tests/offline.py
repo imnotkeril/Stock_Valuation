@@ -125,6 +125,14 @@ class OfflineDataLoader(DataLoader):
         prices = self.get_historical_prices(ticker)
         return synthetic.make_extras(prices) if not prices.empty else {}
 
+    def get_broker_history(self, ticker: str, force_refresh: bool = False) -> Dict:
+        prices = self.get_historical_prices(ticker)
+        return synthetic.make_broker_history(prices) if not prices.empty else {}
+
+    def get_ownership(self, ticker: str, force_refresh: bool = False) -> Dict:
+        prices = self.get_historical_prices(ticker)
+        return synthetic.make_ownership() if not prices.empty else {}
+
     def get_sector_data(self, sector: str, force_refresh: bool = False) -> pd.DataFrame:
         etf = SECTOR_ETFS.get(normalize_sector(sector))
         return self.get_historical_prices(etf) if etf else pd.DataFrame()
@@ -138,7 +146,8 @@ class OfflineDataLoader(DataLoader):
         return {}
 
 
-PATCHED_METHODS = ("get_historical_prices", "get_company_info", "get_company_extras", "get_financial_statements",
+PATCHED_METHODS = ("get_historical_prices", "get_company_info", "get_company_extras", "get_broker_history", "get_ownership",
+                   "get_financial_statements",
                    "get_sector_data", "search_tickers", "get_macro_indicators")
 
 #: The real implementations, captured before any patching (for DataLoader's own tests)

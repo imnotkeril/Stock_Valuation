@@ -6,6 +6,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from StockAnalysisSystem.src import navigation as nav
+from StockAnalysisSystem.tests.app_driver import open_section
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 
@@ -13,7 +14,7 @@ MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 def _analyze(at: AppTest, ticker: str) -> AppTest:
     at.sidebar.selectbox(key="ca_popular").set_value(ticker).run()
     at.sidebar.button(key="ca_analyze").click().run()
-    return at
+    return open_section(at, "Valuation", "Models", "DCF")
 
 
 @pytest.fixture

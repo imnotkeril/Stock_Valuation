@@ -22,6 +22,7 @@ from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Seque
 import pandas as pd
 
 from StockAnalysisSystem.src.config import DATA_DIR
+from StockAnalysisSystem.src.universe import fact_checks
 
 #: Not inside the cache folder: "Clear cached data" must not delete the snapshot history.
 DB_FILE = DATA_DIR / "universe" / "universe.db"
@@ -52,6 +53,13 @@ def _dumps(row: Mapping[str, Any]) -> str:
     return json.dumps({k: _clean(v) for k, v in row.items()}, separators=(",", ":"))
 
 
+def tidy_facts(raw: pd.DataFrame) -> pd.DataFrame:
+    """``cik, item, period_end, value`` out of :meth:`UniverseStore.raw_facts`: one checked figure per company, item and day."""
+    found = fact_checks.clean(raw).drop(columns="priority")
+    found["period_end"] = pd.to_datetime(found["period_end"])
+    return found.reset_index(drop=True)
+
+
 class UniverseStore:
     """Thin wrapper around the snapshot database. Every method opens its own short-lived connection."""
 
@@ -76,6 +84,11 @@ class UniverseStore:
             row = db.execute("SELECT fetched_at FROM frames WHERE concept=? AND period=?", (concept, period)).fetchone()
         return None if row is None else (time.time() - row[0]) / 86400
 
+    def save_facts(self, item: str, priority: int, rows: Iterable[Tuple[int, str, float]]) -> None:
+        """Store ``(cik, period_end, value)`` rows that come from elsewhere than a frame."""
+        with self._connect() as db:
+            db.executemany("INSERT OR REPLACE INTO facts VALUES (?,?,?,?,?)", [(int(cik), item, priority, end, float(value)) for cik, end, value in rows])
+
     def save_frame(self, concept: str, period: str, item: str, priority: int,
                    rows: Iterable[Tuple[int, str, float]]) -> int:
         """Store the ``(cik, period_end, value)`` rows of one frame and mark it done, in one transaction."""
@@ -85,16 +98,24 @@ class UniverseStore:
             db.execute("INSERT OR REPLACE INTO frames VALUES (?,?,?,?)", (concept, period, time.time(), len(values)))
         return len(values)
 
-    def load_facts(self) -> pd.DataFrame:
-        """``cik, item, period_end, value``: the preferred concept only when several were filed."""
+    def raw_facts(self, condition: str = "", params: Sequence[Any] = ()) -> pd.DataFrame:
+        """Everything filed, with ``priority`` (0 = the preferred concept)."""
         if not self.path.exists():
-            return pd.DataFrame(columns=["cik", "item", "period_end", "value"])
+            return pd.DataFrame(columns=["cik", "item", "priority", "period_end", "value"])
         with self._connect() as db:
-            frame = pd.read_sql_query("SELECT cik, item, priority, period_end, value FROM facts "
-                                      "ORDER BY cik, item, period_end, priority", db)
-        frame = frame.drop_duplicates(["cik", "item", "period_end"], keep="first").drop(columns="priority")
-        frame["period_end"] = pd.to_datetime(frame["period_end"])
-        return frame.reset_index(drop=True)
+            return pd.read_sql_query(f"SELECT cik, item, priority, period_end, value FROM facts {condition} "
+                                     "ORDER BY cik, item, period_end, priority", db, params=list(params))
+
+    def load_facts(self) -> pd.DataFrame:
+        """``cik, item, period_end, value``: the preferred concept only when several were filed, without known errors of the frames."""
+        return tidy_facts(self.raw_facts())
+
+    def facts_of(self, ciks: Iterable[int], items: Iterable[str]) -> pd.DataFrame:
+        """The rows of :meth:`load_facts` for some companies and items, without reading the whole store."""
+        ciks, items = [int(c) for c in ciks], list(items)
+        read = sorted({*items, *fact_checks.NEEDED})
+        found = tidy_facts(self.raw_facts(f"WHERE cik IN ({','.join('?' * len(ciks))}) AND item IN ({','.join('?' * len(read))})", [*ciks, *read]))
+        return found[found["item"].isin(items)].reset_index(drop=True)
 
     # -- Price statistics ---------------------------------------------------
     def save_price_stats(self, as_of: str, stats: Mapping[str, Mapping[str, Any]]) -> None:

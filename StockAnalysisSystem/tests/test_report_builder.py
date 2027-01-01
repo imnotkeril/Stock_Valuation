@@ -25,7 +25,7 @@ def _png(size=(40, 20), fmt="PNG"):
 def report():
     return Report("Test report", sections=[
         ReportSection("Valuation Summary", metrics={"Current Price": 100.0, "Fair Value (weighted)": 80.0,
-                                                    "Recommendation": "Sell"}),
+                                                    "Price vs Model": "Far above model value"}),
         ReportSection("Risk", text=["Low."]),
         ReportSection("Data", table=pd.DataFrame({"a": [1, 2]}))])
 
@@ -41,7 +41,7 @@ def test_sections_order_comments_and_conclusions(report):
 
 def test_draft_conclusions(report):
     draft = report_layout.draft_conclusions(report)
-    assert "$80.00 per share, 20% below the price of $100.00" in draft and "Sell" in draft
+    assert "$80.00 per share, 20% below the price of $100.00" in draft and "far above model value" in draft
     assert report_layout.draft_conclusions(Report("Empty")) == ""
 
 
@@ -96,6 +96,7 @@ def test_page_customises_and_reuses_a_template():
     at = AppTest.from_file(MAIN, default_timeout=180)
     at.run()
     at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.REPORTS).run()
+    at.radio(key="reports_type").set_value("Company").run()
     at.button(key="reports_company_generate").click().run()
     assert not at.exception
     prefix = "reports_company"

@@ -25,6 +25,7 @@ import logging
 import pickle
 import re
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -315,7 +316,8 @@ class DataLoader:
         Keys (each may be missing when Yahoo has no data): ``analyst`` (targets, rating, number of analysts,
         ``counts``), ``employees``, ``dividends`` and ``splits`` (``[date, value]``, oldest first), ``earnings``
         (``[ISO time, estimate, reported, surprise %]``, newest first) and ``calendar`` (``earnings``,
-        ``ex_dividend``, ``dividend_payment``). Empty dict when nothing is known.
+        ``ex_dividend``, ``dividend_payment``) and ``revenue_estimate`` (``growth`` and ``analysts`` of the fiscal years
+        ``0y`` and ``+1y``). Empty dict when nothing is known.
         """
         ticker = ticker.strip().upper()
         return self._cached(self._cache_path(f"{ticker}_extras.json"), self.cache_expiry_days,
@@ -361,9 +363,18 @@ class DataLoader:
                      'dividend_payment': raw.get('Dividend Date')}
             return {k: str(v)[:10] for k, v in found.items() if v}
 
+        def revenue_estimate() -> Dict:
+            table = stock.revenue_estimate
+            if table is None or table.empty:
+                return {}
+            found = {p: {'growth': to_float(table.loc[p].get('growth')),
+                         'analysts': to_float(table.loc[p].get('numberOfAnalysts'))}
+                     for p in ('0y', '+1y') if p in table.index}
+            return {p: v for p, v in found.items() if v['growth'] is not None}
+
         parts = {'analyst': analyst, 'employees': lambda: to_float((stock.info or {}).get('fullTimeEmployees')),
                  'dividends': lambda: history('dividends'), 'splits': lambda: history('splits'),
-                 'earnings': earnings, 'calendar': calendar}
+                 'earnings': earnings, 'calendar': calendar, 'revenue_estimate': revenue_estimate}
         extras = {}
         for name, fetch in parts.items():
             try:
@@ -374,6 +385,97 @@ class DataLoader:
             if value:
                 extras[name] = value
         return extras
+
+    def get_broker_history(self, ticker: str, force_refresh: bool = False) -> Dict:
+        """
+        Every price target and grade of a broker that Yahoo Finance knows, and the estimates, cached for a day.
+
+        Keys (each may be missing): ``grades`` (rows of time, firm, new grade, old grade, action, target action, new
+        target, old target as published), ``splits`` (``[date, ratio]``), ``eps_trend``, ``eps_revisions``,
+        ``earnings_estimate`` and ``revenue_estimate`` (period -> column -> value; periods ``0q``, ``+1q``, ``0y``,
+        ``+1y``). Prepared for the screen by ``broker_targets``.
+        """
+        ticker = ticker.strip().upper()
+        return self._cached(self._cache_path(f"{ticker}_brokers.json"), self.cache_expiry_days,
+                            lambda: self._fetch_broker_history(ticker), force_refresh,
+                            lambda d: isinstance(d, dict) and bool(d)) or {}
+
+    def get_ownership(self, ticker: str, force_refresh: bool = False) -> Dict:
+        """
+        Short interest (``short``: Yahoo's figures and dates), largest ``institutions`` and ``funds``, cached for a day.
+        Prepared for the screen by ``ownership``.
+        """
+        ticker = ticker.strip().upper()
+        return self._cached(self._cache_path(f"{ticker}_ownership.json"), self.cache_expiry_days,
+                            lambda: self._fetch_ownership(ticker), force_refresh,
+                            lambda d: isinstance(d, dict) and bool(d)) or {}
+
+    def _fetch_ownership(self, ticker: str) -> Dict:
+        import yfinance as yf
+
+        self.api_call_counts['yfinance'] += 1
+        stock = yf.Ticker(provider_symbol(ticker))
+        fields = ('sharesShort', 'sharesShortPriorMonth', 'shortPercentOfFloat', 'shortRatio', 'floatShares',
+                  'dateShortInterest', 'sharesShortPreviousMonthDate', 'heldPercentInsiders', 'heldPercentInstitutions')
+
+        def holders(name: str) -> List[Dict]:
+            table = getattr(stock, name)
+            if table is None or table.empty:
+                return []
+            return [{str(c): f'{v:%Y-%m-%d}' if isinstance(v, pd.Timestamp) else v if isinstance(v, str) else to_float(v)
+                     for c, v in row.items()} for _, row in table.iterrows()]
+
+        parts = {'short': lambda: {k: v for k in fields if (v := to_float(stock.info.get(k))) is not None},
+                 'institutions': partial(holders, 'institutional_holders'), 'funds': partial(holders, 'mutualfund_holders')}
+        found = {}
+        for name, fetch in parts.items():
+            try:
+                value = fetch()
+            except Exception as e:  # noqa: BLE001 - one missing block must not hide the others
+                logger.warning(f"{name} for {ticker} unavailable: {e}")
+                continue
+            if value:
+                found[name] = value
+        return found
+
+    def _fetch_broker_history(self, ticker: str) -> Dict:
+        import yfinance as yf
+
+        self.api_call_counts['yfinance'] += 1
+        stock = yf.Ticker(provider_symbol(ticker))
+
+        def grades() -> List:
+            table = stock.upgrades_downgrades
+            if table is None or table.empty:
+                return []
+            text = ('Firm', 'ToGrade', 'FromGrade', 'Action', 'priceTargetAction')
+            return [[t.isoformat(), *(str(row.get(c) or '') for c in text),
+                     *(to_float(row.get(c)) for c in ('currentPriceTarget', 'priorPriceTarget'))]
+                    for t, row in table.iterrows()]
+
+        def estimates(name: str) -> Dict:
+            table = getattr(stock, name)
+            if table is None or table.empty:
+                return {}
+            return {str(period): {str(c): v if isinstance(v, str) else to_float(v) for c, v in row.items()}
+                    for period, row in table.iterrows()}
+
+        parts = {'grades': grades,
+                 'splits': lambda: [[t.strftime('%Y-%m-%d'), float(v)] for t, v in stock.splits.items()],
+                 **{name: partial(estimates, name)
+                    for name in ('eps_trend', 'eps_revisions', 'earnings_estimate', 'revenue_estimate')}}
+        found = {}
+        for name, fetch in parts.items():
+            try:
+                value = fetch()
+            except Exception as e:  # noqa: BLE001 - one missing block must not hide the others
+                logger.warning(f"{name} for {ticker} unavailable: {e}")
+                if name == 'splits':
+                    return {}  # targets on an unknown basis would be wrong by the split ratio
+                continue
+            if value:
+                found[name] = value
+        return found if set(found) - {'splits'} else {}
 
     @staticmethod
     def _finalize_info(info: Dict, ticker: str) -> Dict:

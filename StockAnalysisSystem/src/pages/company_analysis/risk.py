@@ -1,19 +1,18 @@
 """
 Company risk tab.
 
-Sections: financial health score, bankruptcy / distress models (Altman Z,
-Springate, Zmijewski — chosen and interpreted by sector), red flags, earnings
-quality (Piotroski, Beneish, accruals, Taffler), productivity,
-liquidity and solvency versus the sector, and market risk from the price
-history (volatility, drawdown, Value at Risk, Sharpe ratio; Sortino, Treynor,
-Calmar, Information ratio and Jensen's alpha vs the S&P 500), plus a simple
-revenue stress test with the break-even point, the sensitivity of the fair value, and how the
-share moved with interest rates, inflation, oil and the dollar.
+Red Flags: checks by fiscal year (``red_flags_panel``).
+Financial Health: health score, bankruptcy / distress models (Altman Z, Springate, Zmijewski — chosen and interpreted by
+sector), earnings quality (Piotroski, Beneish, accruals, Taffler), productivity, liquidity and solvency versus the sector.
+Stress Tests: revenue stress test with the break-even point, macro scenarios, sensitivity of the fair value.
+Market Risk: volatility, drawdown, Value at Risk, Sharpe, Sortino, Treynor, Calmar, Information ratio and Jensen's alpha.
+Crises and Economy: results in past crises, and how the share moved with interest rates, inflation, oil and the dollar.
 """
 
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import Any, Dict, Optional
 
 import numpy as np
@@ -32,6 +31,7 @@ from StockAnalysisSystem.src.pages.company_analysis.charts import (
     show_chart,
     time_series_chart,
 )
+from StockAnalysisSystem.src.pages.company_analysis.crisis_panel import render_crisis_results
 from StockAnalysisSystem.src.pages.company_analysis.macro_panel import render_macro_sensitivity
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     NEGATIVE,
@@ -47,10 +47,12 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     get_sector_benchmarks,
     get_statement,
     has_any_statement,
+    lazy_tabs,
     render_section,
     safe_call,
 )
 from StockAnalysisSystem.src.pages.company_analysis.quality_panel import render_earnings_quality, render_productivity
+from StockAnalysisSystem.src.pages.company_analysis.red_flags_panel import render_red_flags
 from StockAnalysisSystem.src.pages.company_analysis.sensitivity_panel import render_sensitivity
 from StockAnalysisSystem.src.utils.financial_data import get_latest, to_float
 from StockAnalysisSystem.src.utils.rates import risk_free_rate as current_risk_free_rate
@@ -70,8 +72,12 @@ GAUGE_ZONES = {
 }
 
 
+#: Session key of the open tab
+RISK_TABS = "ca_tabs_risk"
+
+
 def render_company_risk(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
-                        price_data: pd.DataFrame) -> None:
+                        price_data: pd.DataFrame, **_: Any) -> None:
     """
     Render the risk tab.
 
@@ -83,20 +89,44 @@ def render_company_risk(ticker: str, financial_data: Dict[str, Any], company_inf
     """
     sector = canonical_sector(company_info, financial_data)
     lender = is_balance_sheet_lender(ticker, financial_data, company_info, sector)
+    lazy_tabs([
+        ("Red Flags", partial(render_red_flags, ticker, financial_data, company_info, price_data)),
+        ("Financial Health", partial(_render_health_tab, financial_data, company_info, price_data, sector, lender)),
+        ("Stress Tests", partial(_render_stress_tab, ticker, financial_data, company_info, price_data, sector, lender)),
+        ("Market Risk", partial(_render_market_risk, price_data, financial_data)),
+        ("Crises and Economy", partial(_render_past_tab, ticker, lender)),
+    ], RISK_TABS)
+
+
+def _statements_known(financial_data: Dict[str, Any]) -> bool:
     if has_any_statement(financial_data):
-        render_section("Financial health", _render_health_score, financial_data, sector, lender)
-        render_section("Distress models", _render_distress_models, financial_data, sector)
-        render_section("Earnings quality", render_earnings_quality, financial_data, sector)
-        render_section("Productivity", render_productivity, financial_data, company_info, sector)
-        render_section("Liquidity and solvency", _render_liquidity, financial_data, company_info, price_data,
-                       sector, lender)
-        render_section("Stress test", _render_stress_test, financial_data, sector, lender)
-        render_section("Scenario analysis", _render_scenarios, financial_data, company_info, price_data, sector,
-                       lender)
-        render_section("Sensitivity", render_sensitivity, ticker, financial_data, company_info)
-    else:
-        st.info("Financial statements are unavailable, so only market risk can be assessed.")
-    render_section("Market risk", _render_market_risk, price_data, financial_data)
+        return True
+    st.info("This tab needs financial statements, and there are none for this company.")
+    return False
+
+
+def _render_health_tab(financial_data: Dict[str, Any], company_info: Dict[str, Any], price_data: pd.DataFrame, sector: str,
+                       lender: bool) -> None:
+    if not _statements_known(financial_data):
+        return
+    render_section("Financial health", _render_health_score, financial_data, sector, lender)
+    render_section("Distress models", _render_distress_models, financial_data, sector)
+    render_section("Earnings quality", render_earnings_quality, financial_data, sector)
+    render_section("Productivity", render_productivity, financial_data, company_info, sector)
+    render_section("Liquidity and solvency", _render_liquidity, financial_data, company_info, price_data, sector, lender)
+
+
+def _render_stress_tab(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any], price_data: pd.DataFrame,
+                       sector: str, lender: bool) -> None:
+    if not _statements_known(financial_data):
+        return
+    render_section("Stress test", _render_stress_test, financial_data, sector, lender)
+    render_section("Scenario analysis", _render_scenarios, financial_data, company_info, price_data, sector, lender)
+    render_section("Sensitivity", render_sensitivity, ticker, financial_data, company_info)
+
+
+def _render_past_tab(ticker: str, lender: bool) -> None:
+    render_section("Results in past crises", render_crisis_results, ticker, lender)
     render_section("Sensitivity to the economy", render_macro_sensitivity, ticker)
 
 
@@ -241,7 +271,7 @@ def _render_distress_models(financial_data: Dict[str, Any], sector: str) -> None
 
     flags = assessment.get("red_flags") or []
     if flags:
-        st.markdown("**Red flags**")
+        st.markdown("**What raised the estimate of distress risk**")
         st.markdown("\n".join(f"- {flag}" for flag in flags))
 
 

@@ -2,10 +2,8 @@
 
 from pathlib import Path
 
-from streamlit.testing.v1 import AppTest
-
-from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.pages.company_analysis.risk import health_score
+from StockAnalysisSystem.tests.app_driver import open_company, open_section
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 
@@ -33,13 +31,13 @@ def test_unique_sentences_drops_repeats():
 
 
 def _risk_texts(ticker):
-    at = AppTest.from_file(MAIN, default_timeout=600)
-    at.run()
-    at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.COMPANY_ANALYSIS).run()
-    at.sidebar.selectbox(key="ca_popular").set_value(ticker).run()
-    at.sidebar.button(key="ca_analyze").click().run()
-    assert not at.exception, [e.value for e in at.exception]
-    return [c.value for c in at.caption] + [i.value for i in at.info] + [m.value for m in at.markdown]
+    at = open_company(ticker)
+    texts = []
+    for tab in ("Financial Health", "Stress Tests"):
+        open_section(at, "Risk", tab)
+        assert not at.exception, [e.value for e in at.exception]
+        texts += [e.value for e in (*at.caption, *at.info, *at.markdown)]
+    return texts
 
 
 def test_bank_risk_tab_texts():

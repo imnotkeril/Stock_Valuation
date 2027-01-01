@@ -253,6 +253,26 @@ def make_company(kind: str) -> Dict:
 SYMBOL_TO_KIND = {profile.symbol: kind for kind, profile in PROFILES.items()}
 
 
+def make_broker_history(prices: pd.DataFrame) -> dict:
+    """Payload of ``DataLoader.get_broker_history``: six firms, monthly targets while there are prices and three fresh ones."""
+    price = float(prices["Close"].iloc[-1])
+    now = pd.Timestamp.now().normalize()
+    firms = ["UBS", "Barclays", "Baird", "JP Morgan", "Wells Fargo", "Citigroup"]
+    rows = []
+    for i, day in enumerate(pd.date_range(prices.index.min(), prices.index.max(), freq="30D")):
+        close = float(prices["Close"].asof(day))
+        rows.append([f"{day:%Y-%m-%d}T10:00:00", firms[i % 6], "Buy", "Buy", "main", "Raises", close * (1.05 + 0.03 * (i % 6)),
+                     close])
+    for months, firm, factor in ((1, "UBS", 1.2), (4, "Barclays", 0.95), (8, "Baird", 1.35), (15, "Wells Fargo", 0.5)):
+        day = now - pd.DateOffset(months=months)
+        rows.append([f"{day:%Y-%m-%d}T10:00:00", firm, "Neutral", "Buy", "down", "Lowers", price * factor, price * 1.4])
+    estimate = {"avg": 1.1e11, "low": 1.0e11, "high": 1.2e11, "growth": 0.08, "numberOfAnalysts": 20.0, "currency": "USD"}
+    trend = {"current": 5.0, "7daysAgo": 5.0, "30daysAgo": 5.1, "60daysAgo": 5.2, "90daysAgo": 5.3, "currency": "USD"}
+    return {"grades": rows[::-1], "splits": [], "eps_trend": {"0y": trend, "+1y": trend},
+            "eps_revisions": {"0y": {"upLast30days": 3.0, "downLast30days": 8.0}},
+            "revenue_estimate": {"0y": estimate, "+1y": {**estimate, "growth": 0.06}}}
+
+
 def make_extras(prices: pd.DataFrame) -> dict:
     """Payload of ``DataLoader.get_company_extras``: quarterly dividends that grow yearly, eight reports."""
     last = pd.Timestamp(prices.index.max()).tz_localize(None).normalize()
@@ -272,5 +292,18 @@ def make_extras(prices: pd.DataFrame) -> dict:
         "dividends": [[f"{day:%Y-%m-%d}", round(price * 0.004 * (1 + 0.05 * (day.year - quarters[0].year)), 4)]
                       for day in quarters],
         "splits": [], "earnings": earnings,
+        "revenue_estimate": {"0y": {"growth": 0.08, "analysts": 20.0}, "+1y": {"growth": 0.06, "analysts": 18.0}},
         "calendar": {"earnings": f"{upcoming:%Y-%m-%d}", "ex_dividend": f"{now - pd.Timedelta(days=20):%Y-%m-%d}"},
     }
+
+
+def make_ownership() -> dict:
+    """Payload of ``DataLoader.get_ownership``."""
+    def rows(names):
+        return [{"Date Reported": "2025-03-31", "Holder": name, "pctHeld": 0.08 / i, "Shares": 8e8 / i, "Value": 1.6e11 / i,
+                 "pctChange": 0.01 * i} for i, name in enumerate(names, start=1)]
+
+    return {"short": {"sharesShort": 1.2e8, "sharesShortPriorMonth": 1.0e8, "shortPercentOfFloat": 0.008, "shortRatio": 2.1,
+                      "dateShortInterest": 1743379200, "sharesShortPreviousMonthDate": 1740700800,
+                      "heldPercentInsiders": 0.02, "heldPercentInstitutions": 0.63},
+            "institutions": rows(["Index House", "Large Bank"]), "funds": rows(["Total Market Fund", "Growth Fund"])}

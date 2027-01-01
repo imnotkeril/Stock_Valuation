@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Optional
 
@@ -39,6 +40,10 @@ class RiskFreeRate:
         """Human-readable form, e.g. ``4.12 % (FRED DGS10, as of 2026-11-24)``."""
         suffix = f", as of {self.as_of}" if self.as_of else ""
         return f"{self.rate * 100:.2f} % ({self.source}{suffix})"
+
+
+#: Rate of an earlier day while a past value is counted (valuation/past_values.py); empty otherwise
+PAST_RATE: ContextVar[Optional[RiskFreeRate]] = ContextVar("past_rate", default=None)
 
 
 def parse_rate(text: str) -> Optional[float]:
@@ -79,6 +84,9 @@ def _from_fred(loader) -> Optional[RiskFreeRate]:
 
 def risk_free_rate(loader=None) -> RiskFreeRate:
     """Current risk-free rate (never raises)."""
+    past = PAST_RATE.get()
+    if past is not None:
+        return past
     override = _from_env()
     if override:
         return override

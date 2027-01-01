@@ -53,7 +53,7 @@ def test_company_analysis_flow(app, ticker):
     _assert_clean(app)
     headers = [h.value for h in app.header]
     assert any(f"({ticker})" in h for h in headers), headers
-    assert len(app.tabs) >= 5
+    assert [t.label for t in app.tabs] == list(nav.COMPANY_SECTIONS) + ["Peers"]
 
     # Any further interaction must keep the analysis on screen
     app.sidebar.radio(key="ca_period").set_value("quarterly").run()

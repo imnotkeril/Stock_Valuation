@@ -98,6 +98,8 @@ def fetch_quotes(sector: str) -> List[Dict[str, Any]]:
 # Fundamentals (SEC XBRL frames)
 # ---------------------------------------------------------------------------
 FRAMES_URL = "https://data.sec.gov/api/xbrl/frames/us-gaap/{concept}/{unit}/{period}.json"
+CONCEPT_URL = "https://data.sec.gov/api/xbrl/companyconcept/CIK{cik}/us-gaap/{concept}.json"
+ANNUAL_FORMS = frozenset({"10-K", "10-K/A", "10-KT", "10-KT/A", "20-F", "20-F/A", "40-F", "40-F/A"})
 
 #: Line item -> US-GAAP concepts, preferred first. Values for a full fiscal year.
 DURATION_CONCEPTS: Dict[str, Sequence[str]] = {
@@ -190,6 +192,22 @@ def fetch_frame(spec: FrameSpec) -> List[Tuple[int, str, float]]:
     return [(row["cik"], row["end"], row["val"]) for row in payload.get("data") or [] if row.get("val") is not None]
 
 
+def fetch_annual(cik: int, concept: str) -> List[Tuple[int, str, float]]:
+    """``(cik, period_end, value)`` of every fiscal year of one company, from its annual reports only; the last filed figure counts."""
+    try:
+        payload = sec_edgar._fetch_json(CONCEPT_URL.format(cik=f"{cik:010d}", concept=concept))
+    except requests.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code == 404:
+            return []
+        raise
+    found: Dict[str, float] = {}
+    for fact in sorted(payload.get("units", {}).get("USD", []), key=lambda f: f["filed"]):
+        if fact.get("form") in ANNUAL_FORMS and fact.get("val") is not None and "start" in fact:
+            if 340 <= (date.fromisoformat(fact["end"]) - date.fromisoformat(fact["start"])).days <= 385:
+                found[fact["end"]] = float(fact["val"])
+    return [(cik, end, value) for end, value in found.items()]
+
+
 def fetch_cik_map() -> Dict[str, int]:
     """Ticker -> CIK of all SEC-registered tickers (empty when EDGAR is unavailable)."""
     data = sec_edgar._cached_json("company_tickers", sec_edgar.TICKERS_URL)
@@ -253,6 +271,6 @@ def price_statistics(close: pd.Series) -> Dict[str, Optional[float]]:
     return {
         "volatility_1y": float(returns.std() * math.sqrt(252)),
         "max_drawdown_1y": float((year / year.cummax() - 1).min()),
-        "return_1m": change(22), "return_6m": change(127), "return_1y": change(253),
+        "return_1m": change(22), "return_3m": change(64), "return_6m": change(127), "return_1y": change(253),
         "momentum_12_1": change(253, 22),  # skips the last month, which tends to reverse
     }

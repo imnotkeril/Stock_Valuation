@@ -1,0 +1,291 @@
+{
+  "pages": {
+    "Home": {
+      "what": "The start of the day: the market in one line, what changed at the companies you watch, and the dates of their next reports.",
+      "good": "A short list is a good sign here, because most days bring nothing that matters for a business.",
+      "misleads": "News is only looked up when the app is open, and dates of reports are estimates until the company confirms them."
+    },
+    "Company Analysis": {
+      "what": "Everything about one company, in sections; choose a company on the left to begin.",
+      "good": "The sections are most useful together: a low price, sound accounts and a business you understand say more than any one of them.",
+      "misleads": "All figures look back or rest on assumptions, and no section knows what will happen to the company."
+    },
+    "Idea Journal": {
+      "what": "Your written reasons for looking at a company, with conditions that can prove you wrong.",
+      "good": "A useful idea names figures in advance, so that a later report can hold it up or break it.",
+      "misleads": "A condition that holds does not make the idea right; you may have chosen one that is easy to meet."
+    },
+    "Peer Comparison": {
+      "what": "Companies of one sector side by side: growth, profit, price and how their shares moved.",
+      "good": "Look for a company that is better in several rows while its multiples are not much higher.",
+      "misleads": "Blue and red only rank the companies you picked; the best of a weak group is still weak."
+    },
+    "Sector Analysis": {
+      "what": "How a whole branch of the economy earns its money, which figures matter in it and how it did against the market.",
+      "good": "Compare a company with the middle of its own sector before you compare it with the market.",
+      "misleads": "The sector that did best in the last years need not do so in the next ones, and only companies still listed today are counted."
+    },
+    "Market Screener": {
+      "what": "About 3,500 US companies ranked against each other; 90 means better than 90 of 100 companies in that block.",
+      "good": "High marks in several blocks are rarer and say more than one very high mark.",
+      "misleads": "The rank compares companies and not prices with values; open the tab Did it work to see in which years the rating failed."
+    },
+    "Known Investors": {
+      "what": "What about twenty well-known money managers held at the end of a quarter, by their own reports.",
+      "good": "A large part of a manager's portfolio tells more than a small one, and a stake kept for years more than a new one.",
+      "misleads": "The reports are up to 45 days late, leave out foreign shares and bets on falling prices, and give no reasons."
+    },
+    "Stock Screener": {
+      "what": "A filter that leaves only the companies whose figures meet the limits you set.",
+      "good": "A few limits that you can explain work better for thinking than many that only make the list short.",
+      "misleads": "It covers about 130 large companies, and a company just outside a limit is hardly different from one just inside."
+    },
+    "Valuation Filter": {
+      "what": "Companies sorted by the distance between their price and the value of our model.",
+      "good": "Use the top of the list as a list of questions: why does the market pay less than the model expects?",
+      "misleads": "Errors of the model or of the data make large distances too, so they can stand first on this list."
+    },
+    "Reports": {
+      "what": "The figures of the app as documents to read, print or change in Excel.",
+      "good": "Edit the drafted conclusions in your own words; a report is useful when you can defend each line of it.",
+      "misleads": "A tidy document looks more exact than it is: it holds the same assumptions and gaps as the pages."
+    },
+    "Forecasting": {
+      "what": "Lines drawn from past figures into the future, three cases that you can change, and figures of the economy.",
+      "good": "A forecast helps when it shows how much the result changes with the assumption.",
+      "misleads": "Price models know nothing about the company; compare them with the plain assumption that the price does not change."
+    }
+  },
+  "sections": {
+    "Passport": {
+      "what": "The company on one screen: value, rating, red flags, opinions and dates, each taken from its own section.",
+      "good": "It is a comfortable picture when value, rating and flags point the same way; when they disagree, that is where to read on.",
+      "misleads": "One screen hides the reasons, and our value usually misses the price by a wide margin that the ruler shows."
+    },
+    "Overview": {
+      "what": "The share price over time, the size of the company and its main figures next to those of the sector.",
+      "good": "Margins and returns above the sector with a multiple close to it deserve a closer look.",
+      "misleads": "The price chart says what people paid and not what the company is worth, and sector figures are rounded typical values."
+    },
+    "Business/How It Earns": {
+      "what": "The way of each dollar of sales: what goes to costs, research, interest and tax, and what is left as profit.",
+      "good": "A wide band of operating income means that the company keeps much of what it sells.",
+      "misleads": "One year can hold sales of businesses or write-downs that will not come back; look at several years."
+    },
+    "Business/Products and Regions": {
+      "what": "Where the sales come from: products, parts of the company and countries, as the annual report names them.",
+      "good": "Several lines that grow on their own make the company less dependent on one of them.",
+      "misleads": "Companies draw these lines themselves and change them, and sales do not show which line earns the profit."
+    },
+    "Business/Advantages": {
+      "what": "Traces that a lasting advantage leaves in the figures, such as high returns in many years and steady margins.",
+      "good": "Returns above the cost of capital in good and in bad years are the strongest trace.",
+      "misleads": "These are traces of the past: they do not prove an advantage, nor that it will last."
+    },
+    "Business/Industry Metrics": {
+      "what": "The figures that people of this industry look at first, by year and next to the middle company.",
+      "good": "What counts as good differs by sector, so compare with the middle company and with the company's own years.",
+      "misleads": "Companies calculate some of these figures in their own way, and the most telling ones are often not in the data."
+    },
+    "Financials/Income Statement": {
+      "what": "Sales, costs and profit of a year: did the company earn money with what it does?",
+      "good": "Sales that grow while margins stay or rise are a healthy pattern.",
+      "misleads": "Profit contains estimates and one-time items; compare it with the cash on the tab Cash Flow."
+    },
+    "Financials/Balance Sheet": {
+      "what": "What the company owns and owes on one day, and when its debts have to be repaid.",
+      "good": "Cash and yearly profits that cover the debts due in the next years give a company time in a bad year.",
+      "misleads": "It is one day of the year, brands built by the company itself are missing, and buybacks can make equity look small."
+    },
+    "Financials/Cash Flow": {
+      "what": "The money that really came in and went out, and what was left after investments (free cash flow).",
+      "good": "Cash from the business that stays close to profit or above it over several years supports the profit figure.",
+      "misleads": "A company can show more free cash by investing too little or paying later; for banks this statement says little."
+    },
+    "Financials/Ratios": {
+      "what": "Two figures of the report divided by each other, so that large and small companies can be compared.",
+      "good": "A ratio is good or bad only against the sector and the company's own past; press How to see where it comes from.",
+      "misleads": "A high return on equity can come from debt or from buybacks instead of a good business."
+    },
+    "Financials/Returns on Capital": {
+      "what": "How many cents a year the business earns on each dollar that owners and lenders put into it.",
+      "good": "A return above the cost of capital means that growth adds value; green years are of this kind.",
+      "misleads": "Old plants and written-off purchases make the capital small and the return look better than a new project would earn."
+    },
+    "Financials/Growth": {
+      "what": "How fast sales, profit and cash changed from year to year and on average.",
+      "good": "Growth of sales, profit and cash at a similar pace is easier to trust than growth of one of them.",
+      "misleads": "After a bad year growth looks large, and a few years of fast growth seldom go on for ten."
+    },
+    "Financials/10-Year History": {
+      "what": "Ten years of figures from the annual reports, long enough to see a good and a bad time.",
+      "good": "Look at the worst year first: a company that stayed profitable in it has shown some strength.",
+      "misleads": "The company may have been another one ten years ago, after purchases, sales of businesses or new rules for the accounts."
+    },
+    "Valuation/Summary": {
+      "what": "Our estimate of what one share is worth, as a weighted average of several methods, next to the price.",
+      "good": "Similar values of the methods and High confidence leave fewer reasons for doubt, though agreement helped only in some sectors.",
+      "misleads": "The value rests on assumptions about many years; in the past it was often far from the price a year later."
+    },
+    "Valuation/Models/DCF": {
+      "what": "The value of all cash the company may earn in the future, counted back to today, because later money is worth less.",
+      "good": "Move the sliders: a value that stays above the price under weaker assumptions is sturdier than one that needs every one of them.",
+      "misleads": "Most of the value lies in the years after the forecast, so a small change of growth or discount rate moves it a lot."
+    },
+    "Valuation/Models/APV": {
+      "what": "The same future cash valued as if there were no debt, with the tax saved by interest added separately.",
+      "good": "A small tax part means that the value comes from the business and not from borrowing.",
+      "misleads": "It counts the benefit of debt more easily than its danger, and it does not suit banks and insurers."
+    },
+    "Valuation/Models/Relative": {
+      "what": "The price the company would have if the market paid the sector's usual multiple for its profit, sales or equity.",
+      "good": "Several multiples with a similar answer say more than one.",
+      "misleads": "When the whole sector is expensive this method calls an expensive share fair, and better companies rightly cost more."
+    },
+    "Valuation/Models/Asset-Based": {
+      "what": "What would be left for the owners if everything were sold and all debts were paid.",
+      "good": "A price close to this value is rare and limits how much of it depends on future profit.",
+      "misleads": "Book values are not prices of a sale, and for companies that live on ideas or brands this value is far too low."
+    },
+    "Valuation/Models/Sector Model": {
+      "what": "The methods people use for this kind of company, for example returns on equity for banks or FFO for real estate.",
+      "good": "Check whether its main assumption fits what the company reached in its own past years.",
+      "misleads": "Special methods have special assumptions; one wrong share or multiple changes the whole sum."
+    },
+    "Valuation/Models/Precedents": {
+      "what": "What buyers paid for whole companies of this kind; you enter the deals yourself.",
+      "good": "Recent deals of the same size and business are the only ones worth a comparison.",
+      "misleads": "Buyers pay extra for control and sometimes too much, so this value is usually above the price of a single share."
+    },
+    "Valuation/Expectations": {
+      "what": "The question turned round: how fast would the company have to grow for today's price to be right?",
+      "good": "A need below the company's own past and below what many companies reached leaves room for disappointment.",
+      "misleads": "The answer depends on the other assumptions of the model, and a low need can have a good reason."
+    },
+    "Valuation/Scenarios": {
+      "what": "Three stories with their values: weaker years, our base case and better years of the company's own past.",
+      "good": "Ask what would remain in the bear case before you look at the bull case.",
+      "misleads": "These are not limits: reality can be worse than the bear case, and no case has a probability."
+    },
+    "Valuation/Adjustments": {
+      "what": "A place to take away what the accounts only hint at, such as pensions, lawsuits or clean-up costs.",
+      "good": "It is reassuring when the value changes little even with careful amounts.",
+      "misleads": "The amounts and chances are your guesses; fair value, label and reports do not use them."
+    },
+    "Valuation/History": {
+      "what": "Today's multiples against the last ten years, and our value next to the price year by year.",
+      "good": "A multiple low for this company is interesting when the business has not become worse.",
+      "misleads": "The past values use today's method, so they know a little of what came later, and an old average is no law."
+    },
+    "Valuation/Similar Situations": {
+      "what": "Companies of the same sector that once had a similar size, growth, margin, price and debt, and how their next years went.",
+      "good": "Use the cases as material for questions: look up one that went well and one that did not, and ask what made the difference.",
+      "misleads": "Our test on past years found that such cases do not tell the later return, and failed companies are missing among them."
+    },
+    "Opinions/Overall Picture": {
+      "what": "Everyone on one scale: brokers, known investors, company managers, the market and our model.",
+      "good": "The place where opinions differ most shows which assumption you have to understand.",
+      "misleads": "Agreement is not proof, since many people read the same reports and repeat each other."
+    },
+    "Opinions/Brokers": {
+      "what": "Price targets of analysts at banks for about a year ahead, with how well each firm did before.",
+      "good": "The reasons and the direction of changes tell more than the average target.",
+      "misleads": "Targets tend to follow the price, and the banks behind them may want business from the company."
+    },
+    "Opinions/Investors": {
+      "what": "Which known money managers own the share and who holds more than 5% of it.",
+      "good": "A stake that is large for the manager and has been kept for years shows conviction.",
+      "misleads": "You see the position weeks later and not the reason, and the manager may already be out."
+    },
+    "Opinions/Insiders and Funds": {
+      "what": "Trades of directors in their own shares, bets on a falling price and the largest funds.",
+      "good": "Several directors who purchase with their own money at the same time are worth a look.",
+      "misleads": "Directors part with shares for many private reasons, and large index funds own everything."
+    },
+    "Opinions/Company Outlook": {
+      "what": "What the company itself expects, in its own words, and how earlier promises came out.",
+      "good": "A company that names clear ranges and meets them is easier to follow.",
+      "misleads": "Companies like to choose ranges they can beat, so results above them are normal."
+    },
+    "Opinions/Letters and Documents": {
+      "what": "Your collection of outside opinions about the company, each with its day and source.",
+      "good": "Collect also the best arguments against your own view.",
+      "misleads": "Funds write letters about what they own, so their letters are seldom neutral."
+    },
+    "Management/Dividends and Buybacks": {
+      "what": "Money that goes back to the owners, as dividends or by taking shares off the market.",
+      "good": "Payments that profit and free cash cover with room to spare are easier to keep up.",
+      "misleads": "A very high dividend yield can mean that the price fell because people expect a cut."
+    },
+    "Management/Where the Money Goes": {
+      "what": "Ten years of decisions: what was invested, spent on purchases of companies, paid back or paid out.",
+      "good": "Buybacks at prices below the later average and purchases that raised the return speak for the management.",
+      "misleads": "The result of a decision shows years later and also depends on luck."
+    },
+    "Management/CEO Pay": {
+      "what": "The pay of the boss next to what the owners and the company got in the same years.",
+      "good": "Pay that rises and falls with results over several years is what most owners wish for.",
+      "misleads": "Pay in shares is an estimate under an SEC formula, and one year says little."
+    },
+    "Risk/Red Flags": {
+      "what": "Checks for signs of trouble in the accounts and documents, year by year.",
+      "good": "Few marks and none that repeat is the usual picture of an orderly company.",
+      "misleads": "The limits are rules of thumb that were not tested on history; a mark is a reason to read and not a verdict."
+    },
+    "Risk/Financial Health": {
+      "what": "Formulas that weigh debt, profit and liquidity to tell how near a company is to payment trouble.",
+      "good": "Several formulas in the safe zone for years are a calm sign.",
+      "misleads": "The formulas are old and were made for industrial companies, so a software company or a shop can look wrong in them."
+    },
+    "Risk/Stress Tests": {
+      "what": "What profit and value would do if sales fell, rates rose or an old crisis came back.",
+      "good": "A company that stays profitable after a strong fall of sales has more time to react.",
+      "misleads": "The next crisis will differ from the past ones, and the test does not know what management would do."
+    },
+    "Risk/Market Risk": {
+      "what": "How strongly the share price swings and how far it fell from its highs.",
+      "good": "More return for the same swings is better; the Sharpe ratio measures this.",
+      "misleads": "Calm prices are not a safe business, and the figures change with the years you choose."
+    },
+    "Risk/Crises and Economy": {
+      "what": "How the company came through 2008, 2020 and 2022, and how the share moved with rates, oil and the dollar.",
+      "good": "A small fall of sales and a quick return to the old level show a demand that lasts.",
+      "misleads": "The company, its debt and the kind of crisis were different then, and many links to the economy are too weak to trust."
+    },
+    "Reports and News/After the Report": {
+      "what": "What one quarterly report changed: results, outlook, flags, targets and the price.",
+      "good": "Look at whether the reasons of your idea became stronger or weaker, and only then at the price.",
+      "misleads": "The price can fall after a good report when people expected even more."
+    },
+    "Reports and News/Events": {
+      "what": "Documents the company had to file with SEC, with the serious ones first.",
+      "good": "A list without serious entries is the normal state.",
+      "misleads": "The weight comes from the type of document and not from its content, so open the ones that matter."
+    },
+    "Reports and News/Earnings and Dates": {
+      "what": "When the next report is due and how the share moved after earlier ones.",
+      "good": "Knowing the usual size of the move helps you not to take a normal day for news.",
+      "misleads": "The past moves say how large a move can be and not in which direction the next one goes."
+    },
+    "Reports and News/SEC Filings": {
+      "what": "The original documents, and which warnings about risks are new since last year.",
+      "good": "A new risk in the company's own words is worth more time than most articles about it.",
+      "misleads": "Lawyers write these lists, so they name almost everything and stress little."
+    },
+    "Reports and News/News": {
+      "what": "Headlines about the company with a guess whether their tone is friendly.",
+      "good": "Use it to find out why something happened and then read the source.",
+      "misleads": "The tone is counted by a computer, and most headlines do not change what a company is worth."
+    },
+    "Journal": {
+      "what": "Your idea about this company and the figures that would show that you were wrong.",
+      "good": "Three to five conditions that a report can answer with yes or no are enough.",
+      "misleads": "It is tempting to loosen a broken condition; write down why before you do."
+    },
+    "Peers": {
+      "what": "The company next to others of its sector on a few main figures.",
+      "good": "Similar companies make the comparison fair: look at size and business first.",
+      "misleads": "The same sector can hold very different businesses, and the table does not say why one costs more."
+    }
+  }
+}

@@ -10,11 +10,13 @@ navigation, company selection and data loading. Every page lives in
 one page never takes the whole application down.
 """
 
+import html
 import importlib
 import logging
 import sys
 import traceback
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -25,7 +27,7 @@ if str(REPO_ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from StockAnalysisSystem.src import config  # noqa: E402
+from StockAnalysisSystem.src import config, learning  # noqa: E402
 from StockAnalysisSystem.src import navigation as nav  # noqa: E402
 from StockAnalysisSystem.src.config import COLORS  # noqa: E402
 from StockAnalysisSystem.src.industry.universe import get_sector_peers, lookup_company  # noqa: E402
@@ -61,23 +63,15 @@ DEFAULT_RANGE = "1 Year"
 #: Page name -> (module, function) rendered for that page (Company Analysis is built in)
 PAGE_RENDERERS = {
     nav.HOME: ("StockAnalysisSystem.src.pages.home", "render_home_page"),
+    nav.IDEA_JOURNAL: ("StockAnalysisSystem.src.pages.idea_journal", "render_idea_journal"),
     nav.PEER_COMPARISON: ("StockAnalysisSystem.src.pages.comparison.peer_comparison", "run_peer_comparison_page"),
     nav.SECTOR_ANALYSIS: ("StockAnalysisSystem.src.pages.comparison.sector_analysis", "run_sector_analysis_page"),
     nav.MARKET_SCREENER: ("StockAnalysisSystem.src.pages.screening.market_screener", "run_market_screener_page"),
+    nav.KNOWN_INVESTORS: ("StockAnalysisSystem.src.pages.known_investors", "render_known_investors"),
     nav.STOCK_SCREENER: ("StockAnalysisSystem.src.pages.screening.stock_screener", "run_stock_screener_page"),
     nav.VALUATION_FILTER: ("StockAnalysisSystem.src.pages.screening.valuation_filter", "run_valuation_filter_page"),
     nav.FORECASTING: ("StockAnalysisSystem.src.pages.forecasting", "run_forecasting_page"),
     nav.REPORTS: ("StockAnalysisSystem.src.pages.reports", "run_reports_page"),
-}
-
-#: Company analysis tabs: label -> (module, function)
-COMPANY_TABS = {
-    "Overview": ("StockAnalysisSystem.src.pages.company_analysis.overview", "render_company_overview"),
-    "Financials": ("StockAnalysisSystem.src.pages.company_analysis.financials", "render_company_financials"),
-    "Valuation": ("StockAnalysisSystem.src.pages.company_analysis.valuation", "render_company_valuation"),
-    "Dividends": ("StockAnalysisSystem.src.pages.company_analysis.shareholder", "render_company_shareholder"),
-    "Risk": ("StockAnalysisSystem.src.pages.company_analysis.risk", "render_company_risk"),
-    "News": ("StockAnalysisSystem.src.pages.company_analysis.news", "render_company_news"),
 }
 
 REQUEST_KEY = "company_request"
@@ -104,26 +98,26 @@ CUSTOM_CSS = f"""
     }}
 
     /* Tabs */
-    .stTabs [data-baseweb="tab-list"] {{
-        gap: 5px;
+    .stTabs [role="tablist"] {{
+        gap: 4px;
         background-color: #1f1f1f;
         border-radius: 10px;
         padding: 5px;
         flex-wrap: wrap;
     }}
-    .stTabs [data-baseweb="tab"] {{
+    .stTabs [role="tab"] {{
         height: 44px;
-        padding: 0 16px !important;
+        padding: 0 11px !important;
         background-color: #1f1f1f;
         color: #e0e0e0;
         border-radius: 8px;
         transition: all 0.2s ease;
     }}
-    .stTabs [aria-selected="true"] {{
+    .stTabs [role="tab"][aria-selected="true"] {{
         background-color: {COLORS['primary']};
         color: #121212;
     }}
-    .stTabs [data-baseweb="tab"]:hover {{
+    .stTabs [role="tab"]:hover {{
         background-color: {COLORS['info']};
         color: #121212;
     }}
@@ -152,6 +146,10 @@ CUSTOM_CSS = f"""
         color: {COLORS['info']};
         margin-top: -0.6rem;
     }}
+    .company-subtitle span {{ color: #9e9e9e; font-size: 0.85rem; margin-left: 0.8rem; }}
+
+    /* Less empty space above the title */
+    .stMainBlockContainer {{ padding-top: 2.75rem; }}
 
     /* Indicator colours */
     .indicator-positive {{ color: {COLORS['primary']}; }}
@@ -252,6 +250,7 @@ def render_page(page: str) -> None:
         return
     module_name, function_name = PAGE_RENDERERS[page]
     renderer = load_renderer(module_name, function_name)
+    learning.show_page(page)
     if renderer is not None:
         render_safely(page, renderer)
 
@@ -276,14 +275,30 @@ def _toggle_watch(ticker: str, name: Optional[str]) -> None:
 
 
 def _record_view(bundle: Dict[str, Any]) -> None:
-    """Remember the company once per opening, not on every rerun."""
-    if st.session_state.get(VIEWED_KEY) == bundle['ticker']:
+    """Remember the company and its value once per opening and day, not on every rerun."""
+    opening = (bundle['ticker'], bundle['period'], datetime.now().date())
+    if st.session_state.get(VIEWED_KEY) == opening:
         return
-    st.session_state[VIEWED_KEY] = bundle['ticker']
+    st.session_state[VIEWED_KEY] = opening
     try:
         watchlist.record_view(bundle['ticker'], bundle['company_info'].get('name'))
     except OSError as e:
         logger.warning(f"Recent companies not saved: {e}")
+    if bundle['period'] == 'annual' and not bundle['warnings']:
+        _record_value(bundle)
+
+
+def _record_value(bundle: Dict[str, Any]) -> None:
+    """Add today's price and fair value to the history (SPEC F52); a failure here never hides the page."""
+    from StockAnalysisSystem.src.pages.company_analysis.sector_valuation import base_valuation
+    from StockAnalysisSystem.src.utils import history_store
+    try:
+        if history_store.missing_data(bundle['financial_data'], bundle['price_data']):
+            return
+        history_store.record(bundle['ticker'], base_valuation(bundle['ticker'], bundle['financial_data'],
+                                                              bundle['company_info']))
+    except Exception as e:  # noqa: BLE001 - unreadable file, full disk, newer version
+        logger.warning(f"Value history not saved: {e}")
 
 
 def render_company_header(bundle: Dict[str, Any]) -> None:
@@ -300,12 +315,13 @@ def render_company_header(bundle: Dict[str, Any]) -> None:
                 args=(ticker, info.get('name')), type="primary" if watched else "secondary",
                 icon=":material/star:", width="stretch",
                 help="Remove from the watchlist on Home" if watched else "Add to the watchlist on Home")
-    subtitle = " · ".join(str(x) for x in (info.get('sector'), info.get('industry'), info.get('exchange'),
+    subtitle = " · ".join(html.escape(str(x)) for x in (info.get('sector'), info.get('industry'), info.get('exchange'),
                                             info.get('currency')) if x and x != 'N/A')
-    if subtitle:
-        st.markdown(f"<p class='company-subtitle'>{subtitle}</p>", unsafe_allow_html=True)
-
     close = prices['Close'].dropna() if prices is not None and not prices.empty else pd.Series(dtype=float)
+    loaded = (f"Prices through {pd.Timestamp(close.index[-1]):%Y-%m-%d} · {bundle['period']} statements · "
+              f"loaded {bundle['loaded_at']}") if not close.empty else ""
+    if subtitle or loaded:
+        st.markdown(f"<p class='company-subtitle'>{subtitle} <span>{loaded}</span></p>", unsafe_allow_html=True)
     day_change = _pct_change(close, 1)
     month_change = _pct_change(close, 21)
     range_change = _pct_change(close, len(close) - 1) if len(close) > 1 else None
@@ -323,10 +339,6 @@ def render_company_header(bundle: Dict[str, Any]) -> None:
 
     for warning in bundle.get('warnings', []):
         st.warning(warning)
-    if not close.empty:
-        last_date = close.index[-1]
-        st.caption(f"Prices through {pd.Timestamp(last_date):%Y-%m-%d} · {bundle['period']} statements · "
-                   f"loaded {bundle['loaded_at']}")
 
 
 @st.cache_data(ttl=86400, show_spinner=False)
@@ -378,8 +390,9 @@ def render_peer_snapshot(bundle: Dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 SYNCED_TICKER_KEY = "_ca_synced_ticker"
 #: Widget-key prefixes of per-company inputs (pages/company_analysis/valuation.py, risk.py; the sector
-#: model's keys start with "val_sector"). Cleared when the analysed company changes.
-COMPANY_WIDGET_PREFIXES = ("val_", "risk_")
+#: model's keys start with "val_sector") and lists whose options depend on the statements (financials.py).
+#: Cleared when the analysed company changes, or the switch between annual and quarterly statements.
+COMPANY_WIDGET_PREFIXES = ("val_", "risk_", "fin_ratio_trend", "fin_growth_metrics", "jr_")
 
 
 SEARCH_SUBMITTED_KEY = "_ca_search_submitted"
@@ -468,8 +481,8 @@ def reset_company_widgets(state=None) -> List[str]:
 
 
 def _set_request(ticker: str, start_date: str, end_date: str, period: str) -> None:
-    previous = (st.session_state.get(REQUEST_KEY) or {}).get('ticker')
-    if previous and previous != ticker.upper():
+    previous = st.session_state.get(REQUEST_KEY)
+    if previous and (previous['ticker'], previous['period']) != (ticker.upper(), period):
         reset_company_widgets()
     st.session_state[REQUEST_KEY] = {'ticker': ticker.upper(), 'start_date': start_date, 'end_date': end_date,
                                      'period': period}
@@ -478,6 +491,8 @@ def _set_request(ticker: str, start_date: str, end_date: str, period: str) -> No
 
 
 def render_company_analysis() -> None:
+    from StockAnalysisSystem.src.pages.company_analysis.page_helpers import keep_inputs, lazy_tabs
+
     with st.sidebar:
         st.subheader("Company")
         ticker = _company_selector()
@@ -500,6 +515,7 @@ def render_company_analysis() -> None:
 
     if not request:
         st.title("Company Analysis")
+        learning.show_page(nav.COMPANY_ANALYSIS)
         st.info("Choose a company in the sidebar and click **Analyze company** to see its overview, "
                 "financial statements, sector-specific valuation and risk profile.")
         return
@@ -515,18 +531,16 @@ def render_company_analysis() -> None:
     _record_view(bundle)
     render_company_header(bundle)
     args = (bundle['ticker'], bundle['financial_data'], bundle['company_info'], bundle['price_data'])
-    tab_labels = list(COMPANY_TABS) + ["Peers"]
-    tabs = st.tabs(tab_labels)
-    for tab, label in zip(tabs, tab_labels):
-        with tab:
-            if label == "Peers":
-                render_safely("Peers", render_peer_snapshot, bundle)
-                continue
-            renderer = load_renderer(*COMPANY_TABS[label])
-            if renderer is None:
-                continue
-            kwargs = {'sector_data': bundle['sector_data']} if label in {"Overview", "Valuation"} else {}
-            render_safely(label, renderer, *args, **kwargs)
+    def section(label: str) -> None:
+        renderer = load_renderer(*nav.COMPANY_SECTIONS[label])
+        if renderer is not None:
+            render_safely(label, renderer, *args, sector_data=bundle['sector_data'])
+
+    try:
+        lazy_tabs([(label, partial(section, label)) for label in nav.COMPANY_SECTIONS]
+                  + [("Peers", partial(render_peer_snapshot, bundle))], nav.SECTION_KEY)
+    finally:
+        keep_inputs()
 
 
 # ---------------------------------------------------------------------------
@@ -538,6 +552,8 @@ def render_sidebar_navigation() -> str:
         st.session_state[nav.NAV_KEY] = nav.HOME
     page = st.sidebar.radio("Navigation", list(nav.PAGES), key=nav.NAV_KEY,
                             format_func=lambda name: f"{nav.PAGES[name]} {name}", label_visibility="collapsed")
+    with st.sidebar:
+        learning.switch()
     st.sidebar.divider()
     return page
 

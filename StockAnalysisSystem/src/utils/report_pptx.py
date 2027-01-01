@@ -11,6 +11,8 @@ from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_ANCHOR
 from pptx.util import Emu, Inches, Pt
 
+from StockAnalysisSystem.src.utils.export import LONG_CELL
+
 logger = logging.getLogger(__name__)
 
 WIDTH, HEIGHT = Inches(13.333), Inches(7.5)
@@ -19,7 +21,9 @@ TOP = Inches(1.35)
 BODY_WIDTH = WIDTH - 2 * MARGIN
 ROW_HEIGHT = Inches(0.36)
 MAX_ROWS = 14
-MAX_COLUMNS = 8
+#: Rows of a table of sentences; it goes on over several slides
+SENTENCE_ROWS = 6
+MAX_COLUMNS, WIDE_COLUMNS = 8, 12
 #: Characters of running text that fit one slide
 TEXT_LIMIT = 1100
 BLANK_LAYOUT, TITLE_ONLY_LAYOUT = 6, 5
@@ -69,7 +73,7 @@ class _Deck:
               first_wider: bool) -> None:
         """``rows[0]`` is the header."""
         count = len(rows[0])
-        size = 12 if count <= 5 else 10
+        size = 12 if count <= 5 else 10 if count <= MAX_COLUMNS else 9
         table = slide.shapes.add_table(len(rows), count, left, top, width, ROW_HEIGHT * len(rows)).table
         shares = [2.0 if first_wider and i == 0 and count > 1 else 1.0 for i in range(count)]
         for column, share in zip(table.columns, shares):
@@ -115,13 +119,14 @@ def _text_slides(paragraphs: Sequence[str]) -> List[str]:
     return [*pages, current] if current else pages
 
 
-def _section_slides(deck: _Deck, section: Any) -> None:
-    title = section.title
+def _section_slides(deck: _Deck, section: Any, chapter: str = "") -> None:
+    title, source = section.title, f"Source: {section.source}" if section.source else ""
+    first = len(deck.file.slides)
     pages = _text_slides(section.text)
     metrics = [[k, v] for k, v in section.formatted_metrics().items()]
     table = section.display_table()
-    if len(pages) == 1 and len(pages[0]) < 260 and (metrics or table is not None):
-        pages, lead = [], pages[0]  # a short text goes above the figures or the table
+    if len(pages) == 1 and len(pages[0]) < 260 and (metrics or table is not None or section.image):
+        pages, lead = [], pages[0]  # a short text goes above the figures, the table or the chart
     else:
         lead = ""
     for page in pages:
@@ -142,12 +147,17 @@ def _section_slides(deck: _Deck, section: Any) -> None:
 
     if table is not None:
         table_lead = "" if metrics else lead
-        columns = MAX_COLUMNS - int(section.table_index)
-        shown = table.iloc[:MAX_ROWS - (2 if table_lead else 0), :columns]
-        header = ([shown.index.name or ""] if section.table_index else []) + [str(c) for c in shown.columns]
-        rows = [([str(i)] if section.table_index else []) + [_short(v) for v in row]
+        columns = (WIDE_COLUMNS if section.wide else MAX_COLUMNS) - int(section.table_index)
+        header = ([table.index.name or ""] if section.table_index else []) + [str(c) for c in table.columns[:columns]]
+        sentences = table.astype(str).map(len).max().max() > LONG_CELL
+        shown = table.iloc[:, :columns] if sentences else table.iloc[:MAX_ROWS - (2 if table_lead else 0), :columns]
+        rows = [([str(i)] if section.table_index else []) + [_short(v, 200 if sentences else 90) for v in row]
                 for i, row in zip(shown.index, shown.itertuples(index=False, name=None))]
         slide = deck.slide(title)
+        if sentences:
+            for start in range(SENTENCE_ROWS, len(rows), SENTENCE_ROWS):
+                deck.table(deck.slide(title), [header, *rows[start:start + SENTENCE_ROWS]], MARGIN, TOP, BODY_WIDTH, section.table_index)
+            rows = rows[:SENTENCE_ROWS]
         if table_lead:
             deck.text(slide, table_lead, MARGIN, TOP - Inches(0.1), BODY_WIDTH, Inches(0.7), 14)
         deck.table(slide, [header, *rows], MARGIN, TOP + (Inches(0.75) if table_lead else 0), BODY_WIDTH,
@@ -156,7 +166,15 @@ def _section_slides(deck: _Deck, section: Any) -> None:
             deck.text(slide, "Part of the table. The Excel and CSV files have all data.", MARGIN,
                       HEIGHT - Inches(0.75), BODY_WIDTH, Inches(0.3), 11, GREY)
     if section.image:
-        deck.picture(deck.slide(title), section.image, TOP, Inches(5.0), section.image_caption)
+        slide, above = deck.slide(title), lead and not metrics and table is None
+        if above:
+            deck.text(slide, lead, MARGIN, TOP - Inches(0.1), BODY_WIDTH, Inches(0.7), 14)
+        deck.picture(slide, section.image, TOP + (Inches(0.7) if above else 0), Inches(4.4 if above else 5.0), section.image_caption)
+    for slide in list(deck.file.slides)[first:]:
+        if chapter:
+            deck.text(slide, chapter, MARGIN, Inches(0.15), BODY_WIDTH, Inches(0.3), 11, GREY)
+        if source:
+            deck.text(slide, _short(source, 190), MARGIN, HEIGHT - Inches(0.28), BODY_WIDTH, Inches(0.25), 9, GREY)
 
 
 def _short(value: Any, limit: int = 90) -> str:
@@ -182,6 +200,8 @@ def to_pptx_bytes(report: Any, meta: str = "") -> bytes:
         deck.text(slide, report.disclaimer, MARGIN, Inches(6.3), BODY_WIDTH, Inches(0.8), 12, GREY)
     for section in report.sections:
         _section_slides(deck, section)
+        for part in section.parts:
+            _section_slides(deck, part, section.title)
     out = io.BytesIO()
     deck.file.save(out)
     return out.getvalue()

@@ -54,17 +54,17 @@ def test_implausible_upside_is_low():
     assert confidence["level"] == "Low" and "implausibly large" in confidence["reasons"][0]
 
 
-@pytest.mark.parametrize("upside, label", [(40, "Below model value"), (-40, "Above model value"), (5, "Hold")])
+@pytest.mark.parametrize("upside, label", [(40, "Below model value"), (-40, "Above model value"), (5, "Close to model value")])
 def test_low_confidence_softens_strong_labels(upside, label):
     rec = get_recommendation(upside, {"level": "Low", "reasons": ["methods disagree"]})
     assert rec["label"] == label and rec["confidence"] == "Low"
-    if label != "Hold":
-        assert rec["model_label"] in ("Strong Buy", "Sell") and "methods disagree" in rec["rationale"]
+    if upside != 5:
+        assert rec["model_label"] in ("Far below model value", "Far above model value") and "methods disagree" in rec["rationale"]
 
 
 def test_high_confidence_keeps_label():
     rec = get_recommendation(30, {"level": "High", "reasons": []})
-    assert rec["label"] == "Strong Buy" and rec["confidence"] == "High"
+    assert rec["label"] == "Far below model value" and rec["confidence"] == "High"
     assert "confidence" not in get_recommendation(30)
 
 

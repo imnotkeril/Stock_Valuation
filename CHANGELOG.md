@@ -2,6 +2,152 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Checks before release (2027-01-02)
+- **Fixed: wrong source data in the company rating.** Net income of 67 companies (Arista, FedEx, Medtronic, Schwab) came from a proxy statement
+  in another unit, so their returns read as zero; the annual report decides now. 46 banks and lenders (M&T, Huntington, Zions) and two property owners report only fees
+  as revenue there; their revenue is "No data" instead of a wrong margin and growth. **Ratings of these companies change**, those of others
+  in their sectors a little. Refresh the company list on Market Screener to get the corrected figures.
+- The historical test of the rating was counted again with the corrected bank figures: the conclusions are the same.
+- Sector and industry names from the data provider are escaped before they are shown.
+- Fair values and labels do not change.
+
+## Similar situations (2027-01-02)
+- **Valuation, Similar Situations**: companies of the sector that once were in a similar situation, and what became of them in 3 and 5 years. Labelled "Examples,
+  not a forecast": a test on eight past years, with rules written down beforehand, found no power to tell the later return.
+- Fair values, ratings and labels do not change.
+
+## Reports (2027-01-02)
+- **Reports, Dossier**: everything about one company in ten chapters, and **Passport** on two pages, as PDF, PowerPoint or HTML. Every table and
+  chart has its source and date; conclusions with reasons for and against are drafted by rules and can be edited.
+- **Reports, Note**: what one of the last eight reports changed. **Comparison** (two to six companies) and **Sector** are new documents and replace the old ones.
+- **Reports, Workbook**: one company in Excel with live formulas and no macros: ten years of statements, ratios, a forecast of three linked
+  statements, the cash flow model, similar companies, three scenarios and checks.
+- **How** next to ratios and metrics opens the calculation: formula, inputs, period, line of the annual report and a link to the filing.
+- **Learning mode** in the sidebar: three plain sentences at the start of every page and section. Off by default.
+- Fixed: earnings per share of the ten-year history are on today's share basis, so a split no longer looks like a fall; a total of all sales is no
+  longer named as a product a company depends on; the list of similar companies appears right after the first download of the universe.
+- Fair values, ratings and labels do not change.
+
+## Sectors and market (2027-01-01)
+- **Sector Analysis, Sector guide**: how each of the 13 groups of companies earns, the figures that matter there, leaders and laggards, a chart of any two figures.
+- **Business, Industry Metrics**: the same figures for one company by year and against the sector; what no service has can be typed in with its source.
+- **Investment styles** on Overview, on the Passport and in the Market Screener: value, quality, growth, dividends and turnaround as lists of checks with their
+  figures, with own lists for financial companies and real estate.
+- **Market Screener** has four new tabs: Map, Styles, By history (conditions over 3-10 years) and Did it work (the next year's return of the best and the worst
+  fifth of the rating; the best was ahead in 5 of 12 years). Companies show styles and serious flags.
+- **Peer Comparison, Passports**: up to six companies side by side with the best and the worst of each row.
+- **Known Investors** is a new page: portfolios of 20 managers by quarter, what several of them hold, two side by side.
+- Fair values, ratings and labels do not change.
+
+## Depth of a company (2027-01-01)
+- **Business** has three tabs. How It Earns: the way from revenue to net income as a picture, for a year or a quarter, with own lines for
+  banks and insurers. Products and Regions: revenue by segment, product and region over four years, dependence on one of them, orders not
+  delivered yet. Advantages: what a lasting advantage leaves in the figures, against the industry, and room for your own words.
+- **Financials, Returns on Capital**: what every dollar in the business earned by year against what it costs. Under Balance Sheet: when the
+  debt has to be repaid, and the type of financial stability.
+- **Valuation, History**: multiples of today against the company's own 5 and 10 years; by button the price and our value at the end of every
+  year since 2015, from the reports known then.
+- **Valuation, Scenarios**: bear, base and bull case of the cash flow method with your own figures, saved and added to reports.
+- **Management** has three tabs: Dividends and Buybacks; Where the Money Goes (ten years of sources and uses, the price paid for
+  buybacks, new shares, acquisitions); CEO Pay (pay against the return of the shares and net income).
+- Fair values, ratings and labels do not change.
+
+## Memory: ideas, reports and what is new (2026-12-28)
+- **Journal** is a new section of every company: why you follow it and three to five conditions that can prove you wrong, proposed from
+  the company's own past. After each report every condition is judged: holding, weakening, broken or no data.
+- **Idea Journal** is a new page: all ideas with price and value then and now, their conditions, the next report, lessons of closed ideas,
+  save and load as a file. The Passport shows your idea too.
+- **Reports and News, After the Report**: what any of the last eight reports brought, in nine parts: results against forecasts, changes that are
+  unusual for the company, promises, red flags, SEC documents, our value, broker targets, reaction of the price, your idea.
+- **Reports and News, Events**: SEC documents of the company with a filter by weight.
+- **Home, What is new**: what changed at the companies you watch since the last check, most important first; a click opens the place. Next to
+  it the reports of the next four weeks and the state of your ideas. Checked on opening after 24 hours or by button.
+- Fair values, ratings and labels do not change.
+
+## Company passport (2026-12-27)
+- **Passport** is the new first section of Company Analysis: fair value, a ruler with the price and the broker targets, what the price
+  needs, rating, red flags, opinions, reports, strongest and weakest metrics on one screen of 1440x900. A click on a title opens
+  the section; the figures are the same there.
+- The company header is shorter: the date of the data stands next to the sector.
+
+## Red flags by year (2026-12-27)
+- **Risk, Red Flags**: 29 checks of debt, liquidity, profit, quality of earnings, dilution, documents, market and price, with
+  exceptions for banks, real estate, utilities, shops, raw materials and biotech. One column per fiscal year, up to ten with SEC
+  data; a click on a cell shows the figure, the rule and the source.
+- **Valuation, Summary** and **Sector Model**: a note "Possible value trap" when the price is below the model value and there are at
+  least two serious flags or three years of falling revenue. Fair values, ratings and labels do not change.
+- **Risk** has five tabs: Red Flags, Financial Health, Stress Tests, Market Risk, Crises and Economy.
+
+## Agreement of methods (2026-12-27)
+- **Valuation, Summary** and **Sector Model**, valuation report: a badge next to the fair value tells whether the methods agree, differ or
+  argue, and how far such values were from later prices in the sector. Fair values do not change.
+
+## How long growth must last (2026-12-27)
+- **Valuation, Expectations**: how many years growth must last before the value reaches the price, at our rate, at the past rate of the
+  company, at the rate analysts expect and at 10%, with the share of companies that kept that pace for 10 years.
+- Real estate trusts are explained by the price per dollar of FFO and by the cap rate instead of the cash flow model, with FFO per share
+  by year. Fair values do not change.
+
+## Known investors, insiders and funds (2026-12-27)
+- **Opinions, Investors**: shares of the company held by 20 known investors (SEC form 13F) with the weight in their portfolio, the change
+  to the last quarter and up to 12 quarters of history; owners above 5% with the age of their statement. The list can be edited.
+- **Opinions, Insiders and Funds**: trades of directors straight from SEC Form 4, purchases and own sales apart from sales under a plan;
+  short positions; largest funds and institutions. The Finnhub key is no longer needed for it.
+- **Opinions, Letters and Documents**: own entries with a link, a PDF, a target and notes, kept on this computer; a target appears in the
+  overall picture as "Added by me". Links to public letters of 12 funds and companies.
+- **Opinions, Company Outlook**: what the company forecasts in its last results release, as short quotes, and "Promised and delivered":
+  its earlier ranges for revenue and earnings per share against the reported figures.
+- After a refusal by SEC the application pauses for ten minutes and names the reports that are missing.
+
+## What brokers think (2026-12-27)
+- **Opinions** starts with **Overall Picture**: price, our value with its usual miss and every current broker target on one scale,
+  and "Where we differ and why" with the parts that can be calculated (time, growth).
+- **Brokers** lists the last target of every firm with its change, the distance to the price and to our value, and how far earlier
+  targets of that firm on this company missed. Below: targets and price over five years, changes of the estimates.
+
+## Price forecasts in the background (2026-12-26)
+- **Forecasting** is the last page of the menu, and its price models are the last tab, **Experimental: price models**.
+- After a run the page says whether the models were closer to the real price than "the price does not change" on past periods they
+  did not see. It replaces the backtest of a single period.
+
+## What the price expects (2026-12-26)
+- New tab **Valuation, Expectations**: the revenue growth and margin at which our model gives exactly the market price; for banks and
+  insurers the return on equity, for regulated utilities the growth of their assets. The fair value does not change.
+- Next to it: the growth of the company so far, the estimate of analysts, and how many companies of the same size grew that fast.
+- Fixed: the ten-year history from SEC filings lost years when a company changed the tag of its revenue (Apple and Microsoft among
+  others, 20 of 30 large companies checked, now 4 with a gap in the earliest years).
+
+## Value history (2026-12-26)
+- The app stores price, fair value, range, label and confidence of a company once a day when you open it. New tab **Valuation,
+  History** shows them as a chart and a table and marks the day the method changed.
+- Market Screener: **Value the S&P 500** does the same for every member, with stop and resume; **What changed** compares any two dates.
+
+## Price against the model (2026-12-26)
+- The label of a valuation now says where the price stands: **Far below, Below, Close to, Above, Far above model value**. The bands,
+  the colours and the values did not change. Buy, Hold and Sell are shown only as words of brokers.
+- Next to it: a guide for 3-5 years, and a note when the gap is smaller than the usual miss of the model in the sector.
+- Reports and exports: the column "Recommendation" is now "Price vs model".
+
+## Sections of Company Analysis (2026-12-26)
+- New layout: **Overview, Business, Financials, Valuation, Opinions, Management, Risk, Reports and News, Peers**. Nothing was removed.
+- Only the open section is calculated: a click takes about 0.4 seconds instead of 4. Inputs survive a visit to another section.
+- Tabs have their padding and background back (the styling was written for an older Streamlit).
+- Fair values are frozen by a test: new features may not move them.
+
+## Value adjustments (2026-12-26)
+- Valuation: tab **Adjustments** - the fair value after pension deficits, clean-up, legal claims and disputed taxes (filled in from SEC
+  annual reports, editable), and the highest takeover premium that value covers. A what-if: the fair value does not change.
+
+## Similar companies (2026-12-26)
+- Market Screener: tab **Similar companies** - groups of companies with similar numbers inside a sector, described in words, and
+  the ten closest companies to any one. Changes no fair value or rating.
+
+## Excel model, past crises, report library (2026-12-23)
+- Reports: **Save to library** keeps the finished files on this computer; saved reports can be downloaded again or deleted.
+- DCF tab: **download as Excel with formulas** - your current inputs, the forecast and the sensitivity grid recalculate in Excel.
+- Risk tab: **results in past crises** - revenue, profit, cash flow and dividends in 2008-2009, 2020-2021 and 2022-2023
+  against the year before, from SEC annual reports.
+
 ## Links with the economy and peers (2026-12-23)
 - Risk tab: **sensitivity to the economy** - how the share moved with real rates, expected inflation, oil and the dollar.
 - Peer Comparison: **correlation** of weekly returns, the peer that moves most alike and the most independent one.

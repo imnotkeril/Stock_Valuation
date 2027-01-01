@@ -6,10 +6,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.models.performance_ratios import performance_ratios, sortino_ratio
+from StockAnalysisSystem.tests.app_driver import open_company
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 
@@ -102,11 +101,7 @@ def test_too_short_history_is_empty():
 
 
 def test_risk_tab_shows_ratios_without_warnings():
-    at = AppTest.from_file(MAIN, default_timeout=600)
-    at.run()
-    at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.COMPANY_ANALYSIS).run()
-    at.sidebar.selectbox(key="ca_popular").set_value("AAPL").run()
-    at.sidebar.button(key="ca_analyze").click().run()
+    at = open_company("AAPL", "Risk", "Market Risk")
     assert not at.exception, [e.value for e in at.exception]
     assert not at.warning, [w.value for w in at.warning]
     labels = {m.label for m in at.metric}

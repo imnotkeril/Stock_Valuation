@@ -4,12 +4,11 @@ import inspect
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.pages.company_analysis import risk
 from StockAnalysisSystem.src.pages.screening import valuation_filter as vf
 from StockAnalysisSystem.src.valuation import capital
+from StockAnalysisSystem.tests.app_driver import open_company
 
 MAIN = str(Path(__file__).resolve().parents[1] / "src" / "main.py")
 
@@ -49,11 +48,7 @@ def test_r03_zero_weight_methods_stay_out_of_the_range():
 
 def test_r04_apv_cost_of_debt_slider_survives_a_high_risk_free_rate(monkeypatch):
     monkeypatch.setenv("STOCK_ANALYSIS_RISK_FREE_RATE", "12")
-    at = AppTest.from_file(MAIN, default_timeout=600)
-    at.run()
-    at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.COMPANY_ANALYSIS).run()
-    at.sidebar.selectbox(key="ca_popular").set_value("AAPL").run()
-    at.sidebar.button(key="ca_analyze").click().run()
+    at = open_company("AAPL", "Valuation", "Models", "APV")
     assert not at.exception, [e.value for e in at.exception]
     kd = at.slider(key="val_apv_kd")
     assert kd.max >= 20.0 and kd.value >= 12.5

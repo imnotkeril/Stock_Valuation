@@ -1,17 +1,16 @@
-"""Rating and analyst consensus sections of the company Overview tab (SPEC AC27.1-27.2)."""
+"""Rating section of the company Overview tab (SPEC AC27.1)."""
 
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from StockAnalysisSystem.src.config import COLORS, VIZ_SETTINGS
+from StockAnalysisSystem.src.config import COLORS
 from StockAnalysisSystem.src.pages.company_analysis.charts import show_chart, style_figure
-from StockAnalysisSystem.src.pages.company_analysis.page_helpers import fmt_pct, fmt_price
 from StockAnalysisSystem.src.pages.screening.market_screener import load_scorecard, metric_label
 from StockAnalysisSystem.src.scoring.metrics import METRIC_INFO
 from StockAnalysisSystem.src.scoring.scorecard import (
@@ -23,8 +22,7 @@ from StockAnalysisSystem.src.scoring.scorecard import (
     percentile,
 )
 from StockAnalysisSystem.src.universe.store import UniverseStore
-from StockAnalysisSystem.src.utils import consensus
-from StockAnalysisSystem.src.utils.data_loader import DataLoader, provider_symbol
+from StockAnalysisSystem.src.utils.data_loader import provider_symbol
 from StockAnalysisSystem.src.utils.financial_data import to_float
 
 logger = logging.getLogger(__name__)
@@ -53,6 +51,16 @@ def rated_symbol(ticker: str, cards: pd.DataFrame) -> Optional[str]:
         return None
     other = _share_class_map(str(store.path), store.path.stat().st_mtime).get(symbol)
     return other if other in cards.index else None
+
+
+def find_rating(ticker: str) -> Tuple[pd.DataFrame, Optional[str], str]:
+    """The scorecard, the row of ``ticker`` in it, and why there is none (empty when there is one)."""
+    cards = load_scorecard()
+    if cards.empty:
+        return cards, None, "Ratings need the company universe. Open Market Screener and download it once."
+    symbol = rated_symbol(ticker, cards)
+    missing = f"{ticker} is not in the rated universe: US-listed companies with a market cap of $300M or more."
+    return cards, symbol, "" if symbol else missing
 
 
 def metric_table(cards: pd.DataFrame, symbol: str) -> pd.DataFrame:
@@ -90,14 +98,12 @@ def block_figure(row: pd.Series) -> go.Figure:
 def render_rating(ticker: str) -> None:
     """Rating, block scores and the metrics behind them, from the universe snapshot."""
     st.subheader("Company rating")
-    cards = load_scorecard()
+    cards, symbol, problem = find_rating(ticker)
     if cards.empty:
-        st.info("Ratings need the company universe. Open Market Screener and download it once.",
-                icon=":material/info:")
+        st.info(problem, icon=":material/info:")
         return
-    symbol = rated_symbol(ticker, cards)
     if symbol is None:
-        st.caption(f"{ticker} is not in the rated universe: US-listed companies with a market cap of $300M or more.")
+        st.caption(problem)
         return
     row = cards.loc[symbol]
     as_of = cards.attrs.get("as_of")
@@ -125,55 +131,3 @@ def render_rating(ticker: str) -> None:
                    "one in sectors with fewer than 20 values.")
     st.caption(f"Data as of {as_of}, annual report of {row['fiscal_year_end'] or 'n/a'}. The rating compares companies "
                "with each other and does not enter the fair value.")
-
-
-def target_figure(summary: Dict[str, Any]) -> go.Figure:
-    """Range of analyst targets on one price axis with the price, the mean target and our fair value."""
-    targets = summary["targets"]
-    fig = go.Figure()
-    if targets["low"] is not None and targets["high"] is not None:
-        fig.add_trace(go.Scatter(x=[targets["low"], targets["high"]], y=[0, 0], mode="lines", showlegend=False,
-                                 line={"color": "#6b6b6b", "width": 6}, hoverinfo="skip"))
-        for label, value, side in (("low", targets["low"], "right"), ("high", targets["high"], "left")):
-            fig.add_annotation(x=value, y=0, text=f"{label} {fmt_price(value)}", showarrow=False, yshift=-22,
-                               xanchor="left" if side == "right" else "right")
-    for name, value, color, shape in (("Price", summary["price"], VIZ_SETTINGS["text_color"], "line-ns-open"),
-                                      ("Mean analyst target", targets["mean"], COLORS["info"], "circle"),
-                                      ("Our fair value", summary["fair_value"], COLORS["primary"], "diamond")):
-        if value:
-            fig.add_trace(go.Scatter(x=[value], y=[0], mode="markers", name=f"{name} {fmt_price(value)}",
-                                     marker={"color": color, "size": 24 if name == "Price" else 14, "symbol": shape,
-                                             "line": {"width": 3 if name == "Price" else 1, "color": color}},
-                                     hovertemplate=f"{name}: {fmt_price(value)}<extra></extra>"))
-    style_figure(fig, height=190, hovermode="closest")
-    fig.update_yaxes(visible=False, range=[-1, 1])
-    fig.update_xaxes(tickprefix="$", showgrid=False)
-    return fig
-
-
-def render_consensus(ticker: str, price: Optional[float], fair_value: Optional[float]) -> None:
-    """Analyst targets and ratings next to the model's fair value."""
-    st.subheader("Analyst consensus")
-    summary = consensus.summarize(DataLoader().get_company_extras(ticker).get("analyst"), price, fair_value)
-    if not summary:
-        st.caption(f"No analyst targets or ratings are available for {ticker}.")
-        return
-    columns = st.columns(4)
-    columns[0].metric("Mean target", fmt_price(summary["targets"]["mean"]),
-                      delta=None if summary["target_upside"] is None
-                      else f"{fmt_pct(summary['target_upside'], signed=True)} to price", delta_color="off")
-    columns[1].metric("Our fair value", fmt_price(fair_value),
-                      delta=None if summary["fair_value_upside"] is None
-                      else f"{fmt_pct(summary['fair_value_upside'], signed=True)} to price", delta_color="off")
-    columns[2].metric("Mean rating", summary["rating"] or "N/A",
-                      help=f"{summary['rating_mean']:.1f} on a scale from 1 (strong buy) to 5 (strong sell)."
-                      if summary["rating_mean"] else None)
-    columns[3].metric("Analysts", summary["analysts"] or "N/A")
-    if any(summary["targets"].values()):
-        show_chart(target_figure(summary), key=f"{KEY}targets")
-    if summary["counts"]:
-        st.markdown("Ratings: " + ", ".join(f"{label} **{n}**" for label, n in summary["counts"].items()) + ".")
-    if summary["thin"]:
-        st.warning(f"Only {summary['analysts']} analysts cover {ticker}: the average depends on single opinions.")
-    st.caption("External opinion collected by Yahoo Finance. Targets usually look 12 months ahead, tend to be "
-               "optimistic and follow the price. They are not used in our fair value or rating.")
