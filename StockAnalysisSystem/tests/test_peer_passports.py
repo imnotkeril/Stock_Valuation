@@ -8,7 +8,9 @@ from StockAnalysisSystem.src import navigation as nav
 from StockAnalysisSystem.src.models import red_flags as rf
 from StockAnalysisSystem.src.pages.company_analysis.passport import Block
 from StockAnalysisSystem.src.pages.comparison import peer_passports as pp
+from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.tests.app_driver import MAIN
+from StockAnalysisSystem.tests.test_market_screener import snapshot  # noqa: F401 - fixture
 
 
 # ---------------------------------------------------------------------------
@@ -99,6 +101,18 @@ def test_history_leaves_out_what_can_not_be_indexed():
     table, start, left_out = pp.indexed({"A": years(2018, [50, 100]), "B": years(2018, [10, 20], margin=-0.2), "C": years(2018, [], 0.1)}, pp.MARGIN)
     assert list(table) == ["A"] and start == 2018 and left_out == ["B", "C"]
     assert pp.indexed({"B": years(2018, [10, 20], margin=-0.2)}, pp.MARGIN)[1] is None
+
+
+def test_similar_companies_follow_an_update_of_the_universe(snapshot):  # noqa: F811
+    """The list asked for before the first download must not stay empty after it."""
+    def save(day, rows):
+        rows.index.name = "symbol"
+        UniverseStore().save_snapshot(day, rows.reset_index().to_dict("records"))
+
+    save("2026-12-21", snapshot.drop(index="T0"))
+    assert pp.similar_by_figures("T0") == []
+    save("2026-12-22", snapshot)
+    assert len(pp.similar_by_figures("T0")) == 5
 
 
 def test_january_year_end_belongs_to_the_year_before():

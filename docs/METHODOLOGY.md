@@ -760,7 +760,35 @@ statements run.
 - **The same in both**: the smaller of the two weights of every company, added up.
 - Rating and our value are today's and not those of the quarter. Another share class (GOOG) takes what is known of the company.
 
-None of 9.24-9.41 changes a fair value, a rating or a label.
+### 9.42 Documents (`pages/dossier.py`, `pages/report_templates.py`)
+- Dossier, passport, note, comparison and sector report call the functions behind the pages and calculate nothing of their own, so a document
+  cannot differ from the page of the same day. Each table and chart carries its source and date; a part that fails says so and the rest goes on.
+- **Reasons for and against** are fixed rules in a fixed order, three of each at most: the gap between price and value when it is larger than the usual miss of the
+  sector; serious red flags; growth the price needs when fewer than 10% of companies of this size managed it; return on capital above its cost in at least 80% (for) or at
+  most 40% (against) of the years known; one product with more than half of the revenue; revenue falling for two years or more; the strongest and weakest metrics;
+  investment styles that fit. The limits are rules of thumb and were not tested on history. Fewer reasons found are said and not filled up.
+- Earnings per share of past years are on today's share basis, after later splits.
+
+### 9.43 Company workbook (`pages/company_workbook.py`, `utils/sheet_math.py`)
+- Each formula is written together with the value the program gets for it. Recalculated in Microsoft Excel 16 on 2027-01-02 for AAPL, JPM, XOM, PLD, FIG and MSFT:
+  5,316 formulas, no error and no different value, also after inputs were changed.
+- **Statements**: figures tagged in the annual reports, else those of Yahoo Finance, which are marked.
+- **Forecast**: revenue growth starts at the rate of our model (else the three-year average between -5% and 25%) and slows evenly to the growth after the
+  forecast; the margin moves evenly to the one our model expects at the end. Interest, tax, depreciation, investment, payouts and stock compensation start
+  from the last year or from the average of three. Interest is counted on the borrowings at the start of the year, so nothing refers to itself.
+- **What closes the balance**: cash. When it falls below its least share of revenue (the last one, 5% at most), the company borrows the difference.
+- The cash flow of the three statements is set against that of the DCF sheet. The two rest on different assumptions, so a difference is normal and is shown.
+- Banks and insurers: excess return on equity instead of a cash flow model, because their debt is raw material and not financing.
+
+### 9.44 Calculation behind a figure (`utils/provenance.py`)
+- 51 figures. The words, the numbers and the result come from one expression. The button appears only when this result equals the figure on the page.
+- **Concept and report**: the first annual report that has the same figure within 0.5%, under one of the usual concepts or as the sum of two of them.
+  When only another figure is tagged, the window shows it as different. Quotes and totals that reports do not tag have no concept.
+
+### 9.45 Learning mode (`learning.py`, `data/reference/learning.json`)
+- Fixed texts, the same for every company; they know nothing of its figures. Tests check that every section has one and that none promises or advises.
+
+None of 9.24-9.45 changes a fair value, a rating or a label.
 
 ## 10. Known biases and open items
 

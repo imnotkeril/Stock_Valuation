@@ -2,6 +2,18 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Reports (2027-01-02)
+- **Reports, Dossier**: everything about one company in ten chapters, and **Passport** on two pages, as PDF, PowerPoint or HTML. Every table and
+  chart has its source and date; conclusions with reasons for and against are drafted by rules and can be edited.
+- **Reports, Note**: what one of the last eight reports changed. **Comparison** (two to six companies) and **Sector** are new documents and replace the old ones.
+- **Reports, Workbook**: one company in Excel with live formulas and no macros: ten years of statements, ratios, a forecast of three linked
+  statements, the cash flow model, similar companies, three scenarios and checks.
+- **How** next to ratios and metrics opens the calculation: formula, inputs, period, line of the annual report and a link to the filing.
+- **Learning mode** in the sidebar: three plain sentences at the start of every page and section. Off by default.
+- Fixed: earnings per share of the ten-year history are on today's share basis, so a split no longer looks like a fall; a total of all sales is no
+  longer named as a product a company depends on; the list of similar companies appears right after the first download of the universe.
+- Fair values, ratings and labels do not change.
+
 ## Sectors and market (2027-01-01)
 - **Sector Analysis, Sector guide**: how each of the 13 groups of companies earns, the figures that matter there, leaders and laggards, a chart of any two figures.
 - **Business, Industry Metrics**: the same figures for one company by year and against the sector; what no service has can be typed in with its source.

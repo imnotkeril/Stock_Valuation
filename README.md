@@ -70,7 +70,8 @@ Pages call the valuation factory and the analysis models; all market data goes t
 | **Screening** | Market Screener over about 3500 US companies by rating, profile and metric, with a market map, investment styles and conditions over 3-10 years; portfolios of known investors from form 13F; up to six companies side by side; ratio-based stock screener with presets and saved templates, and a valuation filter for under- and over-valued stocks |
 | **Forecasting** | Forecasts of company figures, bull/base/bear scenarios, FRED macro indicators; price models (ARIMA, exponential smoothing, machine learning, neural network) as an experiment, measured against "the price does not change" |
 | **Macro context** | Yield curve, New York Fed recession probability, growth / inflation phase; context only, never an input of a valuation |
-| **Reports** | Company, valuation, comparison and sector reports as PDF, PowerPoint, Excel, CSV, JSON or HTML with interactive charts; choose and order sections, edit conclusions, add logo and colour |
+| **Reports** | Dossier of a company (about 20 pages), passport, note after a report, comparison and sector overview as PDF, PowerPoint, Excel, CSV, JSON or HTML, with source and date under every table; choose and order sections, edit conclusions, add logo and colour; an Excel workbook of a company with live formulas and three linked statements |
+| **Explanations** | The calculation behind a ratio with its inputs and a link to the filing; learning mode with three plain sentences for every section |
 
 ### Sector-specific valuation
 

@@ -32,6 +32,7 @@ from StockAnalysisSystem.src.pages.comparison import sector_guide
 from StockAnalysisSystem.src.scoring.scorecard import BLOCK_LABELS
 from StockAnalysisSystem.src.scoring.similar import closest_companies
 from StockAnalysisSystem.src.scoring.styles import STYLES
+from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import build_financial_data, to_float
 
@@ -347,9 +348,15 @@ def collect(tickers: Sequence[str]) -> Tuple[Dict[str, Dict[str, Any]], List[str
     return found, failed
 
 
-@st.cache_data(ttl=3600, show_spinner=False, max_entries=20)
 def similar_by_figures(ticker: str, count: int = 5) -> List[Tuple[str, str]]:
     """Symbol and name of the companies of the sector with the closest figures; empty without the universe."""
+    path = UniverseStore().path
+    return _similar(str(path), path.stat().st_mtime, ticker, count) if path.exists() else []
+
+
+@st.cache_data(show_spinner=False, max_entries=20)
+def _similar(path: str, modified: float, ticker: str, count: int) -> List[Tuple[str, str]]:
+    """``modified`` invalidates the cache after an update of the universe."""
     cards, symbol, _ = find_rating(ticker)
     if symbol is None:
         return []

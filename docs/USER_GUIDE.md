@@ -53,6 +53,9 @@ P/E. Prices are as of the date shown under the header.
 
 ## 4. Pages
 
+**Learning mode** is a switch under the list of pages. With it on, every page and every section of a company begins with three plain
+sentences: what it is, what is good, where it misleads. It is off when you open the app and changes nothing else.
+
 ### Home
 Feature overview, company search, quick-start tickers (one per sector) and a sector ETF snapshot.
 - **Market line**: S&P 500, Nasdaq, VIX, 10-year Treasury yield and oil, latest price and change.
@@ -216,6 +219,13 @@ price per dollar of FFO and cap rate for real estate trusts.
 - **Fill in claims from SEC EDGAR** lists pension deficits, site clean-up, legal claims and disputed taxes from the last annual
   report. Change amounts and probabilities, delete rows or add your own claims and assets.
 - **Control premium** shows an offer above the market price and the highest premium that the adjusted value covers.
+
+#### How: the calculation behind a figure
+**How** next to a ratio (Overview, and Financials, Ratios) or under a metric of the three statements opens the calculation: the formula in words, the same
+with numbers, and every input with its period, the name of the line in the annual report, and a link to the first report that has this figure.
+- Links to reports need `SEC_EDGAR_USER_AGENT`. Without it the formula and the inputs are still there.
+- The figures come from Yahoo Finance, which sorts some lines in its own way. When the report gives another figure, the window shows both.
+- There is no button where the page shows a figure of another source than the calculation.
 
 #### Financials: returns on capital, debt, stability
 - **Returns on Capital**: operating profit after tax per dollar of debt and equity in the business, by year. Green years earned more than the
@@ -394,10 +404,36 @@ price does not change", tested on up to six past periods the models did not see.
 rating or a report.
 
 ### Reports
+Choose a type, a company or sector, and click **Generate**.
+
+| Type | What you get |
+|---|---|
+| Dossier | Everything about one company in ten chapters, about 20 pages: main page, business, industry, ten years of finances, management, valuation, opinions, risks, what would break your idea, sources |
+| Passport | One company on two pages |
+| Note | What one of the last eight reports changed, 2-4 pages |
+| Comparison | Two to six companies side by side, 4-8 pages |
+| Sector | One sector on 6-12 pages: how it earns, its metrics, leaders and laggards, the largest companies |
+| Workbook | One company in Excel with live formulas; see below |
+| Company, Valuation | The shorter reports with the sections you switch on |
+
+- **Dossier, Read the filings** loads segments, new risks, documents and known investors; the first time takes a minute or two. Without it these
+  parts say "No data", unless they were read before.
+- Under every table and chart of the dossier, passport, note, comparison and sector report stand its source and date. A part without data says why.
+- The **conclusions** are written by fixed rules from the figures of the document: value, what the price needs, up to three reasons for and
+  three against. They are a draft: edit them under **Customise** before you show the document to anybody.
+
+**Workbook.** An Excel file without macros. Begin with the sheet Contents.
+- Ten years of statements with a link to each report, ratios, a forecast of income statement, balance sheet and cash flow that fit together, the cash
+  flow model of the DCF tab, similar companies, and three scenarios. Banks and insurers get a model of return on equity and a short forecast instead.
+- Blue cells are inputs: change one and everything after it recalculates. The notes at the right say where a first value comes from.
+- The sheet **Checks** says whether the balance sheet closes in every year and whether the file still equals the app. After you change an input the
+  second kind of check differs, as it should.
+- The forecast is a starting point for your own figures and not our opinion. It does not enter the fair value.
+
 **Save to library** keeps a finished report with its date. **Saved reports** at the bottom of the page downloads the original
 files again or deletes them.
 
-Company, valuation, comparison and sector reports as **PDF, PowerPoint, Excel, CSV, JSON** or **HTML** downloads. PDF,
+All types except the workbook download as **PDF, PowerPoint, Excel, CSV, JSON** or **HTML**. PDF,
 PowerPoint and Excel are offered when their packages are installed (`fpdf2`, `python-pptx`, `openpyxl`). The HTML file is
 self-contained and opens in any browser. Every report carries the research-only disclaimer.
 
