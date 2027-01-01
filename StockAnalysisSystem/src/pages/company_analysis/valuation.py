@@ -232,6 +232,49 @@ def _dcf_defaults(sector: str, fcf: pd.Series, components: Optional[Dict[str, An
     }
 
 
+def _dcf_claims(financial_data: Dict[str, Any], sector: str) -> float:
+    """Minority interest and preferred stock less investments that operating profit does not contain."""
+    balance = get_statement(financial_data, "balance_sheet")
+    return (max(get_latest(balance, "minority_interest") or 0.0, 0.0)
+            + max(get_latest(balance, "preferred_stock") or 0.0, 0.0)
+            - non_operating_investments(balance, sector))
+
+
+def default_dcf(financial_data: Dict[str, Any], company_info: Dict[str, Any],
+                snapshot: Dict[str, Optional[float]]) -> Dict[str, Any]:
+    """
+    The DCF tab with nothing changed: ``inputs`` of ``dcf_workbook.add_dcf`` and the figures they are made of, or the
+    reason in ``problem``.
+    """
+    sector, cash_flow = canonical_sector(company_info, financial_data), get_statement(financial_data, "cash_flow")
+    income = get_statement(financial_data, "income_statement")
+    components = _shared_capital(financial_data, sector)
+    fcf = unlevered_fcf_history(cash_flow, income, components["tax_rate"])
+    found: Dict[str, Any] = {"components": components}
+    if fcf.empty:
+        return {**found, "problem": "Free cash flow history is unavailable."}
+    sbc = item_series(cash_flow, "stock_based_compensation")
+    defaults = _dcf_defaults(sector, fcf, components)
+    base, sbc_used = dcf_starting_cash_flow(fcf, sbc, 1, bool(get_latest(cash_flow, "stock_based_compensation")))
+    end, free = fcf.dropna().index[-1], free_cash_flow_series(cash_flow).dropna()
+    interest = item_series(income, "interest_expense").abs().reindex([end]).fillna(0.0).iloc[0]
+    # the sliders round these three
+    discount, terminal, growth = (round(defaults[key] * 100, digits) / 100
+                                  for key, digits in (("discount_rate", 2), ("terminal_growth", 2), ("growth", 1)))
+    found["parts"] = {"end": end, "free_cash_flow": float(free.iloc[-1]), "interest": float(interest),
+                      "tax_rate": components["tax_rate"], "stock_based_compensation": sbc_used,
+                      "debt": snapshot.get("total_debt") or 0.0, "cash": snapshot.get("cash") or 0.0}
+    found["inputs"] = dict(
+        base_fcf=base, growth=growth, discount_rate=discount, terminal_growth=terminal, years=defaults["forecast_years"],
+        fade=True, elapsed=elapsed_since_report(income), net_debt=snapshot.get("net_debt") or 0.0,
+        other_claims=_dcf_claims(financial_data, sector), shares=snapshot.get("shares"), price=snapshot.get("price"))
+    found["problem"] = (
+        "Free cash flow of the last year less stock compensation is negative, so a cash flow model on it has no value."
+        if base <= 0 else "The number of shares is unavailable." if not snapshot.get("shares")
+        else "The discount rate is not above the growth after the forecast." if discount <= terminal else "")
+    return found
+
+
 def _render_dcf(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
                 snapshot: Dict[str, Optional[float]]) -> None:
     st.subheader("Discounted cash flow")
@@ -285,10 +328,7 @@ def _render_dcf(ticker: str, financial_data: Dict[str, Any], company_info: Dict[
         st.warning(f"Terminal growth {terminal:.2%} is above the risk-free rate "
                    f"{components['risk_free_rate']:.2%}: stable growth should not exceed nominal economic "
                    "growth (the models cap it at the risk-free rate).")
-    balance = get_statement(financial_data, "balance_sheet")
-    other_claims = (max(get_latest(balance, "minority_interest") or 0.0, 0.0)
-                    + max(get_latest(balance, "preferred_stock") or 0.0, 0.0)
-                    - non_operating_investments(balance, sector))
+    other_claims = _dcf_claims(financial_data, sector)
     net_debt = (snapshot.get("net_debt") or 0.0) + other_claims
     elapsed = elapsed_since_report(get_statement(financial_data, "income_statement"))
     shares = snapshot.get("shares")

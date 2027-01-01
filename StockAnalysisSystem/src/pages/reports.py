@@ -26,7 +26,12 @@ from StockAnalysisSystem.src.industry.universe import UNIVERSE, lookup_company
 from StockAnalysisSystem.src.models import report_review
 from StockAnalysisSystem.src.models.scenarios import CASES, weighted
 from StockAnalysisSystem.src.navigation import get_active_ticker
-from StockAnalysisSystem.src.pages import dossier, report_builder, report_templates
+from StockAnalysisSystem.src.pages import (
+    company_workbook,
+    dossier,
+    report_builder,
+    report_templates,
+)
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import plain_text
 from StockAnalysisSystem.src.pages.comparison.peer_passports import MAX_COMPANIES
 from StockAnalysisSystem.src.utils import journal, report_layout, report_library
@@ -53,6 +58,8 @@ REPORT_TYPES: Dict[str, str] = {
     "Note": "What one report of a company changed, on two to four pages: results, unusual changes, promises, red flags, our value, the price and brokers.",
     "Comparison": f"Two to {MAX_COMPANIES} companies side by side on four to eight pages: value, rating, red flags, opinions, metrics of the sector, ten years.",
     "Sector": "One sector on six to twelve pages: how it earns, its metrics, leaders and laggards, the largest companies, its fund, what usually goes wrong.",
+    "Workbook": "One company in Excel with live formulas and no macros: ten years of statements, ratios, a forecast of three linked statements, "
+                "the cash flow model, similar companies and three scenarios. Change a cell and everything recalculates.",
     "Company": "Overview, key metrics, price performance, financial statements, ratios, risk and valuation "
                "for one company.",
     "Valuation": "Sector-specific valuation with every method, assumptions, method details and the DCF "
@@ -395,6 +402,40 @@ def _note_form() -> None:
     _render_result("Note", params)
 
 
+def _workbook_form() -> None:
+    ticker = _ticker_input("reports_workbook_ticker")
+    params = {"ticker": ticker}
+    if st.button("Generate workbook", type="primary", key="reports_workbook_generate", disabled=not ticker):
+        with st.spinner("Writing the workbook ..."):
+            try:
+                outcome = {"ticker": ticker, "file": company_workbook.build(company_workbook.load(ticker)), "day": f"{datetime.now():%Y-%m-%d}"}
+            except LookupError as exc:
+                outcome = {"error": str(exc)}
+            except Exception:
+                logger.exception("Workbook of %s not written", ticker)
+                outcome = {"error": "The workbook could not be written because of an unexpected error."}
+        _results()["Workbook"] = {**outcome, "params": params}
+    outcome = _results().get("Workbook")
+    if not outcome:
+        return
+    if outcome["params"] != params:
+        st.info("Showing the last workbook. Click the generate button to apply the current settings.")
+    if outcome.get("error"):
+        st.warning(outcome["error"])
+        return
+    title, name = f"{outcome['ticker']} workbook", f"{outcome['ticker']}_workbook_{outcome['day']}.xlsx"
+    st.success(f"Workbook ready: {outcome['ticker']}")
+    buttons = st.container(horizontal=True)
+    buttons.download_button(EXPORT_FORMATS["excel"].label, data=outcome["file"], file_name=name, mime=EXPORT_FORMATS["excel"].mime,
+                            key="reports_workbook_download", on_click="ignore", icon=":material/download:")
+    if buttons.button("Save to library", key="reports_workbook_save", icon=":material/bookmark_add:",
+                      help="Keeps this file on this computer, as it is now."):
+        report_library.save("Workbook", title, {"excel": outcome["file"]}, {"excel": name})
+        st.toast("Workbook saved to the library.")
+    st.caption("Begin with the sheet Contents. Blue cells are inputs; the sheet Checks says whether the forecast balances. The cash flow model in it is "
+               "the DCF tab with nothing changed, one part of our fair value. For research and education only, not investment advice.")
+
+
 def _company_form() -> None:
     ticker = _ticker_input("reports_company_ticker")
     years = st.select_slider("Price history (years)", options=[1, 2, 3, 5], value=3, key="reports_company_years")
@@ -567,7 +608,7 @@ def run_reports_page() -> None:
     report_type = st.radio("Report type", list(REPORT_TYPES), horizontal=True, key="reports_type")
     st.caption(REPORT_TYPES[report_type])
     forms = {"Dossier": _dossier_form, "Passport": _passport_form, "Note": _note_form, "Comparison": _comparison_form, "Sector": _sector_form,
-             "Company": _company_form, "Valuation": _valuation_form}
+             "Workbook": _workbook_form, "Company": _company_form, "Valuation": _valuation_form}
     try:
         forms[report_type]()
         _render_library()

@@ -3,13 +3,14 @@ Excel workbook of the DCF tab with live formulas (SPEC F45).
 
 The workbook repeats ``page_helpers.dcf_projection`` cell by cell, so a changed input recalculates the
 value in Excel. Every formula also stores the value the app computed, for viewers that do not recalculate.
+The company workbook (``pages/company_workbook.py``) contains the same two sheets.
 """
 
 from __future__ import annotations
 
 from datetime import date
 from io import BytesIO
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 import xlsxwriter
 from xlsxwriter.utility import xl_col_to_name
@@ -21,12 +22,31 @@ DISCOUNT_STEPS = (-0.02, -0.01, 0.0, 0.01, 0.02)
 TERMINAL_STEPS = (-0.01, -0.005, 0.0, 0.005, 0.01)
 DISCLAIMER = "Research and educational tool, not investment advice."
 NOT_AVAILABLE = "n/a"
+#: Label, value, style and formula of an extra input; without a formula the value is an input
+Part = Tuple[str, float, str, Optional[str]]
 
 
-def dcf_workbook(ticker: str, *, base_fcf: float, growth: float, discount_rate: float, terminal_growth: float,
-                 years: int, fade: bool, elapsed: float, net_debt: float, other_claims: float, shares: float,
-                 price: Optional[float]) -> bytes:
-    """Workbook bytes; ``other_claims`` is minority interest + preferred stock - non-operating investments."""
+def dcf_workbook(ticker: str, **inputs: Any) -> bytes:
+    """Workbook bytes; the inputs are those of :func:`add_dcf`."""
+    buffer = BytesIO()
+    book = xlsxwriter.Workbook(buffer, {"in_memory": True})
+    add_dcf(book, book.add_worksheet("DCF"), book.add_worksheet("Sensitivity"), ticker, **inputs)
+    book.close()
+    return buffer.getvalue()
+
+
+def add_dcf(book: Any, sheet: Any, grid: Any, ticker: str, *, base_fcf: float, growth: float, discount_rate: float,
+            terminal_growth: float, years: int, fade: bool, elapsed: float, net_debt: float, other_claims: float,
+            shares: float, price: Optional[float], parts: Sequence[Part] = (),
+            formulas: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
+    """
+    Fill the sheets "DCF" and "Sensitivity" and return the projection of the app.
+
+    Args:
+        other_claims: Minority interest + preferred stock - non-operating investments.
+        parts: Figures the inputs are made of, written from D5 (labels) and G5 (values) down.
+        formulas: Cell of an input (B5 to B14) -> formula that gives its value from ``parts``.
+    """
     claims = net_debt + other_claims
 
     def project(rate: float, terminal: float) -> Optional[Dict[str, Any]]:
@@ -35,8 +55,10 @@ def dcf_workbook(ticker: str, *, base_fcf: float, growth: float, discount_rate: 
     dcf = project(discount_rate, terminal_growth)
     if dcf is None:
         raise ValueError("The DCF inputs do not give a value.")
-    buffer = BytesIO()
-    book = xlsxwriter.Workbook(buffer, {"in_memory": True})
+    for page in (sheet, grid):
+        page.set_landscape()
+        page.set_paper(9)
+        page.fit_to_pages(1, 1)
     title = book.add_format({"bold": True, "font_size": 14})
     bold = book.add_format({"bold": True, "bottom": 1})
     note = book.add_format({"italic": True, "font_color": "#666666"})
@@ -46,7 +68,6 @@ def dcf_workbook(ticker: str, *, base_fcf: float, growth: float, discount_rate: 
              for key, code in styles.items()}
 
     # ------------------------------------------------------------------ DCF sheet
-    sheet = book.add_worksheet("DCF")
     sheet.set_column(0, 0, 46)
     sheet.set_column(1, max(years, 5), 16)
     sheet.write("A1", f"{ticker}: discounted cash flow", title)
@@ -69,8 +90,19 @@ def dcf_workbook(ticker: str, *, base_fcf: float, growth: float, discount_rate: 
         sheet.write(row, 0, label)
         if value is None:
             sheet.write_blank(row, 1, None, entry[style])
+        elif formula := (formulas or {}).get(f"B{row + 1}"):
+            sheet.write_formula(row, 1, f"={formula}", calc[style], value)
         else:
             sheet.write_number(row, 1, value, entry[style])
+
+    if parts:
+        sheet.write("D4", "Where the inputs come from", bold)
+    for row, (label, value, style, formula) in enumerate(parts, start=4):
+        sheet.write(row, 3, label)
+        if formula:
+            sheet.write_formula(row, 6, f"={formula}", calc[style], value)
+        else:
+            sheet.write_number(row, 6, value, entry[style])
 
     last = xl_col_to_name(years)
     sheet.write("A16", "Forecast", bold)
@@ -111,7 +143,6 @@ def dcf_workbook(ticker: str, *, base_fcf: float, growth: float, discount_rate: 
                        "this file: change it in the app and download again.", note)
 
     # ------------------------------------------------------------------ sensitivity sheet
-    grid = book.add_worksheet("Sensitivity")
     grid.set_column(0, 0, 30)
     grid.set_column(1, max(years, 5), 16)
     grid.write("A1", "Value per share: discount rate (across) and terminal growth (down)", title)
@@ -144,5 +175,4 @@ def dcf_workbook(ticker: str, *, base_fcf: float, growth: float, discount_rate: 
                 f"(1+{col}$4)^-DCF!$B$21:${last}$21)+${last}{path_row}*(1+$A{row})/({col}$4-$A{row})"
                 f'*(1+{col}$4)^-({years}-0.5-DCF!$B$10)-DCF!$B$11-DCF!$B$12)/DCF!$B$13,"{NOT_AVAILABLE}")',
                 calc["price"], point["value_per_share"] if point else NOT_AVAILABLE)
-    book.close()
-    return buffer.getvalue()
+    return dcf
