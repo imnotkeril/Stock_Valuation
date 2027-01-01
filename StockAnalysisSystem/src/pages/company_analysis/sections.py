@@ -31,9 +31,13 @@ def render_business(ticker: str, financial_data: Dict[str, Any], company_info: D
 def render_management(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
                       price_data: pd.DataFrame, **_: Any) -> None:
     """What management does with the money of the shareholders."""
+    from StockAnalysisSystem.src.pages.company_analysis.capital_allocation_panel import render_capital_allocation
     from StockAnalysisSystem.src.pages.company_analysis.shareholder import render_company_shareholder
 
-    render_company_shareholder(ticker, financial_data, company_info, price_data)
+    lazy_tabs([
+        ("Dividends and Buybacks", partial(render_company_shareholder, ticker, financial_data, company_info, price_data)),
+        ("Where the Money Goes", partial(render_capital_allocation, ticker, company_info, price_data)),
+    ], "ca_tabs_management")
 
 
 def render_reports_and_news(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
