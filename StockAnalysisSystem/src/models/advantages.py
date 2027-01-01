@@ -6,7 +6,7 @@ future. Context only: nothing here is scored, and figures can not prove a brand 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence
 
 import pandas as pd
 
@@ -155,10 +155,3 @@ def with_gross_profit(facts: pd.DataFrame) -> pd.DataFrame:
     filed = wide["gross_profit"] if "gross_profit" in wide.columns else pd.Series(index=wide.index, dtype=float)
     added = (wide["revenue"] - wide["cost_of_revenue"])[filed.isna()].dropna().rename("value").reset_index()
     return pd.concat([facts, added.assign(item="gross_profit")], ignore_index=True)
-
-
-def ten_years_apart(share: pd.DataFrame) -> Optional[Dict[str, Any]]:
-    """First and last year of the share, for a sentence; None with one year."""
-    if len(share) < 2:
-        return None
-    return {"first": int(share.index[0]), "last": int(share.index[-1]), "then": float(share["share"].iloc[0]), "now": float(share["share"].iloc[-1])}

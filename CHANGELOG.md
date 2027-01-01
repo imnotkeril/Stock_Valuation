@@ -2,6 +2,19 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Depth of a company (2027-01-01)
+- **Business** has three tabs. How It Earns: the way from revenue to net income as a picture, for a year or a quarter, with own lines for
+  banks and insurers. Products and Regions: revenue by segment, product and region over four years, dependence on one of them, orders not
+  delivered yet. Advantages: what a lasting advantage leaves in the figures, against the industry, and room for your own words.
+- **Financials, Returns on Capital**: what every dollar in the business earned by year against what it costs. Under Balance Sheet: when the
+  debt has to be repaid, and the type of financial stability.
+- **Valuation, History**: multiples of today against the company's own 5 and 10 years; by button the price and our value at the end of every
+  year since 2015, from the reports known then.
+- **Valuation, Scenarios**: bear, base and bull case of the cash flow method with your own figures, saved and added to reports.
+- **Management** has three tabs: Dividends and Buybacks; Where the Money Goes (ten years of sources and uses, the price paid for
+  buybacks, new shares, acquisitions); CEO Pay (pay against the return of the shares and net income).
+- Fair values, ratings and labels do not change.
+
 ## Memory: ideas, reports and what is new (2026-12-28)
 - **Journal** is a new section of every company: why you follow it and three to five conditions that can prove you wrong, proposed from
   the company's own past. After each report every condition is judged: holding, weakening, broken or no data.

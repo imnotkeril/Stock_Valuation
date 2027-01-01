@@ -78,11 +78,11 @@ tables) stay while you look at another section. A new company starts from its ow
 |---|---|
 | Passport | The company on one screen; see below |
 | Overview | Price chart with moving averages, key statistics, **company rating**, financial snapshot, key ratios vs. sector, performance vs. sector ETF, technical indicators |
-| Business | What the company does; **products and regions**: revenue by segment, product and region from the last annual report (button) |
-| Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, ratios vs. sector benchmarks with the **A1-A4 / P1-P4 liquidity grouping**, **10-year history** from SEC EDGAR (button) |
-| Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Expectations** (what the price needs), **Adjustments** (what-if), **History** (what the app showed on earlier days) |
+| Business | **How It Earns** (what the company does, the way from revenue to net income), **Products and Regions** (revenue by segment, product and region, by button; orders not delivered yet), **Advantages** (their traces in the figures, your own words); see below |
+| Financials | Income statement, balance sheet, cash flow, margins, growth, common-size statements, ratios vs. sector benchmarks with the **A1-A4 / P1-P4 liquidity grouping**, **10-year history** from SEC EDGAR (button), **Returns on Capital** by year; Balance Sheet also shows when the debt has to be repaid and the type of financial stability |
+| Valuation | **Summary** (weighted fair value), **Models** (DCF, APV, Relative, Asset-Based with liquidation value, Sector Model, Precedents), **Expectations** (what the price needs), **Scenarios** (bear, base, bull), **Adjustments** (what-if), **History** (multiples against the own past, our value by year, what the app showed on earlier days) |
 | Opinions | What others think: **Overall Picture** (everyone on one price scale, where we differ), **Brokers** (targets firm by firm with their record), **Investors** (known investors from form 13F, owners above 5%), **Insiders and Funds** (trades of directors, short positions, largest funds), **Company Outlook** (forecasts of the company and how earlier ones came out), **Letters and Documents** (your own entries, public letters of funds); the SEC parts need `SEC_EDGAR_USER_AGENT` |
-| Management | Dividend history, years of increases, payout from earnings and free cash flow, buybacks, effect of the share count on EPS, simple five-year **dividend projection** |
+| Management | **Dividends and Buybacks** (history, years of increases, payout, effect of the share count on EPS, simple five-year dividend projection), **Where the Money Goes** (sources and uses of cash over ten years), **CEO Pay** (pay against results) |
 | Risk | **Red Flags** (checks by fiscal year), **Financial Health** (score, Altman Z / Springate / Zmijewski, earnings quality, productivity, liquidity and solvency vs. sector), **Stress Tests** (revenue stress test, macro shocks, 2008 / 2020 / 2022, sensitivity by button), **Market Risk** with the risk-adjusted ratios, **Crises and Economy** (results in past crises, sensitivity to the economy) |
 | Reports and News | **After the Report** (what a report brought), **Events** (SEC documents by weight), **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
 | Journal | Your idea about the company and the conditions that can prove you wrong; see below |
@@ -102,6 +102,23 @@ The first section of every company. Each title opens the section the figures com
 - **Reports**: the last report against the estimate, the move of the price, the next date (an estimate).
 - **My idea**: the state of your conditions, or a way to write the first idea.
 
+#### Business: how it earns, products, advantages
+- **How It Earns** draws the income statement as a flow. Every step closes, so the parts add up to the net income reported. Choose the last
+  fiscal year or quarter, amounts or percent of revenue. When a step ended in a loss, the picture shows all money in against all money out.
+- **Products and Regions**: click **Read the last two annual reports**. Up to four years, growth, and a note when one line brings more than
+  half of the revenue. **Orders not delivered yet** appear only when the company reports them.
+- **Advantages** lists traces a lasting advantage leaves: years with a return above the cost of capital, steady margins, results in bad years,
+  spending on research and plants, and the share in the revenue of its industry. They do not prove an advantage. The share counts only
+  companies that are listed today and file with SEC in dollars, so it is not the share of the world market.
+- **In your own words** is kept on this computer and goes into the company report, marked as the opinion of the author.
+
+#### Management: where the money goes, pay
+Needs `SEC_EDGAR_USER_AGENT`.
+- **Where the Money Goes**: what came in and what it was used for by fiscal year; the parts add up to the change of cash. Below it the average
+  price paid for buybacks, new shares against bought ones, and what acquisitions cost. A year whose figures do not fit together has no price.
+- **CEO Pay**: pay awarded and "actually paid" (an SEC formula, not money received) next to $100 in the shares, $100 in the peer group and net
+  income, up to five years. Young companies and some foreign ones do not publish this table; the page then says so.
+
 #### Reading the Valuation summary
 - **Fair value** is the weighted average of the methods that ran, for the default method weights of the
   company's sector. Methods that cannot be computed are left out and listed.
@@ -120,7 +137,16 @@ The first section of every company. Each title opens the section the figures com
   test half of the values were further away than the range shown. The label compares price and model value; it is not
   a forecast.
 
+#### Scenarios tab
+- The **base** case is our own model with nothing changed, so it equals the cash flow value on the page. **Bear** and **bull** start from the
+  weaker and the better quarter of the company's own past years.
+- Change any figure; the value follows. Banks use return on equity, growth, payout and cost of equity instead of margins.
+- Saved scenarios stay on this computer and can go into the company and valuation reports. They never change the fair value.
+
 #### History tab
+- **Against its own past**: today's multiples on the scale of the last 5 and 10 years, each week with the figures known in that week.
+- **Our value by year** (button): price and fair value at each year end since 2015, by today's method from reports filed before that day. The
+  application did not publish these values then, and the method is today's, so they carry some hindsight.
 - Price, fair value, range, label and confidence are stored once a day when you open a company with complete annual
   statements. Days you did not open it stay empty: nothing is filled in afterwards.
 - A dotted line marks the day the valuation method changed, so a jump there is ours and not the company's.
@@ -187,6 +213,13 @@ price per dollar of FFO and cap rate for real estate trusts.
 - **Fill in claims from SEC EDGAR** lists pension deficits, site clean-up, legal claims and disputed taxes from the last annual
   report. Change amounts and probabilities, delete rows or add your own claims and assets.
 - **Control premium** shows an offer above the market price and the highest premium that the adjusted value covers.
+
+#### Financials: returns on capital, debt, stability
+- **Returns on Capital**: operating profit after tax per dollar of debt and equity in the business, by year. Green years earned more than the
+  capital costs today. Banks show the return on tangible equity against the cost of equity.
+- **When the debt has to be repaid** (Balance Sheet): repayments of the next five years against cash.
+- **Type of financial stability** (Balance Sheet) compares own working capital with inventories. It is a textbook rule; large companies that buy
+  back shares often look weak in it.
 
 #### Risk: red flags
 - One row per check, one column per fiscal year. **!!** is serious, **!** is to watch, no mark is clear; "no data" is never counted

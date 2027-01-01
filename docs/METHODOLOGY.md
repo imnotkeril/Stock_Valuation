@@ -655,7 +655,50 @@ statements run.
 - **Our value** counts from 5% since it was last told, so small steps add up. SEC documents count up to 150 days after their date, because letters
   are published late. An investor counts only when reports of both quarters were read. The limits are rules of thumb.
 
-None of 9.24-9.26 changes a fair value, a rating or a label.
+### 9.27 Figures as known then (`utils/point_in_time.py`)
+- A figure counts from the day its filing was made; a restatement replaces it only from the day of the restated filing. A figure older than 460
+  days is a gap. Share counts are put on today's split basis, like the prices, so price times shares is the market value of that day.
+
+### 9.28 Returns on capital, own multiples, debt, stability (`models/returns_on_capital.py`)
+- **ROIC** = operating profit after tax / average capital of the start and the end of the year; capital is debt without leases plus equity less
+  cash and short-term investments. Lenders get **ROTCE**: profit for common shares / average equity without preferred stock, goodwill and
+  other intangible assets. Every year is compared with **today's** cost of capital, because past ones are not stored.
+- **Return on new capital**: change of operating profit after tax / change of capital over 3 and 5 years; not shown when capital hardly changed.
+- **Multiples against the own past**: weekly, market value of the week against the twelve months known then (9.27). The band is the middle half
+  of the weeks; it needs two years of weeks.
+- **Repayments of debt**: years 1-5 from the newest annual report against cash; long-term debt only, no leases.
+- **Financial stability**: own working capital (equity less non-current assets) against inventories (Sheremet, Negashev). Rule of thumb,
+  not tested on history.
+
+### 9.29 Value by year (`valuation/past_values.py`)
+- Fair value at each year end since 2015: today's method on annual reports filed before the day, with the price, the ten-year Treasury yield
+  and a beta of up to five years before it. Method, sector multiples and growth limits are those of today, which is hindsight.
+
+### 9.30 Scenarios (`models/scenarios.py`)
+- **Base** runs the cash flow method unchanged. **Bear** and **bull** start from the lower and upper quartile of the company's own fiscal years
+  (at least 5) and never lie on the wrong side of the base. Where the model has no margin or capital expenditure of its own, a percentage point
+  changes the cash flow of every forecast year by that share of revenue, the margin after tax.
+
+### 9.31 Where the money goes (`models/capital_allocation.py`)
+- Lines of the cash flow statements filed with SEC, the newest filing of each year. Investing and financing each close with their own rest, so the
+  parts add up to the reported change of cash.
+- **Average buyback price** = cash spent / shares bought in the same fiscal year, only when it lies within 15% of the range of prices of that year.
+
+### 9.32 Pay of the chief executive (`utils/proxy_pay.py`)
+- The table "pay versus performance" of the newest proxy statement, by its `ecd` tags. Net income comes from the annual reports, because some
+  companies tag it in the wrong unit. Two chief executives in one year have a figure each.
+
+### 9.33 How a company earns (`models/money_flow.py`)
+- Lines of the income statement; each step closes with the rest ("Other costs, net" or "Other income, net"), so they add up to net income. Banks start
+  from net interest income and other income and show credit losses; insurers show the claims of customers.
+
+### 9.34 Traces of an advantage (`models/advantages.py`, `universe/industry.py`)
+- Ten fiscal years of the company; a spread needs 5. **Bad years** are the worst of 2008-2009, 2020-2021 and 2022-2023 against the year before.
+- **Against others**: the companies Yahoo Finance puts into the industry that file annual reports with SEC in dollars, at least 5 of them. The newest
+  year counts once 80% of the companies of the year before have reported it. Only companies still listed today, so shares of early years are
+  too high.
+
+None of 9.24-9.34 changes a fair value, a rating or a label.
 
 ## 10. Known biases and open items
 
