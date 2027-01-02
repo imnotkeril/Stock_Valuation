@@ -103,8 +103,6 @@ except ImportError:  # pragma: no cover
     CHARTS_AVAILABLE = False
 
 EXCEL_AVAILABLE = _EXCEL_ENGINE is not None
-#: Kept for backward compatibility; PDF export uses fpdf2, not ReportLab.
-REPORTLAB_AVAILABLE = False
 
 PPTX_AVAILABLE = find_spec("pptx") is not None
 
@@ -167,10 +165,6 @@ def available_formats() -> List[str]:
 # ---------------------------------------------------------------------------
 # Value formatting
 # ---------------------------------------------------------------------------
-#: Format kinds understood by :func:`format_value`.
-FORMAT_KINDS = ("auto", "money", "count", "price", "pct", "pct_points", "ratio", "multiple", "int", "number", "text")
-
-
 def format_value(value: Any, kind: str = "auto") -> str:
     """
     Human readable representation of ``value``.
@@ -1699,26 +1693,6 @@ class ReportGenerator:
         stamp = datetime.now().strftime("%Y%m%d")
         return f"{report.slug}_{stamp}.{ext}"
 
-    @staticmethod
-    def mime_type(fmt: str) -> str:
-        return EXPORT_FORMATS[normalize_format(fmt)].mime
-
-    # Backward-compatible helpers (older pages called these with a report dict)
-    def generate_pdf_report(self, report: Any) -> bytes:
-        return self.from_data(report).to_pdf()
-
-    def generate_excel_report(self, report: Any) -> bytes:
-        return self.from_data(report).to_excel()
-
-    def generate_html_report(self, report: Any) -> bytes:
-        return self.from_data(report).to_html()
-
-    def generate_csv_report(self, report: Any) -> bytes:
-        return self.from_data(report).to_csv()
-
-    def generate_json_report(self, report: Any) -> bytes:
-        return self.from_data(report).to_json()
-
     # ----- section builders ----------------------------------------------------
     @staticmethod
     def _overview_section(info: Mapping[str, Any]) -> ReportSection:
@@ -2003,25 +1977,3 @@ class ExportManager:
 
     def export_to_json(self, data: Any, filename: Optional[str] = None) -> str:
         return self._write(to_json_bytes(data), filename, self._default_stem(data, "data"), "json")
-
-    def export_to_html(self, data: Any, report_type: str = "custom", filename: Optional[str] = None) -> str:
-        payload = self.to_bytes(data, "html", report_type=report_type)
-        return self._write(payload, filename, self._default_stem(data, f"{report_type}_report"), "html")
-
-    def generate_visualization(self, data: Any, viz_type: str = "bar") -> str:
-        """Base64-encoded PNG chart (``bar``: {label: value}; ``line``: DataFrame/{name: Series})."""
-        png: Optional[bytes] = None
-        if viz_type == "line":
-            if isinstance(data, pd.DataFrame):
-                series = {str(c): data[c] for c in data.columns}
-            elif isinstance(data, pd.Series):
-                series = {str(data.name or "value"): data}
-            else:
-                series = {str(k): pd.Series(v) for k, v in dict(data or {}).items()}
-            png = line_chart_png(series)
-        elif viz_type == "bar":
-            values = data.to_dict() if isinstance(data, pd.Series) else dict(data or {})
-            png = bar_chart_png(values)
-        else:
-            logger.warning("Unsupported visualization type: %s", viz_type)
-        return base64.b64encode(png).decode("ascii") if png else ""

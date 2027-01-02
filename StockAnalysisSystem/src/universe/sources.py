@@ -7,7 +7,6 @@ the refresh (``build.py``) decides what can be skipped.
 
 from __future__ import annotations
 
-import logging
 import math
 import re
 from dataclasses import dataclass
@@ -18,8 +17,6 @@ import pandas as pd
 import requests
 
 from StockAnalysisSystem.src.utils import sec_edgar
-
-logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Listed companies and quotes (Yahoo screener)

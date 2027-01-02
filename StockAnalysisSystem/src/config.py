@@ -195,12 +195,3 @@ SECTOR_DCF_PARAMETERS = {
     "Communication Services": {"forecast_years": 6, "terminal_growth_rate": 0.02, "default_discount_rate": 0.10},
     "Utilities": {"forecast_years": 5, "terminal_growth_rate": 0.02, "default_discount_rate": 0.07}
 }
-
-# Streamlit UI settings
-UI_SETTINGS = {
-    "sidebar_width": 300,
-    "content_width": 1000,
-    "show_logo": True,
-    "logo_path": str(SRC_DIR / "assets" / "logo.png") if (SRC_DIR / "assets" / "logo.png").exists() else None,
-    "default_tabs": ["Overview", "Financial Analysis", "Valuation", "Comparison", "Risk Analysis"]
-}

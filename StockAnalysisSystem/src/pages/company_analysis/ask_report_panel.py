@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import uuid
 from datetime import date
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -16,8 +15,6 @@ from StockAnalysisSystem.src.pages.company_analysis.filing_panel import edgar_lo
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import fmt_money, fmt_pct, fmt_price, plain_text
 from StockAnalysisSystem.src.pages.model_choice import choose_model, run_button, work
 from StockAnalysisSystem.src.utils import filing_facts, own_documents, sec_edgar, user_store
-
-logger = logging.getLogger(__name__)
 
 KEY = "ai_"
 STORE = "ai_answers"

@@ -9,7 +9,6 @@ displays a short message instead.
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
@@ -32,8 +31,6 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     ratio_meta,
     series_to_labels,
 )
-
-logger = logging.getLogger("company_analysis.charts")
 
 DEFAULT_HEIGHT = 400
 

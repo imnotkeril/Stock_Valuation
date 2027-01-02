@@ -18,7 +18,6 @@ Tabs: Summary, Models (DCF to Precedents below) and Adjustments; only the open o
 
 from __future__ import annotations
 
-import logging
 import os
 from functools import partial
 from typing import Any, Dict, List, Optional
@@ -73,8 +72,6 @@ from StockAnalysisSystem.src.valuation import liquidation as liq
 from StockAnalysisSystem.src.valuation.accuracy import accuracy_note, method_agreement
 from StockAnalysisSystem.src.valuation.capital import MARGINAL_TAX_RATE
 from StockAnalysisSystem.src.valuation.timing import elapsed_since_report, non_operating_investments
-
-logger = logging.getLogger("company_valuation")
 
 KEY = "val_"
 VALUATION_TABS = "ca_tabs_valuation"

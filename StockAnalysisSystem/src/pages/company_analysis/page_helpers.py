@@ -27,7 +27,6 @@ from StockAnalysisSystem.src.utils import provenance as pv
 from StockAnalysisSystem.src.utils import report_facts
 from StockAnalysisSystem.src.utils.financial_data import (
     debt_excluding_leases,
-    find_row,
     format_large_number,
     get_latest,
     get_series,
@@ -812,18 +811,9 @@ def dcf_projection(base_fcf: Optional[float], growth: float, discount_rate: floa
     }
 
 
-def finite_or_none(value: Any) -> Optional[float]:
-    value = to_float(value)
-    return None if value is None or math.isnan(value) else value
-
-
 def has_any_statement(financial_data: Optional[Dict[str, Any]]) -> bool:
     return any(not get_statement(financial_data, key).empty
                for key in ("income_statement", "balance_sheet", "cash_flow"))
-
-
-def row_exists(df: pd.DataFrame, item: Any) -> bool:
-    return find_row(df, item) is not None
 
 
 # ---------------------------------------------------------------------------
@@ -890,15 +880,3 @@ def kept_editor(data: pd.DataFrame, key: str, **kwargs: Any) -> pd.DataFrame:
     edited = st.data_editor(base, key=key, **kwargs)
     state[last_key] = edited
     return edited
-
-
-def reset_widgets_on_change(scope: str, signature: Any, widget_keys: Sequence[str]) -> None:
-    """
-    Forget the values of ``widget_keys`` when ``signature`` (e.g. the ticker)
-    changes, so data-dependent defaults apply to a newly selected company.
-    """
-    marker = f"_{scope}_signature"
-    if st.session_state.get(marker) != signature:
-        for key in widget_keys:
-            st.session_state.pop(key, None)
-        st.session_state[marker] = signature

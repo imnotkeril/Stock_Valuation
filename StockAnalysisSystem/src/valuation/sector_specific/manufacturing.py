@@ -12,10 +12,8 @@ Methods (keys of ``ManufacturingSectorValuation.METHODS``):
 * ``dividend_discount`` - two-stage DDM.
 """
 
-import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
-from StockAnalysisSystem.src.utils.financial_data import safe_divide
 from StockAnalysisSystem.src.valuation.dcf_models import AdvancedDCFValuation
 from StockAnalysisSystem.src.valuation.sector_specific.common import (
     SectorValuationMixin,
@@ -27,18 +25,14 @@ from StockAnalysisSystem.src.valuation.sector_specific.common import (
     equity_bridge,
     fcff_dcf,
     latest_metric,
-    legacy_summary,
     merge_defaults,
     multiple_parameters,
     not_applicable,
     number_param,
-    operating_ratios,
     percent_param,
     standard_multiples,
     subsector_multiple_defaults,
 )
-
-logger = logging.getLogger(__name__)
 
 #: Benchmark (EV/EBITDA, P/E, EV/Sales) by subsector.
 _BENCHMARK_MULTIPLES = {
@@ -154,43 +148,6 @@ class ManufacturingSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
         return {**bridge, "value_per_share": ctx.per_share(bridge["equity_value"]), "revenue": revenue,
                 "normalized_margin": margin, "normalized_nopat": nopat, "discount_rate": wacc,
                 "note": "Assumes no growth: value of current, mid-cycle earnings power only."}
-
-    # ------------------------------------------------------------------
-    # Backward-compatible entry points
-    # ------------------------------------------------------------------
-    def detect_manufacturing_subsector(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None) -> str:
-        return self.detect_subsector(ticker, financial_data)
-
-    def manufacturing_dcf_valuation(self, ticker, financial_data=None, subsector=None, **kwargs):
-        return self.run_method("dcf", ticker, financial_data, subsector, **kwargs)
-
-    def manufacturing_replacement_value(self, ticker, financial_data=None, subsector=None, **kwargs):
-        return self.run_method("replacement_value", ticker, financial_data, subsector, **kwargs)
-
-    def manufacturing_relative_valuation(self, ticker, financial_data=None, subsector=None, **kwargs):
-        return self.run_method("relative", ticker, financial_data, subsector, **kwargs)
-
-    def manufacturing_earnings_power_value(self, ticker, financial_data=None, subsector=None, **kwargs):
-        return self.run_method("earnings_power", ticker, financial_data, subsector, **kwargs)
-
-    def apply_manufacturing_valuation(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None,
-                                      subsector: Optional[str] = None, **kwargs) -> Dict[str, Any]:
-        result = self.get_valuation(ticker, financial_data, subsector=subsector, **kwargs)
-        return legacy_summary(result, "comprehensive_manufacturing_valuation")
-
-    def get_manufacturing_specific_ratios(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None,
-                                          subsector: Optional[str] = None, **kwargs) -> Dict[str, Any]:
-        try:
-            ctx = self._make_context(ticker, financial_data, subsector, kwargs.get("sector"), kwargs)
-            ratios = operating_ratios(ctx)
-            ppe, revenue = ctx.latest("balance_sheet", "net_ppe"), latest_metric(ctx, "revenue")
-            ratios["capital_intensity"] = {"asset_turnover_ppe": safe_divide(revenue, ppe),
-                                           "capex_to_revenue": average_margin(ctx, "capex")}
-            ratios["general"] = {"subsector": ctx.subsector, "sector": ctx.sector}
-            return ratios
-        except Exception as exc:  # noqa: BLE001 - best effort: logged, falls back to a default
-            logger.warning(f"Manufacturing ratios failed for {ticker}: {exc}")
-            return {"error": str(exc)}
 
 
 enable_parametric_sotp(ManufacturingSectorValuation, ("Core manufacturing", "Services & aftermarket"), (10.0, 14.0))

@@ -11,7 +11,6 @@ result is stored in a file of its own: it can always be counted again, unlike th
 
 from __future__ import annotations
 
-import logging
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, fields
 from datetime import date
@@ -30,8 +29,6 @@ from StockAnalysisSystem.src.utils.point_in_time import split_series
 from StockAnalysisSystem.src.valuation import timing
 from StockAnalysisSystem.src.valuation.base_valuation import METHOD_VERSION
 from StockAnalysisSystem.src.valuation.sector_factor import ValuationFactory
-
-logger = logging.getLogger(__name__)
 
 FIRST_YEAR = 2015
 BENCHMARK = "SPY"

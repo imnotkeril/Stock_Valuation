@@ -59,7 +59,6 @@ except Exception:  # pragma: no cover - the page degrades gracefully
 
 logger = logging.getLogger(__name__)
 
-KEY_PREFIX = "fc"
 PRICE_RESULT_KEY = "fc_price_result"
 METRIC_RESULT_KEY = "fc_metric_result"
 MACRO_RESULT_KEY = "fc_macro_result"

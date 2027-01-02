@@ -8,7 +8,6 @@ fixed in advance (Rule 10b5-1) from sales by own decision. Filings are read once
 
 from __future__ import annotations
 
-import logging
 import re
 import xml.etree.ElementTree as ET
 from datetime import date, timedelta
@@ -19,8 +18,6 @@ import pandas as pd
 from StockAnalysisSystem.src.utils import sec_edgar
 from StockAnalysisSystem.src.utils.financial_data import to_float
 from StockAnalysisSystem.src.utils.parallel import RateLimiter, parallel_map
-
-logger = logging.getLogger(__name__)
 
 FORMS = ("4", "4/A")
 YEARS = 2

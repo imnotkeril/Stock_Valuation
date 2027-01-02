@@ -171,11 +171,6 @@ SECTOR_BENCHMARKS: Dict[str, Benchmarks] = {sector: _expand(rows) for sector, ro
 DEFAULT_BENCHMARKS: Benchmarks = _expand(_GENERIC)
 
 
-def default_sector_benchmarks(sector: Optional[str]) -> Benchmarks:
-    """Built-in benchmarks for a sector (any spelling); generic defaults for unknown sectors. Returns a copy."""
-    return copy.deepcopy(SECTOR_BENCHMARKS.get(normalize_sector_name(sector), DEFAULT_BENCHMARKS))
-
-
 def _merge(base: Benchmarks, override: Dict[str, Any]) -> Benchmarks:
     merged = copy.deepcopy(base)
     for category, ratios in (override or {}).items():
@@ -220,11 +215,6 @@ class IndustryBenchmarks:
         canonical = normalize_sector_name(sector)
         base = SECTOR_BENCHMARKS.get(canonical, DEFAULT_BENCHMARKS)
         return _merge(base, self._load_overrides().get(canonical, {}))
-
-    def get_industry_benchmarks(self, industry: str) -> Benchmarks:
-        """Sector benchmarks of the industry's sector, refined by ``industry_<name>.json`` if present."""
-        sector_benchmarks = self.get_sector_benchmarks(map_industry_to_sector(industry))
-        return _merge(sector_benchmarks, self._get_industry_specific_benchmarks(industry))
 
     def get_sector_performance(self, data_loader: Optional[Any] = None) -> pd.DataFrame:
         """
@@ -280,12 +270,6 @@ class IndustryBenchmarks:
     def _map_industry_to_sector(self, industry: Optional[str]) -> str:
         return map_industry_to_sector(industry)
 
-    def _get_default_benchmarks(self) -> Benchmarks:
-        return copy.deepcopy(DEFAULT_BENCHMARKS)
-
-    def _get_default_sectors_benchmarks(self) -> Dict[str, Benchmarks]:
-        return copy.deepcopy(SECTOR_BENCHMARKS)
-
     def _load_overrides(self) -> Dict[str, Benchmarks]:
         if self._overrides is None:
             self._overrides = {}
@@ -308,16 +292,6 @@ class IndustryBenchmarks:
         except OSError as e:
             logger.warning(f"Could not save benchmark overrides: {e}")
             return False
-
-    def _get_industry_specific_benchmarks(self, industry: str) -> Dict[str, Any]:
-        industry_file = self.data_dir / f"industry_{str(industry).lower().replace(' ', '_')}.json"
-        if not industry_file.exists():
-            return {}
-        try:
-            return json.loads(industry_file.read_text())
-        except (OSError, ValueError) as e:
-            logger.warning(f"Could not read industry benchmarks {industry_file}: {e}")
-            return {}
 
     @staticmethod
     def _compute_sector_performance(data_loader: Any) -> pd.DataFrame:

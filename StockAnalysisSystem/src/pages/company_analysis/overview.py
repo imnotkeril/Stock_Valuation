@@ -10,7 +10,6 @@ technical indicators.
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -53,8 +52,6 @@ from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
 from StockAnalysisSystem.src.pages.company_analysis.rating_panel import render_rating
 from StockAnalysisSystem.src.pages.company_analysis.style_panel import render_styles
 from StockAnalysisSystem.src.utils.financial_data import get_latest, safe_divide, to_float
-
-logger = logging.getLogger("company_overview")
 
 KEY = "ov_"
 

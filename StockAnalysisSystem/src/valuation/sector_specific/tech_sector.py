@@ -9,18 +9,15 @@ in which operating margins converge to a target and growth is funded through
 a sales-to-capital reinvestment ratio.
 """
 
-import logging
 from typing import Any, Dict, List, Optional
 
 from StockAnalysisSystem.src.industry.universe import lookup_company
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
-from StockAnalysisSystem.src.utils.financial_data import get_latest, get_series, get_value, safe_divide
+from StockAnalysisSystem.src.utils.financial_data import get_latest, get_value, safe_divide
 from StockAnalysisSystem.src.valuation.base_valuation import clamp, growth_path
 from StockAnalysisSystem.src.valuation.dcf_models import SectorSpecificDCF
 from StockAnalysisSystem.src.valuation.sector_specific.common import blended_sotp, enable_blended_sotp
 from StockAnalysisSystem.src.valuation.timing import elapsed_since_report, non_operating_investments
-
-logger = logging.getLogger(__name__)
 
 #: Peer multiples by subsector (long-run medians).
 PEER_MULTIPLES: Dict[str, Dict[str, float]] = {
@@ -212,26 +209,6 @@ class TechnologySectorValuation(SectorSpecificDCF):
 
         return self._run_sector_valuation(ticker, financial_data, subsector, sector, kwargs, prepare)
 
-    # Backward-compatible entry points ------------------------------------
-    def value_tech_company(self, ticker: str, financial_data: Dict[str, Any] = None) -> Dict[str, Any]:
-        """Value with the detected subsector."""
-        return self.get_valuation(ticker, financial_data)
-
-    def value_saas_company(self, ticker: str, financial_data: Dict[str, Any] = None) -> Dict[str, Any]:
-        return self.get_valuation(ticker, financial_data, subsector='saas')
-
-    def value_hardware_company(self, ticker: str, financial_data: Dict[str, Any] = None) -> Dict[str, Any]:
-        return self.get_valuation(ticker, financial_data, subsector='hardware')
-
-    def value_semiconductor_company(self, ticker: str, financial_data: Dict[str, Any] = None) -> Dict[str, Any]:
-        return self.get_valuation(ticker, financial_data, subsector='semiconductors')
-
-    def value_internet_company(self, ticker: str, financial_data: Dict[str, Any] = None) -> Dict[str, Any]:
-        return self.get_valuation(ticker, financial_data, subsector='internet')
-
-    def value_tech_startup(self, ticker: str, financial_data: Dict[str, Any] = None) -> Dict[str, Any]:
-        return self.get_valuation(ticker, financial_data, subsector='early_stage')
-
     # ------------------------------------------------------------------
     # Metrics
     # ------------------------------------------------------------------
@@ -363,11 +340,6 @@ class TechnologySectorValuation(SectorSpecificDCF):
                        'fcf_margin': metrics['fcf_margin'], 'peer_multiple': base_multiple,
                        'adjustment_factor': factor, 'applied_multiple': base_multiple * factor})
         return result
-
-    def _historical_revenue(self, financial_data: Dict[str, Any]):
-        """Chronological revenue series (oldest first)."""
-        income, _, _ = self._statements(financial_data)
-        return get_series(income, 'revenue', ascending=True)
 
 
 enable_blended_sotp(TechnologySectorValuation, ("Products & hardware", "Services & software"), (12.0, 22.0), 'ev_ebitda', ["saas", "hardware", "semiconductors", "internet", "it_services"])

@@ -12,7 +12,6 @@ Methods (keys of ``CommunicationValuation.METHODS``):
 * ``dividend_discount`` - two-stage DDM (telecom).
 """
 
-import logging
 from typing import Any, Dict, Optional
 
 from StockAnalysisSystem.src.valuation.base_valuation import BaseValuation
@@ -33,8 +32,6 @@ from StockAnalysisSystem.src.valuation.sector_specific.common import (
     standard_multiples,
     subsector_multiple_defaults,
 )
-
-logger = logging.getLogger(__name__)
 
 _BENCHMARK_MULTIPLES = {
     "telecom": (7.0, 12.0, 2.0),
@@ -176,23 +173,6 @@ class CommunicationValuation(SectorValuationMixin, BaseValuation):
                 "revenue_per_user": revenue_per_user, "cash_margin": margin,
                 "ebitda_margin": self._operating_margin(ctx),
                 "value_per_user": value / (users * 1e6)}
-
-    # ------------------------------------------------------------------
-    # Backward-compatible entry points
-    # ------------------------------------------------------------------
-    def standard_dcf_valuation(self, ticker: str, financial_data: Dict, subsector: str = "telecom") -> Dict:
-        return self.run_method("dcf", ticker, financial_data, subsector)
-
-    def communication_multiples_valuation(self, ticker: str, financial_data: Dict,
-                                          subsector: str = "telecom") -> Dict:
-        return self.run_method("relative", ticker, financial_data, subsector)
-
-    def subscriber_based_valuation(self, ticker: str, financial_data: Dict, user_metrics: Dict,
-                                   subsector: str = "telecom") -> Dict:
-        return self.run_method("subscriber", ticker, financial_data, subsector, user_metrics=user_metrics)
-
-    def user_based_valuation(self, ticker: str, financial_data: Dict, user_metrics: Dict) -> Dict:
-        return self.run_method("user_based", ticker, financial_data, "interactive_media", user_metrics=user_metrics)
 
 
 enable_parametric_sotp(CommunicationValuation, ("Connectivity / core", "Media & content"), (7.0, 12.0))

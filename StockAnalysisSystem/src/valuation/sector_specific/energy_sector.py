@@ -18,7 +18,6 @@ Methods (keys of ``METHODS``):
 * ``dividend_discount`` - two-stage DDM (midstream, integrated).
 """
 
-import logging
 from typing import Any, Dict, Optional
 
 from StockAnalysisSystem.src.valuation.dcf_models import SectorSpecificDCF
@@ -41,8 +40,6 @@ from StockAnalysisSystem.src.valuation.sector_specific.common import (
     standard_multiples,
     subsector_multiple_defaults,
 )
-
-logger = logging.getLogger(__name__)
 
 #: Benchmark (EV/EBITDA, P/E, EV/Sales) by subsector.
 _BENCHMARK_MULTIPLES = {
@@ -296,15 +293,6 @@ class EnergySectorValuation(SectorValuationMixin, SectorSpecificDCF):
 
     def value_upstream_company(self, ticker, financial_data=None, **kwargs):
         return self.value_energy_company(ticker, financial_data, "upstream", **kwargs)
-
-    def value_integrated_oil_gas(self, ticker, financial_data=None, **kwargs):
-        return self.value_energy_company(ticker, financial_data, "integrated", **kwargs)
-
-    def value_midstream_company(self, ticker, financial_data=None, **kwargs):
-        return self.value_energy_company(ticker, financial_data, "midstream", **kwargs)
-
-    def value_renewable_company(self, ticker, financial_data=None, **kwargs):
-        return self.value_energy_company(ticker, financial_data, "renewables", **kwargs)
 
     def energy_sector_dcf(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None,
                           **kwargs) -> Dict[str, Any]:

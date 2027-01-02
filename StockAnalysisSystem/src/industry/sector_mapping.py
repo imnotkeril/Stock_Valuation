@@ -11,7 +11,7 @@ lookups on top of it plus optional user overrides persisted as JSON in
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from StockAnalysisSystem.src.config import SECTOR_DATA_DIR, SECTOR_MAPPING, normalize_sector
 from StockAnalysisSystem.src.industry import universe
@@ -117,40 +117,6 @@ class SectorMapper:
             self._company_to_sector = self._load_company_mappings()
         return self._company_to_sector
 
-    def get_sector(self, ticker: str, company_info: Optional[Dict[str, Any]] = None) -> str:
-        """
-        Canonical sector of a company.
-
-        Resolution order: user override, ``company_info["sector"]``, curated
-        universe, ``company_info["industry"]``. Returns ``"Unknown"`` otherwise.
-        """
-        ticker = (ticker or "").upper()
-        override = self.company_to_sector.get(ticker)
-        if override and override.get("sector"):
-            return normalize_sector_name(override["sector"])
-
-        info = company_info or {}
-        sector = normalize_sector_name(info.get("sector"))
-        if sector != "Unknown":
-            return sector
-
-        record = universe.lookup_company(ticker)
-        if record:
-            return record["sector"]
-
-        return map_industry_to_sector(info.get("industry"))
-
-    def get_industry(self, ticker: str, company_info: Optional[Dict[str, Any]] = None) -> str:
-        """Industry of a company: override, ``company_info["industry"]``, universe subsector or ``"Unknown"``."""
-        ticker = (ticker or "").upper()
-        override = self.company_to_sector.get(ticker)
-        if override and override.get("industry"):
-            return override["industry"]
-        if company_info and company_info.get("industry"):
-            return str(company_info["industry"])
-        record = universe.lookup_company(ticker)
-        return record["subsector"] if record else "Unknown"
-
     def get_peer_companies(self, ticker: str, sector: str, max_peers: int = 5) -> List[str]:
         """Peer tickers from the curated universe (same subsector first, excluding ``ticker``)."""
         peers = universe.get_sector_peers(ticker, normalize_sector_name(sector), limit=max_peers)
@@ -163,14 +129,6 @@ class SectorMapper:
             return False
         self.company_to_sector[ticker] = {"sector": normalize_sector_name(sector), "industry": industry}
         return self._save_company_mappings()
-
-    def get_sectors(self) -> List[str]:
-        """Canonical sector names."""
-        return list(self.sector_mapping.keys())
-
-    def get_industries_for_sector(self, sector: str) -> List[str]:
-        """Industries (``config.SECTOR_MAPPING`` subsectors) of a sector; empty list if unknown."""
-        return list(self.sector_mapping.get(normalize_sector_name(sector), []))
 
     # ------------------------------------------------------------------ helpers
     def _normalize_sector_name(self, sector: Optional[str]) -> str:

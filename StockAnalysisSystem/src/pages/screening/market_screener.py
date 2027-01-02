@@ -7,7 +7,6 @@ Entry point: :func:`run_market_screener_page`. Everything is read from the local
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import pandas as pd
@@ -46,8 +45,6 @@ from StockAnalysisSystem.src.universe.build import RefreshError, refresh_univers
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils import user_store
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
-
-logger = logging.getLogger(__name__)
 
 #: List name -> (first, last) market-cap rank; None = no limit
 RANK_LISTS: Dict[str, Tuple[int, Optional[int]]] = {

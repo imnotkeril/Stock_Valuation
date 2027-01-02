@@ -7,7 +7,6 @@ everything else is shown as a quote and not counted. A wrong count would be wors
 
 from __future__ import annotations
 
-import logging
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -18,8 +17,6 @@ from lxml import html as lxml_html
 
 from StockAnalysisSystem.src.utils import sec_edgar
 from StockAnalysisSystem.src.utils.parallel import RateLimiter, parallel_map
-
-logger = logging.getLogger(__name__)
 
 #: Item of form 8-K under which results are published
 RESULTS_ITEM = "2.02"

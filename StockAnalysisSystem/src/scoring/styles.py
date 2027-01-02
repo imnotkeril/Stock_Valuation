@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Callable, Dict, List, Mapping, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -540,7 +540,3 @@ def evaluate(table: pd.DataFrame) -> Results:
         figures[name] = pd.concat(parts).reindex(table.index)
         applies[name] = style.applies(Market(table)) if style.applies else pd.Series(True, index=table.index)
     return Results(table["scheme"], figures, pd.DataFrame(applies))
-
-
-def names_of(fits: Mapping[str, bool]) -> Sequence[str]:
-    return [name for name in STYLES if fits.get(name)]

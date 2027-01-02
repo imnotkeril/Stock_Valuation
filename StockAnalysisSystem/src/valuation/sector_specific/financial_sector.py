@@ -10,7 +10,6 @@ Capital-light fee businesses (asset managers, payment networks) may also use
 a free cash flow DCF and EV/EBITDA.
 """
 
-import logging
 from typing import Any, Dict, List, Optional
 
 from StockAnalysisSystem.src.industry.universe import lookup_company
@@ -19,8 +18,6 @@ from StockAnalysisSystem.src.utils.financial_data import find_row, get_latest, s
 from StockAnalysisSystem.src.valuation.base_valuation import clamp
 from StockAnalysisSystem.src.valuation.dcf_models import SectorSpecificDCF
 from StockAnalysisSystem.src.valuation.sector_specific.common import blended_sotp, enable_blended_sotp
-
-logger = logging.getLogger(__name__)
 
 EQUITY_SUBSECTORS = ["bank", "insurance", "asset_manager", "diversified"]
 
@@ -184,20 +181,6 @@ class FinancialSectorValuation(SectorSpecificDCF):
             return runners, assumptions
 
         return self._run_sector_valuation(ticker, financial_data, subsector, sector, kwargs, prepare)
-
-    # Backward-compatible entry points ------------------------------------
-    def value_financial_company(self, ticker: str, financial_data: Dict[str, Any] = None) -> Dict[str, Any]:
-        """Value with the detected subsector."""
-        return self.get_valuation(ticker, financial_data)
-
-    def value_bank(self, ticker: str, financial_data: Dict[str, Any] = None) -> Dict[str, Any]:
-        return self.get_valuation(ticker, financial_data, subsector='bank')
-
-    def value_insurance_company(self, ticker: str, financial_data: Dict[str, Any] = None) -> Dict[str, Any]:
-        return self.get_valuation(ticker, financial_data, subsector='insurance')
-
-    def value_asset_manager(self, ticker: str, financial_data: Dict[str, Any] = None) -> Dict[str, Any]:
-        return self.get_valuation(ticker, financial_data, subsector='asset_manager')
 
     # ------------------------------------------------------------------
     # Inputs
