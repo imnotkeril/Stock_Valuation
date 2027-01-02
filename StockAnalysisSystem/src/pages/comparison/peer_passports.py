@@ -147,8 +147,8 @@ def needs_rows(blocks: Sequence[Dict[str, Any]]) -> List[Row]:
 
     return [
         text("needed"), text("ours"),
-        _row(blocks, "Revenue growth in the past, a year", lambda b: needs(b).get("past"), lambda p: f"{fmt_pct(p['growth'])}, {p['years']} years"),
-        _row(blocks, "Companies of this size that did it", lambda b: (needs(b).get("share") or {}).get("share"), passport.share_text, True),
+        _row(blocks, "Revenue growth in the past", lambda b: needs(b).get("past"), lambda p: f"{fmt_pct(p['growth'])} a year over {p['years']} years"),
+        _row(blocks, "Companies of this size that grew as the price needs", lambda b: (needs(b).get("share") or {}).get("share"), passport.share_text, True),
     ]
 
 

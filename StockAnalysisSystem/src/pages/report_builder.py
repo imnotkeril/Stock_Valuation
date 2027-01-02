@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Callable, Dict, List, Mapping
 
 import streamlit as st
 
+from StockAnalysisSystem.src.ai import report_text
+from StockAnalysisSystem.src.pages.company_analysis.ask_report_panel import render_answer
+from StockAnalysisSystem.src.pages.model_choice import choose_model, run_button, work
 from StockAnalysisSystem.src.utils import report_layout
 from StockAnalysisSystem.src.utils.export import DEFAULT_COLOR, Branding, Report
 
@@ -25,9 +29,9 @@ def first_layout(report_type: str, report: Report, template: str = NO_TEMPLATE) 
 
 
 def keep_own_text(layout: Dict[str, Any], previous: Mapping[str, Any]) -> Dict[str, Any]:
-    """Carry the user's text over to a new report on the same subject; an unedited draft is renewed."""
-    old, draft = previous.get("layout") or {}, previous.get("draft")
-    if old and old.get("conclusions") != draft:
+    """Carry the user's text over to a new report on the same subject; an unedited draft, by rules or by AI, is renewed by the rules."""
+    old, drafts = previous.get("layout") or {}, (previous.get("draft"), previous.get("ai_text"))
+    if old and old.get("conclusions") not in drafts:
         layout["conclusions"] = old.get("conclusions", "")
     layout["comments"] = dict(old.get("comments") or {})
     return layout
@@ -40,7 +44,7 @@ def arranged(report: Report, layout: Mapping[str, Any]) -> Report:
 
 def reset_widgets(prefix: str) -> None:
     """Forget the inputs of the previous report, so they start from the new layout."""
-    for key in [k for k in st.session_state if isinstance(k, str) and k.startswith(f"{prefix}_c_")]:
+    for key in [k for k in st.session_state if isinstance(k, str) and k.startswith((f"{prefix}_c_", f"{prefix}_ai_open"))]:
         del st.session_state[key]
 
 
@@ -108,6 +112,42 @@ def _render_look(prefix: str) -> None:
     st.button("Save look", key=f"{prefix}_c_look_save", on_click=_save_branding, args=(prefix,), width="stretch")
 
 
+def _back_to(prefix: str, outcome: Dict[str, Any]) -> None:
+    st.session_state[f"{prefix}_c_conclusions"] = outcome.pop("before_ai")
+    for name in ("ai_text", "ai_parts"):
+        outcome.pop(name, None)
+
+
+def _take_text(prefix: str, outcome: Dict[str, Any]) -> None:
+    """Put a finished text of the model into the field; runs before the field is drawn."""
+    if text := outcome.pop("ai_new", None):
+        current = st.session_state.get(f"{prefix}_c_conclusions", outcome["layout"]["conclusions"])
+        outcome.setdefault("before_ai", current)
+        outcome["ai_text"] = st.session_state[f"{prefix}_c_conclusions"] = text
+
+
+def _render_ai_text(prefix: str, outcome: Dict[str, Any]) -> None:
+    """Connected text from the figures of the report, as a draft in the field of the conclusions (SPEC F30, F76)."""
+    key = f"{prefix}_ai_"
+    with st.container(horizontal=True):
+        wanted = st.toggle("Write the conclusions with AI", key=f"{key}open",
+                           help="A language model writes a few paragraphs from the figures of this report. Code drops every sentence whose figures are not in it.")
+        if "before_ai" in outcome:
+            st.button("Back to the text before", key=f"{key}back", icon=":material/undo:", on_click=_back_to, args=(prefix, outcome))
+    if wanted and (provider := choose_model(key)) is not None:
+        base: Report = outcome["base"]
+        st.caption("The draft takes the place of the text above. You can edit it or go back.")
+        if run_button(key, "Write a draft", provider, len(report_text.topics_of(base)), False):
+            parts = work(lambda progress: report_text.write_text(provider, base, progress))
+            if parts:
+                outcome["ai_new"], outcome["ai_parts"] = report_text.as_paragraphs(parts, provider.name, date.today().isoformat()), parts
+                st.rerun()
+    if outcome.get("ai_parts"):
+        with st.popover("Where the sentences come from", icon=":material/fact_check:"):
+            for name, answer in outcome["ai_parts"]:
+                render_answer(name, answer)
+
+
 def render_builder(report_type: str, prefix: str, outcome: Dict[str, Any],
                    render_files: Callable[[Report], Dict[str, Any]]) -> None:
     """Controls for one generated report. ``outcome`` is updated when the user clicks Apply."""
@@ -136,8 +176,10 @@ def render_builder(report_type: str, prefix: str, outcome: Dict[str, Any],
     with look.popover("Look", icon=":material/palette:", width="stretch"):
         _render_look(prefix)
 
+    _take_text(prefix, outcome)
     conclusions = st.text_area("Conclusions (first section; empty leaves it out)", height=140,
                                key=_start(f"{prefix}_c_conclusions", layout["conclusions"]))
+    _render_ai_text(prefix, outcome)
     comments = dict(layout["comments"])
     with st.popover("Comments on sections", icon=":material/comment:"):
         for title in sections:

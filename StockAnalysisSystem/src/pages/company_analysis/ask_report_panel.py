@@ -5,15 +5,16 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import date
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 import streamlit as st
 
 from StockAnalysisSystem.src import navigation
-from StockAnalysisSystem.src.ai import budget, documents, figures, harness, providers
+from StockAnalysisSystem.src.ai import documents, figures, harness, providers
 from StockAnalysisSystem.src.pages.company_analysis.filing_panel import edgar_loaded
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import fmt_money, fmt_pct, fmt_price, plain_text
+from StockAnalysisSystem.src.pages.model_choice import choose_model, run_button, work
 from StockAnalysisSystem.src.utils import filing_facts, own_documents, sec_edgar, user_store
 
 logger = logging.getLogger(__name__)
@@ -22,76 +23,8 @@ KEY = "ai_"
 STORE = "ai_answers"
 KEEP = 10  # answers kept per company
 ASK, MEMO, PDF = "Ask a question", "Write a memo", "Check my PDF"
-CLAUDE_LABEL = "Claude (Anthropic, paid)"
-#: The local model that did best in our trial; any other can be chosen
-PREFERRED = "qwen3.5:9b"
 
 Part = Tuple[str, harness.Answer]
-
-
-# ---------------------------------------------------------------------------
-# Model, consent, limit
-# ---------------------------------------------------------------------------
-def _choose_model() -> Optional[providers.Provider]:
-    """The chosen model, or None with an explanation of what is missing."""
-    local = providers.local_models()
-    ready, missing = providers.claude_state()
-    options = [*local, *([CLAUDE_LABEL] if ready else [])]
-    if not options:
-        st.info("No language model is connected, and the rest of the application does not need one. Two ways to connect one:\n\n"
-                f"- **On this computer, free:** start [Ollama](https://ollama.com) with a model such as `{PREFERRED}`. Reports stay on this computer.\n"
-                f"- **Claude, paid:** {missing} Reports are then sent to Anthropic in the USA.", icon=":material/info:")
-        return None
-    start = options.index(PREFERRED) if PREFERRED in options else max(len(local) - 1, 0)
-    if st.session_state.get(f"{KEY}model") not in options:
-        st.session_state[f"{KEY}model"] = options[start]
-    chosen = st.selectbox("Model", options, key=f"{KEY}model",
-                          help="Models without a price run on this computer. A larger one reads better and takes longer.")
-    if chosen != CLAUDE_LABEL:
-        return providers.Local(chosen)
-    return providers.Claude() if _render_consent() else None
-
-
-def _render_consent() -> bool:
-    """Consent before the first upload and the limit for a month."""
-    if not budget.consent_given():
-        st.info("Passages of the reports and of your PDF, together with your question, go to Anthropic in the USA. Anthropic may keep them for 30 days or longer under "
-                   "its own terms. This application stores nothing there. Send a PDF only when its licence allows it.", icon=":material/cloud_upload:")
-        st.button("I agree to send them", key=f"{KEY}consent", on_click=budget.set_consent, args=(True,))
-        return False
-    left, right = st.columns([2, 1], vertical_alignment="bottom")
-    limit = left.number_input("Limit per month, USD", min_value=0.0, max_value=500.0, step=1.0, value=budget.limit(), key=f"{KEY}limit")
-    if limit != budget.limit():
-        budget.set_limit(limit)
-    right.button("Withdraw the consent", key=f"{KEY}withdraw", on_click=budget.set_consent, args=(False,), width="stretch")
-    st.caption(f"Spent this month: {budget.spent():.2f} USD. A request that could pass the limit is not sent.")
-    return True
-
-
-def _run_button(label: str, provider: providers.Provider, answers: int, phrases: bool, disabled: bool = False) -> bool:
-    """The button with the cost beside it."""
-    if provider.local:
-        st.caption(f"Runs on this computer and costs nothing. Expect about half a minute for each of {answers} parts."
-                   if answers > 1 else "Runs on this computer and costs nothing. Expect about half a minute.")
-    else:
-        highest = harness.highest_cost(provider, answers, phrases)
-        st.caption(f"Costs at most {highest:.2f} USD, usually much less.")
-        if budget.spent() + highest > budget.limit():
-            st.caption("The run may stop halfway, because it could pass your limit.")
-    return st.button(label, key=f"{KEY}run", type="primary", disabled=disabled)
-
-
-def _work(job: Callable[[harness.Progress], Any]) -> Any:
-    """``job`` with its progress on the page; None when the model failed."""
-    with st.status("Reading...", expanded=True) as status:
-        try:
-            result = job(lambda text: st.write(plain_text(text)))
-        except (providers.ModelError, ValueError) as exc:
-            status.update(label="Stopped", state="error")
-            st.error(plain_text(str(exc)), icon=":material/error:")
-            return None
-        status.update(label="Done", state="complete", expanded=False)
-    return result
 
 
 # ---------------------------------------------------------------------------
@@ -120,7 +53,7 @@ def _to_journal(text: str) -> None:
     navigation.open_tab("Journal")
 
 
-def _render_answer(name: str, answer: harness.Answer) -> None:
+def render_answer(name: str, answer: harness.Answer) -> None:
     source = f"[{plain_text(answer.title)}]({answer.url})" if answer.url else plain_text(answer.title)
     st.markdown(f"**{plain_text(name)}**" + (f" · {source}" if name != answer.title else f" · [Open]({answer.url})" if answer.url else ""))
     if not answer.statements:
@@ -141,7 +74,7 @@ def _render_saved(ticker: str) -> None:
                 continue
             st.caption(plain_text(f"AI draft by {entry['model']}. Each quote was taken from the report by code. Not investment advice."))
             for name, answer in parts:
-                _render_answer(name, answer)
+                render_answer(name, answer)
             with st.container(horizontal=True):
                 st.button("Use in the journal", key=f"{KEY}journal_{entry['id']}", icon=":material/edit_note:", on_click=_to_journal,
                           args=(harness.as_text(parts, entry["model"], entry["day"]),), disabled=not any(a.statements for _, a in parts))
@@ -185,7 +118,7 @@ def _render_question(ticker: str, provider: providers.Provider, own: List[Dict[s
     wanted = len(picked) + len([s for s in others.split(",") if s.strip()])
     if wanted > harness.MAX_REPORTS:
         st.caption(f"One question goes to at most {harness.MAX_REPORTS} reports.")
-    if not _run_button("Ask", provider, max(wanted, 1), True, disabled=not 1 <= wanted <= harness.MAX_REPORTS):
+    if not run_button(KEY, "Ask", provider, max(wanted, 1), True, disabled=not 1 <= wanted <= harness.MAX_REPORTS):
         return
 
     def job(progress: harness.Progress) -> List[harness.Answer]:
@@ -195,14 +128,14 @@ def _render_question(ticker: str, provider: providers.Provider, own: List[Dict[s
             progress(f"No annual report found for {', '.join(missing)}.")
         return harness.ask_reports(provider, asked, _load([*((ticker, years[y]) for y in picked), *rest], progress), progress)
 
-    answers = _work(job)
+    answers = work(job)
     if answers:
         keep(ticker, " ".join(question.split()), provider.name, [(a.title, a) for a in answers])
 
 
 def _render_memo(ticker: str, provider: providers.Provider, own: List[Dict[str, Any]]) -> None:
     st.markdown("Short facts from the latest annual report: " + ", ".join(t.name.lower() for t in harness.MEMO) + ", and risks that are new since last year.")
-    if not _run_button("Write the memo", provider, len(harness.MEMO) + 1, False):
+    if not run_button(KEY, "Write the memo", provider, len(harness.MEMO) + 1, False):
         return
 
     def job(progress: harness.Progress) -> List[Part]:
@@ -210,7 +143,7 @@ def _render_memo(ticker: str, provider: providers.Provider, own: List[Dict[str, 
         changes = filing_facts.get_risk_changes(ticker, own[0]["filed"]).get("risks") or {}
         return harness.write_memo(provider, document, changes.get("added") or [], progress)
 
-    parts = _work(job)
+    parts = work(job)
     if parts:
         keep(ticker, f"Memo on the annual report for {own[0]['report_date']}", provider.name, parts)
 
@@ -232,7 +165,7 @@ def _render_pdf(ticker: str, provider: providers.Provider) -> None:
     question = st.text_input("Question to the PDF (optional)", key=f"{KEY}pdf_question", max_chars=harness.MAX_QUESTION)
     st.caption("Yearly figures in the PDF are compared with the ones the company reported to SEC, in US dollars. The file itself is not kept.")
     asked = bool(question.strip())
-    if not _run_button("Check the PDF", provider, 1 + asked, asked, disabled=upload is None) or upload is None:
+    if not run_button(KEY, "Check the PDF", provider, 1 + asked, asked, disabled=upload is None) or upload is None:
         return
 
     def job(progress: harness.Progress) -> Tuple[List[figures.Figure], int, List[harness.Answer]]:
@@ -241,7 +174,7 @@ def _render_pdf(ticker: str, provider: providers.Provider) -> None:
         rows, dropped, _ = figures.compare(provider, document, sec_edgar.get_annual_history(ticker))
         return rows, dropped, harness.ask_reports(provider, question, [document], progress) if asked else []
 
-    result = _work(job)
+    result = work(job)
     if result is None:
         return
     rows, dropped, answers = result
@@ -270,7 +203,7 @@ def render_ask_report(ticker: str) -> None:
     st.subheader("Ask the report")
     st.caption("A language model picks sentences of annual reports that answer you. Code takes the quotes from the report, and a sentence "
                "without a quote that proves it is left out. Nothing here enters the fair value or the rating.")
-    provider = _choose_model()
+    provider = choose_model(KEY)
     if provider is not None and edgar_loaded(ticker, "ask"):
         own = sec_edgar.get_annual_reports(ticker, harness.MAX_REPORTS).to_dict("records")
         job = st.segmented_control("What to do", [ASK, MEMO, PDF], default=ASK, key=f"{KEY}job", label_visibility="collapsed")

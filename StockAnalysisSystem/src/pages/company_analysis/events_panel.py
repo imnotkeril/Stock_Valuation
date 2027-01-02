@@ -1,8 +1,8 @@
-"""Events section of the company Overview tab: next dates and price reactions to reports (SPEC AC27.4)."""
+"""Tab Earnings and Dates: next dates with the shareholder meeting, and price reactions to reports (SPEC AC27.4)."""
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 import streamlit as st
@@ -10,8 +10,9 @@ import streamlit as st
 from StockAnalysisSystem.src.industry.universe import SECTOR_ETFS
 from StockAnalysisSystem.src.pages.company_analysis.charts import show_chart, signed_bar_chart
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import close_series, fmt_pct
-from StockAnalysisSystem.src.utils import events
+from StockAnalysisSystem.src.utils import events, sec_edgar
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
+from StockAnalysisSystem.src.utils.shareholder_meeting import Meeting, get_meeting
 
 KEY = "ov_events_"
 HISTORY_YEARS = 5
@@ -32,11 +33,33 @@ def load_events(ticker: str, sector: str) -> Dict[str, Any]:
     return found
 
 
+def meeting_of(ticker: str) -> Optional[Meeting]:
+    """The last announced shareholder meeting, read once per company and session; the first time takes some seconds."""
+    stored = st.session_state.get(f"{KEY}meeting") or {}
+    if stored.get("ticker") != ticker:
+        with st.spinner("Looking for the shareholder meeting..."):
+            stored = {"ticker": ticker, "meeting": get_meeting(ticker) if sec_edgar.is_configured() else None}
+        st.session_state[f"{KEY}meeting"] = stored
+    return stored["meeting"]
+
+
+def with_meeting(upcoming: List[Dict[str, Any]], meeting: Optional[Meeting]) -> Tuple[List[Dict[str, Any]], str]:
+    """The list of dates with the shareholder meeting, and a sentence on where its date comes from or why there is none."""
+    if meeting is None:
+        return upcoming, "Shareholder meeting: No data."
+    event = meeting.event()
+    if event is None:
+        return upcoming, f"The last shareholder meeting was on {meeting.date:%b %d, %Y}; the company has not announced the next one yet."
+    return sorted([*upcoming, event], key=lambda e: e["date"]), \
+        f"Shareholder meeting: from the proxy statement filed with SEC on {pd.Timestamp(meeting.filed):%b %d, %Y}; the company can still move it."
+
+
 def render_events(ticker: str, sector: str) -> None:
     """Upcoming dates, then what the price did after past reports."""
     st.subheader("Events and earnings reactions")
     found = load_events(ticker, sector)
-    upcoming, reactions = found["upcoming"], found["reactions"]
+    meeting = meeting_of(ticker)
+    (upcoming, about_meeting), reactions = with_meeting(found["upcoming"], meeting), found["reactions"]
     if upcoming:
         for column, event in zip(st.columns(max(len(upcoming), 3)), upcoming):
             column.metric(event["event"], f"{event['date']:%b %d, %Y}",
@@ -45,6 +68,7 @@ def render_events(ticker: str, sector: str) -> None:
         st.caption("Earnings dates are estimates until the company confirms them.")
     else:
         st.caption("No upcoming earnings or dividend date is known.")
+    st.caption(about_meeting + (f" [Document]({meeting.url})" if meeting else ""))
 
     if not found["known"]:
         st.caption("No earnings history is available.")

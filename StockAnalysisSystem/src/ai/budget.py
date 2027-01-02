@@ -12,6 +12,8 @@ from StockAnalysisSystem.src.utils import user_store
 from StockAnalysisSystem.src.utils.financial_data import to_float
 
 FILE = "ai"
+#: Another name whenever more kinds of text are sent than the person agreed to, so that the application asks again
+CONSENT = "consent_2"
 DEFAULT_LIMIT = 5.0  # USD a month
 _LOCK = threading.Lock()
 
@@ -21,11 +23,11 @@ class NotAllowed(ModelError):
 
 
 def consent_given() -> bool:
-    return bool(user_store.load(FILE).get("consent"))
+    return bool(user_store.load(FILE).get(CONSENT))
 
 
 def set_consent(given: bool) -> None:
-    _store(consent=date.today().isoformat() if given else None)
+    _store(**{CONSENT: date.today().isoformat() if given else None})
 
 
 def limit() -> float:

@@ -9,6 +9,7 @@ from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from StockAnalysisSystem.src import navigation as nav
+from StockAnalysisSystem.src.pages import report_templates
 from StockAnalysisSystem.src.utils import export, report_layout, user_store
 from StockAnalysisSystem.src.utils.export import DEFAULT_COLOR, Branding, ChartSpec, Report, ReportSection
 
@@ -122,6 +123,29 @@ def test_page_customises_and_reuses_a_template():
     assert outcome["layout"]["conclusions"] == "My own words"  # same company: the user's text stays
     at.selectbox(key=f"{prefix}_c_template").set_value("All sections").run()
     assert len(at.multiselect(key=f"{prefix}_c_sections").value) > 4
+
+
+def _place(block, path=()):
+    for index, child in getattr(block, "children", {}).items():
+        if getattr(child, "label", "") == "Customise":
+            return (*path, index)
+        if found := _place(child, (*path, index)):
+            return found
+    return None
+
+
+def test_customise_keeps_its_place_after_the_report_is_built(monkeypatch, report):
+    """When it moves, the browser draws it anew and closed, and the first click inside seems to do nothing."""
+    monkeypatch.setattr(report_templates, "load_peers", lambda tickers: None)
+    monkeypatch.setattr(report_templates, "comparison_document", lambda peers, step: report)
+    at = AppTest.from_file(MAIN, default_timeout=180)
+    at.run()
+    at.sidebar.radio(key=nav.NAV_KEY).set_value(nav.REPORTS).run()
+    at.radio(key="reports_type").set_value("Comparison").run()
+    at.button(key="reports_comparison_generate").click().run()
+    before = _place(at.main)
+    at.run()
+    assert before and _place(at.main) == before
 
 
 # -- PowerPoint and interactive HTML (T42) -----------------------------------

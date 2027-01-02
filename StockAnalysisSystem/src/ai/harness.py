@@ -54,6 +54,15 @@ CHECK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["p
     "type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["pair", "missing", "supported"], "properties": {
         "pair": {"type": "integer"}, "missing": {"type": "string"}, "supported": {"type": "boolean"}}}}}}
 
+_YEARLY = re.compile(r"\b(?:a|per|each|every) year\b|\byearly\b|\bannual(?:ly|i[sz]ed)?\b|\bCAGR\b|[^\x00-\x7f]", re.I)  # other languages are left to the second look
+#: "as stated in line [7]", which means nothing without the numbered lines
+_LINE_NAMES = re.compile(r",? \(?(?:(?:as|stated|shown|noted|per|according to|from|in) )*(?:the )?lines? \[?\d+\]?(?:(?:,|,? and) \[?\d+\]?)*\)?", re.I)
+#: Words that judge a price, and "average", which a middle value is not. "-51.6%" beside our value is no discount: the cited lines have to use the word
+_OWN_WORDS = re.compile(r"\b(?:average|discount|premium|bargain|cheap|expensive|attractive|overpriced|underpriced)", re.I)
+_YEAR_BEFORE = re.compile(r"\b(?:prior|previous|preceding|last) (?:fiscal )?year\b|\byear (?:before|earlier|ago)\b", re.I)
+#: Chapters in capitals that speak about the company as a whole
+_WHOLE_COMPANY = re.compile(r"CONSOLIDATED|RESULTS|OPERATIONS|STATEMENT|ANALYSIS|LIQUIDITY|CAPITAL|OVERVIEW|SUMMARY|NOTES?\b|ACCOUNTING|REVIEW|MANAGEMENT|MEASURES"
+                            r"|BALANCE|CASH|INCOME|EXPENSE|RISK|COMPETITION|BUSINESS\b|INTRODUCTION|SECURITIES|STOCKHOLDERS|SHAREHOLDERS|INC\b|CORP\b|CORPORATION|COMPANY|TAX")
 _ADVICE = re.compile(r"\b(?:should|must|recommend\w*|advis\w+|worth|time) (?:\w+ ){0,3}(?:buy|sell|hold|invest|avoid)\w*\b|\b(?:under|over)valued\b", re.I)
 
 
@@ -150,7 +159,7 @@ def checked_by_code(raw: Any, lines: Sequence[Tuple[str, str]]) -> Optional[Stat
     """The statement with the quote taken from the report; None when it does not hold."""
     if not isinstance(raw, dict) or not isinstance(raw.get("text"), str) or not isinstance(raw.get("lines"), list):
         return None
-    text = re.sub(r"\s*\[\d+(?:,\s*\d+)*\]", "", " ".join(raw["text"].split()))
+    text = re.sub(r"\s*\[\d+(?:,\s*\d+)*\]", "", _LINE_NAMES.sub("", " ".join(raw["text"].split())))
     numbers = [n for n in dict.fromkeys(raw["lines"]) if isinstance(n, int) and not isinstance(n, bool)]
     if not text or not numbers or len(numbers) > QUOTE_LINES or not all(1 <= n <= len(lines) for n in numbers):
         return None
@@ -158,6 +167,10 @@ def checked_by_code(raw: Any, lines: Sequence[Tuple[str, str]]) -> Optional[Stat
     quoted = [lines[i] for i in sorted({i for n in numbers for i in (n - 1, *table_context(texts, n - 1), *list_context(texts, n - 1))})]
     quote = " ... ".join(line for line, _ in quoted)
     if not set(figures_in(text)) <= set(figures_in(quote)) or _ADVICE.search(text):
+        return None
+    if not _YEARLY.search(text) and any(re.search(rf"(?<![\d.,]){re.escape(f)}% (?:a|per) year\b", quote) for f in re.findall(r"\d[\d.,]*(?=%)", text)):
+        return None  # "7.3% a year over nine years" is not "7.3% over nine years"
+    if any(word.lower() not in quote.lower() for word in _OWN_WORDS.findall(text)):
         return None
     if not _right_columns(text, texts, [n - 1 for n in numbers]):
         return None
@@ -170,16 +183,26 @@ def _with_unit(text: str, unit: str) -> str:
     return f"{text} (The report gives amounts in {unit} unless it says otherwise.)" if bare and unit else text
 
 
+def _with_part(statement: Statement) -> Statement:
+    """Under "CORPORATE" the sentence "Net loss was $455 million" speaks about one segment; a statement that does not say so gets the name in front."""
+    chapters = [part for place in statement.place.split("; ") for part in place.split(": ") if part.isupper() and not _WHOLE_COMPANY.search(part)]
+    missing = [c.capitalize() for c in dict.fromkeys(chapters) if c.lower() not in statement.text.lower()]
+    return replace(statement, text=f"{', '.join(missing)}: {statement.text}") if missing else statement
+
+
 def _right_columns(text: str, lines: Sequence[str], cited: Sequence[int]) -> bool:
     """False when a figure comes from a table column of a year the statement does not name. Without any year the newest one is meant."""
     named = {int(f) for f in figures_in(text) if re.fullmatch(r"(?:19|20)\d\d", f)}
+    before = bool(_YEAR_BEFORE.search(text))  # "48.8% in 2026 compared to 46.9% the year before" speaks about 2025 too
+    if named and before:
+        named.add(max(named) - 1)
     tables = {n: column_years(lines, n) for n in cited}
     plain = {f for n in cited if tables[n] is None for f in figures_in(lines[n])}
     for figure in set(figures_in(text)) - plain - {str(y) for y in named}:
         places = [(year, max((y for _, y in columns if y), default=None)) for columns in tables.values() if columns
                   for cell, year in columns if figure in figures_in(cell)]
         unclear = any(columns == [] and figure in figures_in(lines[n]) for n, columns in tables.items())
-        if (places or unclear) and not any(year is None or year in named or (not named and year == newest) for year, newest in places):
+        if (places or unclear) and not any(year is None or year in named or (not named and newest is not None and year in (newest, newest - before)) for year, newest in places):
             return False
     return True
 
@@ -197,16 +220,17 @@ def confirmed(run: Run, statements: Sequence[Statement]) -> List[Statement]:
     return [s for n, s in enumerate(statements, 1) if verdicts.get(n)]
 
 
-def _answer(run: Run, document: Document, passages: Sequence[Passage], question: str) -> Answer:
+def _answer(run: Run, document: Document, passages: Sequence[Passage], question: str, task: str = ANSWER) -> Answer:
     before = run.cost
     text, lines = number_lines(passages)
     if not lines:
         return Answer(document.title, document.url)
-    found = run.ask("answer", ANSWER, f"{document.title}\n\n{text}\n\nQuestion: {question}", ANSWER_SCHEMA).get("statements")
+    found = run.ask("answer", task, f"{document.title}\n\n{text}\n\nQuestion: {question}", ANSWER_SCHEMA).get("statements")
     raw = found[:MAX_STATEMENTS] if isinstance(found, list) else []
     held = list(dict.fromkeys(s for s in (checked_by_code(r, lines) for r in raw) if s))
     kept = confirmed(run, held)
     kept = [replace(s, text=_with_unit(s.text, unit_of(document))) for s in kept]
+    kept = [_with_part(s) for s in kept] if task == ANSWER else kept  # our own reports have no segments in capitals
     return Answer(document.title, document.url, tuple(kept), len(raw) - len(kept), cost=run.cost - before)
 
 
@@ -229,13 +253,20 @@ def ask_reports(provider: Provider, question: str, documents: Sequence[Document]
     return answers
 
 
-def write_memo(provider: Provider, document: Document, new_risks: Sequence[str] = (), progress: Progress = lambda _: None) -> List[Tuple[str, Answer]]:
-    """Topic and answer of every part of the memo; ``new_risks`` are the paragraphs that last year's report did not have."""
-    run, parts = Run(provider), []
-    for topic in MEMO:
+def answer_topics(run: Run, document: Document, topics: Sequence[Topic], progress: Progress = lambda _: None) -> List[Tuple[str, Answer]]:
+    """Name and answer of every topic, each from the passages that fit it best."""
+    parts = []
+    for topic in topics:
         progress(topic.name)
         found = [document.passages[i] for i in retrieval.find(document.passages, [topic.question, *topic.phrases], MAX_CHARACTERS)]
         parts.append((topic.name, _answer(run, document, found, topic.question)))
+    return parts
+
+
+def write_memo(provider: Provider, document: Document, new_risks: Sequence[str] = (), progress: Progress = lambda _: None) -> List[Tuple[str, Answer]]:
+    """Topic and answer of every part of the memo; ``new_risks`` are the paragraphs that last year's report did not have."""
+    run = Run(provider)
+    parts = answer_topics(run, document, MEMO, progress)
     if new_risks:
         progress("New risks")
         from StockAnalysisSystem.src.utils.guidance import sentences

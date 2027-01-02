@@ -88,7 +88,7 @@ tables) stay while you look at another section. A new company starts from its ow
 | Opinions | What others think: **Overall Picture** (everyone on one price scale, where we differ), **Brokers** (targets firm by firm with their record), **Investors** (known investors from form 13F, owners above 5%), **Insiders and Funds** (trades of directors, short positions, largest funds), **Company Outlook** (forecasts of the company and how earlier ones came out), **Letters and Documents** (your own entries, public letters of funds); the SEC parts need `SEC_EDGAR_USER_AGENT` |
 | Management | **Dividends and Buybacks** (history, years of increases, payout, effect of the share count on EPS, simple five-year dividend projection), **Where the Money Goes** (sources and uses of cash over ten years), **CEO Pay** (pay against results) |
 | Risk | **Red Flags** (checks by fiscal year), **Financial Health** (score, Altman Z / Springate / Zmijewski, earnings quality, productivity, liquidity and solvency vs. sector), **Stress Tests** (revenue stress test, macro shocks, 2008 / 2020 / 2022, sensitivity by button), **Market Risk** with the risk-adjusted ratios, **Crises and Economy** (results in past crises, sensitivity to the economy) |
-| Reports and News | **After the Report** (what a report brought), **Events** (SEC documents by weight), **Earnings and Dates** (next dates, price moves after reports), **SEC Filings** (list; new and removed risk factors), **Ask the Report** (a language model answers from annual reports, every sentence with its quote), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
+| Reports and News | **After the Report** (what a report brought), **Events** (SEC documents by weight), **Earnings and Dates** (next report, dividend and shareholder meeting, price moves after reports), **SEC Filings** (list; new and removed risk factors), **Ask the Report** (a language model answers from annual reports, every sentence with its quote), **News** with sentiment (needs a Finnhub or Alpha Vantage key) |
 | Journal | Your idea about the company and the conditions that can prove you wrong; see below |
 | Peers | Comparison with sector peers |
 
@@ -292,7 +292,7 @@ The ten years behind them are loaded once in Market Screener, Styles (10 to 15 m
 - **Company rating** compares the company with others (100 is best); it needs a Market Screener update. See
   [Market Screener](#market-screener). It is separate from the fair value: a good company can be expensive.
 - **Opinions, Brokers** shows brokers' targets next to the model's fair value and how far earlier targets missed. It is an outside opinion and feeds nothing.
-- **Events and earnings reactions**: next earnings and dividend dates, and how the share moved after past reports compared
+- **Events and earnings reactions**: next earnings and dividend dates, the next shareholder meeting (from the proxy statement filed with SEC; the company can still move it), and how the share moved after past reports compared
   with its sector ETF.
 
 #### Reports and News: after the report, events
@@ -310,6 +310,9 @@ Needs `SEC_EDGAR_USER_AGENT`.
 - **Checks** happen when you open the company, by **Check for new reports** on the Idea Journal page, and with What is new on Home. Earlier states
   are never rewritten.
 - **Close** an idea with an outcome and a lesson. You can open it again.
+- **Explain the last report with AI** needs a model, see [Ask the Report](#ask-the-report). Code lists how your conditions changed. The model looks in that quarterly
+  or annual report for the reasons the company gives, each with its quote. They are the company's own words on its results, and about the topics of your conditions only;
+  a condition about the price has none. One comment is kept for each report. It never changes the state of a condition.
 
 #### SEC filings, segments and risks
 Needs `SEC_EDGAR_USER_AGENT`; click **Load from SEC EDGAR**.
@@ -449,6 +452,10 @@ Choose a type, a company or sector, and click **Generate**.
 - Under every table and chart of the dossier, passport, note, comparison and sector report stand its source and date. A part without data says why.
 - The **conclusions** are written by fixed rules from the figures of the document: value, what the price needs, up to three reasons for and
   three against. They are a draft: edit them under **Customise** before you show the document to anybody.
+- **Write the conclusions with AI** (under **Customise**, needs a model, see [Ask the Report](#ask-the-report)) writes up to four connected paragraphs from the figures of this
+  document only. A sentence with a figure or a year the document does not hold is left out. The draft takes the place of the text in the field: read it, edit it, press
+  **Apply**, or **Back to the text before**. *Where the sentences come from* shows the lines behind each one. When you generate the document again, an unedited AI
+  draft gives way to the one by rules, so that old figures do not stay.
 
 **Workbook.** An Excel file without macros. Begin with the sheet Contents.
 - Ten years of statements with a link to each report, ratios, a forecast of income statement, balance sheet and cash flow that fit together, the cash

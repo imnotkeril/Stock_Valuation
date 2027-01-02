@@ -2,6 +2,19 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## AI texts and the shareholder meeting (2027-01-02)
+- **Journal**: **Explain the last report with AI** under an idea. Code lists how your conditions changed; a language model looks in the quarterly or annual
+  report for the reasons the company gives, each with its quote. One comment is kept for each report. No condition changes.
+- **Reports, Customise**: **Write the conclusions with AI** puts a few connected paragraphs from the figures of the document into the field of the
+  conclusions, where you can edit them or go back to the text before. A sentence with a figure the document does not hold is left out.
+- **Reports and News, Earnings and Dates**: the date of the next **shareholder meeting**, read from the proxy statement filed with SEC; also in the dossier.
+- **Ask the Report**: the place of a quote names the segment it is about, so that the loss of one segment does not read like a loss of the company.
+- All of it works with the free model on your own computer; without a model nothing else changes. If you gave your consent to Claude, the application asks again, because
+  the figures of your documents can now be sent as well.
+- Fixed: **Customise** closed itself at the first click after a dossier, a comparison or a sector report was built. A few lines of these reports say more clearly
+  what a rate is counted for (a year) and what is due (debt).
+- Fair values, ratings and labels do not change.
+
 ## Ask the Report (2027-01-02)
 - **Reports and News, Ask the Report**: a language model answers a question from up to ten annual reports, writes a memo on the latest one, or puts the
   yearly figures of your own PDF beside the reported ones. Every sentence stands with its quote and place; code takes the quote from the report and drops

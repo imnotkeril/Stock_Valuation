@@ -45,7 +45,7 @@ from StockAnalysisSystem.src.pages.company_analysis import (
     style_panel,
     value_history_panel,
 )
-from StockAnalysisSystem.src.pages.company_analysis.events_panel import load_events
+from StockAnalysisSystem.src.pages.company_analysis.events_panel import load_events, meeting_of, with_meeting
 from StockAnalysisSystem.src.pages.company_analysis.financials import EPS, annual_history
 from StockAnalysisSystem.src.pages.company_analysis.opinions import (
     brokers_panel,
@@ -588,9 +588,9 @@ def ten_years(c: Company) -> Part:
                                                for item, v in history[end].items()] for end in history.columns}, index=history.index)
         table = history.T.reindex(columns=["Revenue", "Net income", "Free cash flow"]).dropna(axis=1, how="all").astype(float)
         source = c.filed()
-        growth = [f"{r['item'] if r['item'] == EPS else r['item'].lower()} {r['cagr']:+.1%} over {r['years']} years" for r in sec_edgar.history_summary(history)
+        growth = [f"{r['item'] if r['item'] == EPS else r['item'].lower()} {r['cagr']:+.1%} a year over {r['years']} years" for r in sec_edgar.history_summary(history)
                   if r["cagr"] is not None and r["item"] in ("Revenue", "Net income", "Diluted EPS", "Free cash flow")]
-        words = [f"Growth a year: {', '.join(growth)}." if growth else "", "USD billions, earnings per share in USD on today's shares. Other figures as last reported."]
+        words = [f"Growth: {', '.join(growth)}." if growth else "", "USD billions, earnings per share in USD on today's shares. Other figures as last reported."]
     return part(title, words, shown, years_chart(table / 1e9, "Revenue, profit and free cash flow", "USD billions"), source=source, index=True, wide=True)
 
 
@@ -634,7 +634,7 @@ def debt(c: Company) -> Part:
     data = {f"Year {n}": None if v is None else v / 1e9 for n, v in enumerate(wall.due, 1)}
     chart = ChartSpec("bars", pd.DataFrame({"To repay": data}).astype(float), "Long-term debt to repay", "USD billions",
                       marks={"Cash and short-term investments": cash / 1e9} if cash is not None else {})
-    return part("When the debt has to be repaid", [words, f"After year five: {fmt_money(wall.later)}." if wall.later is not None else ""], chart=chart,
+    return part("When the debt has to be repaid", [words, f"Another {fmt_money(wall.later)} of debt is due after year five." if wall.later is not None else ""], chart=chart,
                 source={**c.report(), **({"link": wall.url} if wall.url else {})})
 
 
@@ -936,9 +936,10 @@ def idea(c: Company) -> Part:
 def next_events(c: Company) -> Any:
     found = load_events(c.ticker, c.sector)
     source, out = c.yahoo("calendar and earnings history", "analysis"), []
-    if found["upcoming"]:
-        rows = [{"Event": e["event"], "Date": day_text(e["date"]), "In days": str(e["days"])} for e in found["upcoming"]]
-        out.append(part("Nearest events", ["Dates of reports are estimates until the company confirms them."], text_frame(rows), source=source))
+    upcoming, about_meeting = with_meeting(found["upcoming"], meeting_of(c.ticker))
+    if upcoming:
+        rows = [{"Event": e["event"], "Date": day_text(e["date"]), "In days": str(e["days"])} for e in upcoming]
+        out.append(part("Nearest events", ["Dates of reports are estimates until the company confirms them.", about_meeting], text_frame(rows), source=source))
     else:
         out.append(missing("Nearest events", "no date is known."))
     reactions = found["reactions"]
