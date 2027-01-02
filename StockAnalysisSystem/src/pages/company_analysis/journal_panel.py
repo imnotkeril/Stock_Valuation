@@ -100,6 +100,12 @@ def _open_form(target: str) -> None:
     st.session_state[f"{KEY}form"] = target
 
 
+def start_with(text: str) -> None:
+    """Open the form of a new idea with this text, for a button in another section."""
+    _open_form(NEW)
+    st.session_state[f"{KEY}draft"] = text[:journal.MAX_TEXT]
+
+
 def _close_form() -> None:
     kept = {f"{KEY}{name}" for name in ("memo", "checked", "next")}
     for key in [k for k in st.session_state if isinstance(k, str) and k.startswith(KEY) and k not in kept]:
@@ -174,7 +180,7 @@ def _render_form(ticker: str, name: Optional[str], figures: Figures, today: Mapp
     target, reports = state[f"{KEY}form"], figures.reports(1)
     idea = None if target == NEW else journal.get(target)
     if f"{KEY}rows" not in state:
-        state[f"{KEY}rows"], state[f"{KEY}text"] = [], idea.text if idea else ""
+        state[f"{KEY}rows"], state[f"{KEY}text"] = [], idea.text if idea else state.pop(f"{KEY}draft", "")
         for condition in idea.conditions if idea else thesis.draft(figures.years(reports[0]) if reports else [], figures.kinds):
             _put_row(condition)
     st.subheader("Change the idea" if idea else "New idea")

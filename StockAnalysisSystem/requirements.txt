@@ -26,3 +26,5 @@ python-pptx>=1.0.2    # PowerPoint reports
 
 # Optional extras (install manually if needed):
 #   prophet            - Prophet forecasting model on the Forecasting page
+#   pypdf              - own PDF on Reports and News > Ask the Report
+#   anthropic          - Claude on Reports and News > Ask the Report

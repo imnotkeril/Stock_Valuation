@@ -65,6 +65,7 @@ Pages call the valuation factory and the analysis models; all market data goes t
 | **Valuation** | Weighted fair value, where the price stands against it, and a confidence level; DCF tab on unlevered FCF with growth fade and SBC; APV; relative multiples on live sector medians; asset-based value and liquidation value; sector model; precedent transactions (cross-check) |
 | **Sector models** | A dedicated model for every GICS sector, with subsector methods and adjustable assumptions (see below) |
 | **Risk** | Red flags by fiscal year (29 checks with exceptions by kind of company, each cell with its rule and source), Altman Z (variant chosen by sector), Springate, Zmijewski (probit), Piotroski F, Beneish M, Taffler, sensitivity tornado with the values the market price needs, liquidity and solvency, scenario and revenue stress tests, volatility, VaR / CVaR, max drawdown, Sharpe, Sortino, Treynor, Calmar, information ratio and Jensen's alpha vs. the S&P 500 |
+| **Ask the Report** | A language model on your own computer (Ollama, free) or Claude (key, paid) answers from annual reports; each sentence stands with a quote that code took from the report. Optional |
 | **News** | Headlines with sentiment, daily sentiment chart, peers (Finnhub; Alpha Vantage with a premium key) |
 | **Comparison** | Peer comparison (performance, ratios, valuation), sector analysis vs. the market, side-by-side comparison of several sectors |
 | **Screening** | Market Screener over about 3500 US companies by rating, profile and metric, with a market map, investment styles and conditions over 3-10 years; portfolios of known investors from form 13F; up to six companies side by side; ratio-based stock screener with presets and saved templates, and a valuation filter for under- and over-valued stocks |
@@ -141,10 +142,11 @@ Copy `.env.example` to `.env` (repository root or `StockAnalysisSystem/`). Every
 | `FINNHUB_API_KEY` | Company news and peers |
 | `FINANCIAL_MODELING_PREP_API_KEY` | Recent M&A announcements on Valuation > Precedents |
 | `SEC_EDGAR_USER_AGENT` | Your name and e-mail (SEC requirement) for filings and 10-year XBRL history; required for the Market Screener ratings |
+| `ANTHROPIC_API_KEY` | Claude on Reports and News > Ask the Report; a free model through [Ollama](https://ollama.com) needs no key |
 | `STOCK_ANALYSIS_OFFLINE` | `1` = never call external APIs, serve cached data only |
 | `STOCK_ANALYSIS_RISK_FREE_RATE` | Fix the risk-free rate in percent instead of the live FRED 10-year yield |
 
-Use **Data & settings > Clear cached data** in the sidebar to force a refresh. Optional package: `prophet` (Prophet forecasts).
+Use **Data & settings > Clear cached data** in the sidebar to force a refresh. Optional packages: `prophet` (Prophet forecasts), `pypdf` (own PDF on Ask the Report), `anthropic` (Claude).
 
 ## Testing
 | Task | Command |
@@ -205,6 +207,7 @@ StockAnalysisSystem/
 │   │   ├── liquidation.py         # Orderly and forced liquidation value
 │   │   ├── sector_factor.py       # ValuationFactory: sector -> model
 │   │   └── sector_specific/       # One model per sector
+│   ├── ai/                        # Ask the Report: passages, models, checked quotes, limit
 │   ├── universe/                  # Wide US universe: bulk sources, refresh, SQLite store (ADR-009)
 │   ├── scoring/                   # Factor metrics, rating, profiles, export, historical test
 │   ├── industry/                  # Company universe, sector benchmarks, live sector medians

@@ -44,14 +44,21 @@ def render_management(ticker: str, financial_data: Dict[str, Any], company_info:
 
 def render_reports_and_news(ticker: str, financial_data: Dict[str, Any], company_info: Dict[str, Any],
                             price_data: pd.DataFrame, **_: Any) -> None:
-    """The page after each report, events, dates and reactions, SEC filings, news."""
+    """The page after each report, events, dates and reactions, SEC filings, questions to the reports, news."""
     lazy_tabs([
         ("After the Report", partial(render_after_report, ticker, financial_data, company_info, price_data)),
         ("Events", partial(render_event_feed, ticker)),
         ("Earnings and Dates", partial(render_events, ticker, canonical_sector(company_info, financial_data))),
         ("SEC Filings", partial(_render_filings, ticker)),
+        ("Ask the Report", partial(_render_ask, ticker)),
         ("News", partial(render_company_news, ticker, financial_data, company_info, price_data)),
     ], "ca_tabs_reports")
+
+
+def _render_ask(ticker: str) -> None:
+    from StockAnalysisSystem.src.pages.company_analysis.ask_report_panel import render_ask_report
+
+    render_ask_report(ticker)
 
 
 def _render_filings(ticker: str) -> None:
