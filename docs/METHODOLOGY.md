@@ -818,6 +818,14 @@ statements run.
 - **Figures of a PDF** (`figures.py`): the model finds the amounts; unit and year are read by code from the line or the heads of its table, and a figure
   without them is left out. Same means within 1%.
   The reported figure is that of the fiscal year with this number; a year that ends by May may carry either number, and the closer one counts.
+- **Chapter beside the quote.** A heading in capitals, such as the name of a segment, stays with every passage under it, and code puts it in front of a
+  sentence that does not name it. Otherwise "Net loss was $455 million" under "Corporate" reads like a loss of the whole bank.
+- **Comment for the journal** (`journal_comment.py`): the change of every condition is counted from its stored checks. The metrics of the conditions choose at most five topics, and
+  each is answered from the report behind the last check, without its tables: a quarterly table has the same year over three and nine months.
+- **Text for a report** (`report_text.py`): the document itself is the only source. Its tables and sentences become numbered lines, and the same checks hold. The parts for each
+  paragraph are chosen by their names; in other documents they are searched.
+- **Date of the shareholder meeting** (`shareholder_meeting.py`, no model): the day on which the proxy statement says the meeting will "be held", named most often and within
+  150 days after the filing. The date in the SEC list of filings is often another one and only decides between two days of the text. Checked by hand on 28 companies.
 - **Money** (`budget.py`): the highest possible cost of a request is booked before it is sent and corrected after the answer. Past the monthly limit nothing is sent.
 - Text of a report or PDF is data: the model has no tools, and instructions inside the text are told to be ignored.
 

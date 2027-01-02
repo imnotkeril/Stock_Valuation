@@ -146,15 +146,20 @@ def with_reported_income(pay: Pay, facts: AnnualFacts) -> Pay:
     return replace(pay, years=pay.years.assign(net_income=pd.Series(found, index=pay.years.index, dtype=float)))
 
 
-def get_pay(ticker: str) -> Optional[Pay]:
-    """Pay table of the newest proxy statement that has one; None when there is none or it can not be read."""
+def statements(ticker: str) -> List[Dict[str, Any]]:
+    """The newest proxy statements of a company, newest first; empty when SEC has none or does not answer."""
     cik = sec_edgar.get_cik(ticker)
     if not cik:
-        return None
+        return []
     filings = sec_edgar._registrant_filings(cik, (FORM,))
     if filings.empty and int(cik) in sec_edgar.PREDECESSOR_CIKS:
         filings = sec_edgar._registrant_filings(f"{sec_edgar.PREDECESSOR_CIKS[int(cik)]:010d}", (FORM,))
-    for row in filings.head(MAX_READ).to_dict("records"):
+    return filings.head(MAX_READ).to_dict("records")
+
+
+def get_pay(ticker: str) -> Optional[Pay]:
+    """Pay table of the newest proxy statement that has one; None when there is none or it can not be read."""
+    for row in statements(ticker):
         rows = sec_edgar.parsed_document(f"{CACHE_KIND}_{_accession(row['url'])}", row["url"], parse_pay)
         found = table_of(rows, str(row["filed"]), row["url"]) if rows else None
         if found:

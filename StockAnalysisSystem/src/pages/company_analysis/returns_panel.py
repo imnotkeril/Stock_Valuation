@@ -156,7 +156,7 @@ def _render_wall(figures: Figures) -> None:
     words = ("the cash does not cover even the first year" if years == 0 else
              f"the cash covers the repayments of {'all five years' if years == 5 else 'the first year' if years == 1 else f'the first {years} years'}"
              ) if years is not None else "the cover can not be counted: the cash or the first year is missing"
-    later = f" After year five: {fmt_money(wall.later)}." if wall.later is not None else ""
+    later = f" Another {fmt_money(wall.later)} of debt is due after year five." if wall.later is not None else ""
     st.markdown(plain_text(f"Without any new loan and without the cash of the coming years, {words}.{later}"))
     source = f"[annual report]({wall.url})" if wall.url else "annual report"
     st.caption(f"Repayments counted from {wall.end:%b %d, %Y}, {source}. Cash as of {report.end:%b %d, %Y}. Long-term debt only: no leases, "

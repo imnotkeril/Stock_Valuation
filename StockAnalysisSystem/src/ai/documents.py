@@ -12,23 +12,27 @@ import logging
 import re
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
-from StockAnalysisSystem.src.utils import own_documents, sec_edgar
+from StockAnalysisSystem.src.utils import own_documents, report_facts, sec_edgar
 from StockAnalysisSystem.src.utils.filing_facts import _FURNITURE, _ITEM
 from StockAnalysisSystem.src.utils.guidance import sentences, text_blocks
 
 logger = logging.getLogger(__name__)
 
-CACHE_KIND = "text5"  # change it together with the parser
+CACHE_KIND = "text7"  # change it together with the parser
 PASSAGE = 1400  # characters after which a passage ends at the next block
 MAX_LINE = 900
 UNIT_LINES = 4  # how far above a table its unit may stand
 MAX_PDF_PAGES = 400
+NEWEST = 8  # reports among which the one of a page of SEC is looked for
 MIN_TEXT = 500  # fewer characters in a whole PDF: a scan without text
 
 _POINTS = ("\u2022", "\u25a0", "\u25aa", "\u25cf", "\u2013 ", "- ")
-_UNIT = re.compile(r"\bin (?:[a-z]+ ){0,3}(?:thousands|millions|billions)\b|\b(?:thousands|millions|billions) of\b", re.I)
+_UNIT = re.compile(r"\bin (?:[a-z]+ ){0,3}(?:thousands|millions|billions)\b|\b(?:thousands|millions|billions) of\b|\bUSD (?:thousands|millions|billions)\b", re.I)
+_STATEMENTS = re.compile(r"(?:Condensed |Consolidated )?Consolidated (?:Financial )?Statements?\b|Consolidated Balance|Notes? (?:to|\d)", re.I)  # no chapter goes on into them
+CHAPTER_REPEATS = 3  # a line in capitals that stands more often is the head of a page
+_QUARTERLY_FOOTER = re.compile(r"^.{0,80}form 10-q.{0,40}$", re.I)
 _ITEM_NAMES = {"1": "Business", "1a": "Risk Factors", "1b": "Unresolved Staff Comments", "1c": "Cybersecurity", "2": "Properties",
                "3": "Legal Proceedings", "5": "Market for the Shares", "7": "Management's Discussion",
                "7a": "Market Risk", "8": "Financial Statements", "9a": "Controls and Procedures", "10": "Directors",
@@ -58,26 +62,60 @@ class Document:
 # ---------------------------------------------------------------------------
 def parse_filing(page: str) -> List[List[Any]]:
     """``[place, lines]`` of every passage of a 10-K page."""
+    return _parse(page, _ITEM_NAMES)
+
+
+def parse_quarterly(page: str) -> List[List[Any]]:
+    """The same of a 10-Q page. Its items have other names, and the numbers begin anew in part II, so only the number is given."""
+    return _parse(page, {})
+
+
+def _parse(page: str, names: Mapping[str, str]) -> List[List[Any]]:
     page = re.sub(r"<ix:header\b.*?</ix:header>", "", page, flags=re.S | re.I)
-    return _passages(_placed(text_blocks(page)))
+    return _passages(_placed(text_blocks(page), names))
 
 
-def _placed(blocks: Iterable[str]) -> Iterable[Tuple[str, str]]:
+def _placed(blocks: Iterable[str], names: Mapping[str, str]) -> Iterable[Tuple[str, str]]:
     """Blocks with the item and the last heading above them; page furniture is left out."""
-    item, heading = "", ""
+    item, chapter, heading = "", "", ""
+    blocks = list(_joined(blocks))
+    seen = Counter(blocks)
     for block in blocks:
-        if _FURNITURE.match(block):
+        if _FURNITURE.match(block) or _QUARTERLY_FOOTER.match(block):
             continue
         block = re.sub(r"(?<=[$(\u20ac\u00a3]) \| (?=[\d(])", "", re.sub(r" \| (?=[%)])", "", block))  # a sign in a cell of its own
         plain = block.replace(" | ", " ")
         found = _ITEM.match(plain)
         if found and len(plain) < 200:
             number = found.group(1).lower()
-            item, heading = f"Item {number.upper()}" + (f", {_ITEM_NAMES[number]}" if number in _ITEM_NAMES else ""), ""
+            # A 10-Q that lists its items only at the front ends that list with the exhibits; its text belongs to none of them
+            item = "" if not names and number == "6" else f"Item {number.upper()}" + (f", {names[number]}" if number in names else "")
+            chapter = heading = ""
             continue
+        if _is_chapter(block) and seen[block] <= CHAPTER_REPEATS:
+            chapter, heading = "" if block.startswith("FORWARD-LOOKING") else block, ""  # the accounts can follow that one without a heading
         if _is_heading(block):
-            heading = block
-        yield (f"{item}: {heading}" if item and heading else item or heading or "First pages"), block
+            heading, chapter = block, "" if _STATEMENTS.match(block) else chapter
+        yield ": ".join(part for part in (item, chapter, heading) if part) or "First pages", block
+
+
+def _joined(blocks: Iterable[str]) -> Iterable[str]:
+    """Some reports put every printed line into a block of its own; a line that goes on in small letters belongs to the one before."""
+    held = ""
+    for block in blocks:
+        if len(held) >= 60 and " | " not in held + block and held[-1] not in ".:;!?" and re.match(r"[a-z$]", block):
+            held = f"{held} {block}"
+            continue
+        if held:
+            yield held
+        held = block
+    if held:
+        yield held
+
+
+def _is_chapter(block: str) -> bool:
+    """A heading in capitals, such as the name of a segment. Without it "Net loss" under "CORPORATE" reads like the loss of the whole company."""
+    return " | " not in block and 6 <= len(block) <= 90 and block.isupper() and bool(re.search(r"[A-Z]{5}", block)) and not re.match(r"PART |FORM |ITEM |\(", block)
 
 
 def _is_heading(block: str) -> bool:
@@ -231,13 +269,26 @@ def _names_columns(line: str) -> bool:
 
 
 def load_report(ticker: str, filing: Dict[str, Any]) -> Optional[Document]:
-    """The 10-K of a row of :func:`sec_edgar.get_annual_reports`; None when it cannot be read."""
-    url = str(filing["url"])
+    """The 10-K or 10-Q of a row of the list of filings; None when it cannot be read."""
+    url, quarterly = str(filing["url"]), filing.get("form") == "10-Q"
     name = re.sub(r"\W+", "_", url.split("/data/")[-1])
-    parsed = sec_edgar.parsed_document(f"{CACHE_KIND}_{name}", url, parse_filing)
+    parsed = sec_edgar.parsed_document(f"{CACHE_KIND}_{name}", url, parse_quarterly if quarterly else parse_filing)
     if not parsed:
         return None
-    return Document(name, f"{ticker.upper()}, annual report for {filing['report_date']}", url, _frozen(parsed))
+    return Document(name, f"{ticker.upper()}, {'quarterly' if quarterly else 'annual'} report for {filing['report_date']}", url, _frozen(parsed))
+
+
+def load_filing(ticker: str, url: str) -> Optional[Document]:
+    """The 10-K or 10-Q whose page at SEC has this address; None when it is not in the list of filings or cannot be read."""
+    cik, wanted = sec_edgar.get_cik(ticker), report_facts._accession(url)
+    if not cik or not wanted:
+        return None
+    registrants = [cik, *([f"{sec_edgar.PREDECESSOR_CIKS[int(cik)]:010d}"] if int(cik) in sec_edgar.PREDECESSOR_CIKS else [])]
+    for registrant in registrants:
+        for row in sec_edgar._registrant_filings(registrant, report_facts.FORMS, wanted=NEWEST).to_dict("records"):
+            if report_facts._accession(row["url"]) == wanted:
+                return load_report(ticker, row)
+    return None
 
 
 def _frozen(parsed: Sequence[Sequence[Any]]) -> Tuple[Passage, ...]:

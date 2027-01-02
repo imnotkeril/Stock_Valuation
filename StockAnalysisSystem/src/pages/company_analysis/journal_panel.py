@@ -14,6 +14,7 @@ import streamlit as st
 from StockAnalysisSystem.src.models import thesis
 from StockAnalysisSystem.src.models.thesis import BROKEN, HOLDING, NO_DATA, WEAKENING, Condition
 from StockAnalysisSystem.src.models.trailing import Figures, load_figures
+from StockAnalysisSystem.src.pages.company_analysis.journal_comment_panel import forget, render_comment
 from StockAnalysisSystem.src.pages.company_analysis.opinions.brokers_panel import price_and_value
 from StockAnalysisSystem.src.pages.company_analysis.page_helpers import (
     fmt_pct,
@@ -247,6 +248,12 @@ def _do(action: Callable[..., None], *args: Any) -> None:
         st.toast(f"The journal could not be changed: {exc}")
 
 
+def _delete(idea_id: str) -> None:
+    _do(journal.delete, idea_id)
+    if journal.get(idea_id) is None:
+        _do(forget, idea_id)
+
+
 def _close_idea(idea_id: str) -> None:
     state = st.session_state
     _do(journal.close, idea_id, state.get(f"{KEY}outcome_{idea_id}"), state.get(f"{KEY}lesson_{idea_id}", ""))
@@ -271,6 +278,7 @@ def render_idea(idea: Idea, today: Mapping[str, Any], edit: Optional[Callable[[s
             st.dataframe(_styled(shown), hide_index=True, width="stretch", key=f"{KEY}table_{idea.id}", column_config=link)
         with st.expander(f"Every check ({len(table)})"):
             st.dataframe(_styled(history_table(table)), hide_index=True, width="stretch", key=f"{KEY}history_{idea.id}", column_config=link)
+        render_comment(idea, table)
         with st.container(horizontal=True):
             if idea.open:
                 if edit:
@@ -283,7 +291,7 @@ def render_idea(idea: Idea, today: Mapping[str, Any], edit: Optional[Callable[[s
                 st.button("Open again", key=f"{KEY}reopen_{idea.id}", on_click=_do, args=(journal.reopen, idea.id))
             with st.popover("Delete", icon=":material/delete:"):
                 st.markdown("The idea, its conditions and every check will be gone for good.")
-                st.button("Delete for good", key=f"{KEY}delete_{idea.id}", on_click=_do, args=(journal.delete, idea.id))
+                st.button("Delete for good", key=f"{KEY}delete_{idea.id}", on_click=_delete, args=(idea.id,))
 
 
 # ---------------------------------------------------------------------------

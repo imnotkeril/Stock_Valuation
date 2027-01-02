@@ -112,7 +112,7 @@ def spending_text(flows: pd.DataFrame) -> Optional[str]:
     if earned <= 0:
         return f"Over {len(flows)} fiscal years the business itself used {fmt_money(-earned)} of cash."
     parts = [f"{ca.NAMES[k].lower()} {-flows[k].sum() / earned:.0%}" for k in CHOICES if flows[k].notna().any()]
-    return f"Over {len(flows)} fiscal years the business brought in {fmt_money(earned)}." + (f" Of this: {', '.join(parts)}." if parts else "")
+    return f"Over {len(flows)} fiscal years the business brought in {fmt_money(earned)} of cash." + (f" Of this: {', '.join(parts)}." if parts else "")
 
 
 def _render_flows(flows: pd.DataFrame, lender: bool) -> None:

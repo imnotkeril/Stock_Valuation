@@ -381,11 +381,11 @@ def comparison_conclusions(p: Peers) -> str:
     """Best and worst of the shown companies in the main rows, and who is best most often."""
     rows = [row for _, build in peers.GROUPS for row in build(p.blocks)]
     companies, lines = list(p.bundles), []
-    for name in ("Our value against the price", "Companies of this size that did it", "Rating, of 100", "Serious flags", "Against the price"):
+    for name in ("Our value against the price", "Companies of this size that grew as the price needs", "Rating, of 100", "Serious flags", "Against the price"):
         row = next((r for r in rows if r.name == name), None)
         best, worst = peers.best_and_worst(row) if row else ([], [])
         if best:
-            title = {"Companies of this size that did it": "Companies of this size that grew as the price needs", "Against the price": "Middle broker target against the price"}.get(name, name)
+            title = "Middle broker target against the price" if name == "Against the price" else name
             lines.append(f"{title}: best {_who(row, best, companies)}, worst {_who(row, worst, companies)}.")
     marked = [best for row in rows if (best := peers.best_and_worst(row)[0])]
     if marked:
@@ -500,7 +500,7 @@ def _sector_facts(s: Sector) -> Part:
             {"Figure": "Market value together", "The sector": fmt_money(float(caps.sum())), "All sectors": fmt_money(float(pd.to_numeric(everyone["market_cap"]).sum()))},
             {"Figure": "Share of the five largest", "The sector": fmt_pct(float(caps.head(5).sum() / caps.sum())), "All sectors": ""},
             row("P/E of profitable companies, middle", "pe", lambda v: f"{v:.1f}"), row("Free cash flow yield, middle", "fcf_yield", fmt_pct),
-            row("Growth of revenue in 3 years, a year, middle", "revenue_growth_3y", fmt_pct), row("Return on equity, middle", "roe", fmt_pct),
+            row("Growth of revenue over 3 years, middle", "revenue_growth_3y", lambda v: f"{fmt_pct(v)} a year"), row("Return on equity, middle", "roe", fmt_pct),
             row("Price over a year, middle", "return_1y", lambda v: fmt_pct(v, signed=True)), row("Volatility of a year, middle", "volatility_1y", fmt_pct)]
     largest = {f"{name} ({t})": cap / 1e9 for t, name, cap in zip(caps.index[:10], s.table.loc[caps.index[:10], "name"], caps)}
     return part("The sector in figures", ["US-listed companies that file with SEC in dollars. Only companies still listed today."], text_frame(rows),
@@ -600,7 +600,7 @@ def _methods(s: Sector) -> Part:
 def sector_conclusions(s: Sector) -> str:
     """How the sector lives and where its middle company stands."""
     cards, everyone, lines = s.cards, load_scorecard(), [s.guide.lives_on]
-    for name, column, show in (("P/E", "pe", lambda v: f"{v:.1f}"), ("growth of revenue in 3 years", "revenue_growth_3y", fmt_pct), ("return on equity", "roe", fmt_pct)):
+    for name, column, show in (("P/E", "pe", lambda v: f"{v:.1f}"), ("growth of revenue over 3 years", "revenue_growth_3y", lambda v: f"{fmt_pct(v)} a year"), ("return on equity", "roe", fmt_pct)):
         own, market = _middle(cards, column), _middle(everyone, column)
         if own is not None and market is not None:
             lines.append(f"Middle {name}: {show(own)}, {show(market)} in all sectors.")

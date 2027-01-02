@@ -371,6 +371,7 @@ def _generate(report_type: str, params: Mapping[str, Any], builder: Callable[[],
             outcome = {"error": "The report could not be generated because of an unexpected error.",
                        "params": dict(params)}
     _results()[report_type] = outcome
+    st.rerun()  # without the progress bar above it "Customise" keeps its place, so it stays open at the first click inside
 
 
 def _dossier_form() -> None:
