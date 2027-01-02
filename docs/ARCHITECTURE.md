@@ -46,7 +46,7 @@ StockAnalysisSystem/
   src/industry/          benchmarks (static sector medians), sector_mapping, universe (~132 tickers)
   src/data/              cache/, sector_data/, user/ (git-ignored runtime data)
   tests/                 offline pytest suite, fixtures/ (recorded AAPL, MSFT), synthetic.py, offline.py
-docs/                    ARCHITECTURE, METHODOLOGY, USER_GUIDE, adr/, research/, screenshots/
+docs/                    ARCHITECTURE, METHODOLOGY, site/ (user documentation, menu in zensical.toml), adr/, research/, screenshots/
 ```
 
 ## 4. Data model

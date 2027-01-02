@@ -1,0 +1,86 @@
+# Documentation site. Build from the root of the repository: see .github/CONTRIBUTING.md
+[project]
+site_name = "Stock Analysis System"
+site_description = "What a US company is worth, what its price expects, and what could prove you wrong"
+repo_url = "https://github.com/imnotkeril/Stock_Valuation"
+repo_name = "Stock_Valuation"
+docs_dir = "site"
+site_dir = "site_build"
+extra_css = ["css/wide.css"]
+copyright = "For research and education only. Not investment advice."
+nav = [
+  { "Home" = "index.md" },
+  { "Start" = [
+    { "Install and run" = "start/install.md" },
+    { "Your first company" = "start/first-company.md" },
+    { "Optional keys" = "start/keys.md" },
+  ] },
+  { "Tasks" = [
+    { "Value a company" = "tasks/value-a-company.md" },
+    { "Compare companies" = "tasks/compare-companies.md" },
+    { "Make a report" = "tasks/make-a-report.md" },
+    { "Write an idea and follow it" = "tasks/write-an-idea.md" },
+  ] },
+  { "Company Analysis" = [
+    { "Overview of the page" = "company/index.md" },
+    { "Passport" = "company/passport.md" },
+    { "Overview" = "company/overview.md" },
+    { "Business" = "company/business.md" },
+    { "Financials" = "company/financials.md" },
+    { "Valuation" = "company/valuation.md" },
+    { "Opinions" = "company/opinions.md" },
+    { "Management" = "company/management.md" },
+    { "Risk" = "company/risk.md" },
+    { "Reports and News" = "company/reports-and-news.md" },
+    { "Ask the Report" = "company/ask-the-report.md" },
+    { "Journal" = "company/journal.md" },
+    { "Peers" = "company/peers.md" },
+  ] },
+  { "Other pages" = [
+    { "Home" = "pages/home.md" },
+    { "Idea Journal" = "pages/idea-journal.md" },
+    { "Peer Comparison" = "pages/peer-comparison.md" },
+    { "Sector Analysis" = "pages/sector-analysis.md" },
+    { "Market Screener" = "pages/market-screener.md" },
+    { "Known Investors" = "pages/known-investors.md" },
+    { "Stock Screener" = "pages/stock-screener.md" },
+    { "Valuation Filter" = "pages/valuation-filter.md" },
+    { "Reports" = "pages/reports.md" },
+    { "Forecasting" = "pages/forecasting.md" },
+  ] },
+  { "Method" = [
+    { "How the valuation works" = "method/how-the-valuation-works.md" },
+    { "Full methodology" = "method/full-methodology.md" },
+  ] },
+  { "Reference" = [
+    { "Settings and commands" = "reference/settings.md" },
+    { "Troubleshooting" = "reference/troubleshooting.md" },
+    { "FAQ" = "reference/faq.md" },
+    { "Glossary" = "reference/glossary.md" },
+    { "Disclaimer" = "reference/disclaimer.md" },
+  ] },
+]
+
+[project.theme]
+font = false
+language = "en"
+features = ["navigation.sections", "navigation.footer", "navigation.top", "content.code.copy"]
+
+[project.theme.palette]
+scheme = "slate"
+primary = "black"
+accent = "light green"
+
+[project.markdown_extensions.admonition]
+[project.markdown_extensions.attr_list]
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions.tables]
+[project.markdown_extensions.toc]
+permalink = true
+[project.markdown_extensions.pymdownx.superfences]
+[project.markdown_extensions.pymdownx.highlight]
+[project.markdown_extensions.pymdownx.quotes]
+callouts = true
+[project.markdown_extensions.pymdownx.snippets]
+base_path = ["."]
+check_paths = true

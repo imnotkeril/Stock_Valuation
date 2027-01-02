@@ -7,14 +7,14 @@ Ten sector models give one fair value from the methods that suit the business, n
 <p align="center">
   <a href="#screenshots"><b>Screenshots</b></a> &nbsp;·&nbsp;
   <a href="#quickstart">Quickstart</a> &nbsp;·&nbsp;
-  <a href="docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp;
+  <a href="docs/site/index.md">Documentation</a> &nbsp;·&nbsp;
   <a href="docs/METHODOLOGY.md">Methodology</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/imnotkeril/Stock_Valuation/actions/workflows/ci.yml"><img src="https://github.com/imnotkeril/Stock_Valuation/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tests-1994%20passing-brightgreen" alt="1994 tests passing">
+  <img src="https://img.shields.io/badge/tests-1999%20passing-brightgreen" alt="1999 tests passing">
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-blue?logo=python&logoColor=white" alt="Python 3.11 | 3.12 | 3.13">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT license"></a>
 </p>
@@ -162,7 +162,7 @@ Use **Data & settings > Clear cached data** in the sidebar to force a refresh. O
 | Task | Command |
 |---|---|
 | Install dev tools | `uv sync` (or `pip install -r StockAnalysisSystem/requirements-dev.txt`) |
-| Tests (offline, 1994) | `python -m pytest -o addopts="" -p no:warnings` |
+| Tests (offline, 1999) | `python -m pytest -o addopts="" -p no:warnings` |
 | Lint | `python -m ruff check StockAnalysisSystem` |
 | Docs check | `python StockAnalysisSystem/tools/docs_check.py` |
 
@@ -188,7 +188,7 @@ StockAnalysisSystem/
 ├── requirements.txt / requirements-dev.txt   # pip fallback; uv uses pyproject.toml + uv.lock at the root
 ├── tools/
 │   ├── build_base_rates.py        # Counts how often companies grew that fast (data/reference/base_rates.csv)
-│   ├── docs_check.py              # Checks README / USER_GUIDE / METHODOLOGY links, screenshots and disclaimer
+│   ├── docs_check.py              # Checks links, pictures, disclaimer, and that the site covers every page and section
 │   ├── live_valuation_check.py    # Live fair values for given tickers (network)
 │   ├── refresh_universe.py        # Builds or updates the Market Screener snapshot
 │   ├── similar_cases_study.py     # Tests similar situations on history and builds their cases
@@ -241,7 +241,9 @@ StockAnalysisSystem/
 The app is local and single-user: it binds to `localhost` (Docker binds `0.0.0.0` inside the container), has no accounts and never places orders. API keys are read from `.env` only and never committed. Your journal, watchlist and templates stay in `StockAnalysisSystem/src/data/user` on your computer. Text leaves it only if you choose Claude and agree to it first. See [SECURITY.md](.github/SECURITY.md) for reporting.
 
 ## Documentation
-[User guide](docs/USER_GUIDE.md) · [Methodology](docs/METHODOLOGY.md) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/adr/) · [Changelog](CHANGELOG.md)
+The [documentation](docs/site/index.md) describes every page and section with pictures: [install and run](docs/site/start/install.md), [your first company](docs/site/start/first-company.md), [typical tasks](docs/site/tasks/value-a-company.md), [Company Analysis](docs/site/company/index.md), [settings and commands](docs/site/reference/settings.md), [troubleshooting](docs/site/reference/troubleshooting.md). It can also be [built as a site](.github/CONTRIBUTING.md#documentation-site) with a menu and a search.
+
+[Methodology](docs/METHODOLOGY.md) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/adr/) · [Changelog](CHANGELOG.md)
 
 ## Contributing
 Issues and pull requests are welcome; see [CONTRIBUTING.md](.github/CONTRIBUTING.md).

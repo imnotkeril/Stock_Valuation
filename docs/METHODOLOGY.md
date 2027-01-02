@@ -8,8 +8,8 @@ Research and education only. Every output is a model estimate built on public, s
 or incomplete data and on assumptions you can change. It is not investment advice, and it is not
 a forecast of any share price.
 
-Sources for the choices below: [`research/METHODOLOGY_RESEARCH.md`](research/METHODOLOGY_RESEARCH.md)
-(three source-checked audits and their dispositions), [`adr/007-cost-of-capital.md`](adr/007-cost-of-capital.md),
+Sources for the choices below: [`research/METHODOLOGY_RESEARCH.md`](https://github.com/imnotkeril/Stock_Valuation/blob/master/docs/research/METHODOLOGY_RESEARCH.md)
+(three source-checked audits and their dispositions), [`adr/007-cost-of-capital.md`](https://github.com/imnotkeril/Stock_Valuation/blob/master/docs/adr/007-cost-of-capital.md),
 and the code paths named in each section. Primary references: Damodaran, NYU Stern
 (<https://pages.stern.nyu.edu/~adamodar/>); McKinsey, *Valuation*; CFA Institute curricula; Blume (1975),
 *J. Finance*; Hamada (1972); Myers (1974); Harris & Pringle (1985); Altman (1968, 2000); Springate (1978);
