@@ -14,7 +14,6 @@ Methods (keys of ``HealthcareValuation.METHODS``):
 * ``dividend_discount`` - two-stage DDM (large pharma).
 """
 
-import logging
 from typing import Any, Dict, List, Optional
 
 from StockAnalysisSystem.src.utils.financial_data import get_series, safe_divide, to_float
@@ -36,8 +35,6 @@ from StockAnalysisSystem.src.valuation.sector_specific.common import (
     standard_multiples,
     subsector_multiple_defaults,
 )
-
-logger = logging.getLogger(__name__)
 
 _BENCHMARK_MULTIPLES = {
     "pharmaceuticals": (12.0, 16.0, 4.0),
@@ -187,15 +184,6 @@ class HealthcareValuation(SectorValuationMixin, BaseValuation):
     # ------------------------------------------------------------------
     def rd_adjusted_dcf(self, ticker: str, financial_data: Dict, subsector: str = "pharmaceuticals") -> Dict:
         return self.run_method("rd_adjusted_dcf", ticker, financial_data, subsector)
-
-    def healthcare_multiples_valuation(self, ticker: str, financial_data: Dict,
-                                       subsector: str = "pharmaceuticals") -> Dict:
-        return self.run_method("relative", ticker, financial_data, subsector)
-
-    def pipeline_valuation(self, ticker: str, financial_data: Dict, pipeline_data: Optional[List[Dict]] = None,
-                           **kwargs) -> Dict:
-        return self.run_method("pipeline_rnpv", ticker, financial_data, kwargs.pop("subsector", None),
-                               pipeline_data=pipeline_data, **kwargs)
 
 
 enable_parametric_sotp(HealthcareValuation, ("Core franchise", "Devices, diagnostics & services"), (12.0, 16.0))

@@ -58,3 +58,7 @@ docs/checks/
 
 # Wide universe snapshot (rebuilt by tools/refresh_universe.py)
 StockAnalysisSystem/src/data/universe/
+
+# Notes of earlier versions, kept locally
+docs/sources/
+docs/site_build/

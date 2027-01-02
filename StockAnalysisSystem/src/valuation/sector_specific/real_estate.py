@@ -11,7 +11,6 @@ Methods (keys of ``RealEstateValuation.METHODS``):
 * ``relative`` - EV/EBITDA, P/E and EV/Sales (real estate services).
 """
 
-import logging
 from typing import Any, Dict, Optional, Tuple
 
 import pandas as pd
@@ -36,8 +35,6 @@ from StockAnalysisSystem.src.valuation.sector_specific.common import (
     standard_multiples,
     subsector_multiple_defaults,
 )
-
-logger = logging.getLogger(__name__)
 
 _REITS = ["industrial", "residential", "retail", "office", "specialty", "diversified"]
 
@@ -228,13 +225,6 @@ class RealEstateValuation(SectorValuationMixin, BaseValuation):
     # ------------------------------------------------------------------
     def nav_valuation(self, ticker: str, financial_data: Optional[Dict] = None, **kwargs) -> Dict:
         return self.run_method("nav", ticker, financial_data, kwargs.pop("subsector", None), **kwargs)
-
-    def ffo_valuation(self, ticker: str, financial_data: Optional[Dict] = None, **kwargs) -> Dict:
-        return self.run_method("ffo_multiple", ticker, financial_data, kwargs.pop("subsector", None), **kwargs)
-
-    def cap_rate_valuation(self, ticker: str, financial_data: Optional[Dict] = None, property_type: str = "Mixed",
-                           **kwargs) -> Dict:
-        return self.run_method("nav", ticker, financial_data, property_type, **kwargs)
 
     def real_estate_dcf(self, ticker: str, financial_data: Optional[Dict] = None, **kwargs) -> Dict:
         return self.run_method("dcf", ticker, financial_data, kwargs.pop("subsector", None), **kwargs)

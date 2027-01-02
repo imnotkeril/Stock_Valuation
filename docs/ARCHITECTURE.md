@@ -6,13 +6,14 @@ deviations from the router defaults are recorded as ADRs in `docs/adr/`.
 ## 1. Stack and versions
 | Layer | Choice | Version | Source |
 |---|---|---|---|
-| Language | Python | 3.11 local (`.venv`), CI 3.11-3.13, Docker 3.12-slim | ADR-005 |
+| Language | Python | 3.11 local (`.venv`), CI 3.11-3.13, Docker 3.12-slim | ADR-008 |
 | Packaging | uv: `pyproject.toml` + `uv.lock` (CI and Docker install locked versions); `StockAnalysisSystem/requirements*.txt` kept as pip fallback | - | ADR-008 (supersedes ADR-005) |
-| UI | Streamlit | >= 1.50 (tested 1.66) | ADR-001 (router allows Streamlit for single user) |
+| UI | Streamlit | >= 1.67 (tested 1.67) | ADR-001 (router allows Streamlit for single user) |
 | Data | pandas >= 2.2, numpy >= 1.26, scipy, statsmodels, scikit-learn | see requirements | router |
 | Charts | plotly (UI), matplotlib (PDF) | - | - |
 | Market data | yfinance (primary), requests for REST/CSV providers | yfinance >= 0.2.54 | ADR-002 |
-| Export | fpdf2, openpyxl, xlsxwriter | - | - |
+| Export | fpdf2, openpyxl, xlsxwriter, python-pptx | - | ADR-010 |
+| Language model (optional) | Ollama on the same computer, or `anthropic` with a key | - | `src/ai/` |
 | Tests / lint | pytest, ruff (narrow rule set) | - | ADR-004 |
 
 ## 2. System overview
@@ -36,16 +37,16 @@ StockAnalysisSystem/
   src/utils/             data_loader, financial_data, sec_edgar, news_sentiment, export, report_layout, report_pptx, macro, events, consensus,
                          watchlist, user_store, visualization
   src/models/            ratio_analysis, bankruptcy_models, financial_statements, stress_testing, precedent_transactions,
-                         forecasting/ (time_series, ml_models, forecast_engine)
+                         forecasting/ (time_series, forecast_engine)
   src/valuation/         base_valuation (contract + generic methods + WACC), apv, dcf_models, sector_factor,
                          sector_specific/ (common + 10 sector models)
   src/universe/          sources (Yahoo screener, SEC frames, prices), build (refresh), store (SQLite snapshot)
   src/scoring/           metrics, scorecard (blocks, rating, profiles), compare, export, validation (historical test)
   src/ai/                Ask the Report: documents, retrieval (BM25), providers (Ollama, Claude), harness (checked quotes), figures, budget; journal_comment and report_text use the same checks
-  src/industry/          benchmarks (static sector medians), sector_mapping, sector_ratios, universe (~132 tickers)
+  src/industry/          benchmarks (static sector medians), sector_mapping, universe (~132 tickers)
   src/data/              cache/, sector_data/, user/ (git-ignored runtime data)
   tests/                 offline pytest suite, fixtures/ (recorded AAPL, MSFT), synthetic.py, offline.py
-docs/                    ARCHITECTURE, METHODOLOGY, USER_GUIDE, adr/, research/, screenshots/, sources/
+docs/                    ARCHITECTURE, METHODOLOGY, site/ (user documentation, menu in zensical.toml), adr/, research/, screenshots/
 ```
 
 ## 4. Data model
@@ -74,7 +75,7 @@ Router defaults `background-jobs` and `notifications` are not used: scans run on
 - Security: localhost binding, no auth (single user), no user-supplied URLs; tickers go to provider APIs only.
 
 ## 8. Environments and ports
-Local only: `127.0.0.1:8501`. Docker: `-p 8501:8501`, health check `/_stcore/health`.
+Local only: `127.0.0.1:8501`. Docker: `-p 127.0.0.1:8501:8501`, health check `/_stcore/health`.
 
 ## 9. Testing strategy
 Tier A: none (no money movement). Tier B: valuation math, WACC/APV, ratios, distress models, data adapters with recorded
@@ -101,3 +102,4 @@ live provider checks are manual scripts recorded in STATE.
 - ADR-007 One cost-of-capital module, live rf, ERP 4.4 % -> `docs/adr/007-cost-of-capital.md`
 - ADR-009 Wide universe as a local SQLite snapshot -> `docs/adr/009-universe-snapshot-sqlite.md`
 - ADR-010 python-pptx for PowerPoint reports -> `docs/adr/010-python-pptx.md`
+- ADR-011 DCF is dated today and counts non-operating investments -> `docs/adr/011-dcf-dated-today.md`

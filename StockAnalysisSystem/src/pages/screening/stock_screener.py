@@ -192,16 +192,6 @@ def numeric_column_config(df: pd.DataFrame, decimals: int = 2) -> Dict[str, Any]
             for column in df.columns if pd.api.types.is_numeric_dtype(df[column])}
 
 
-def benchmark_value(benchmarks: Optional[Mapping[str, Any]], metric: str) -> Optional[float]:
-    """Benchmark of ``metric`` from ``get_sector_benchmarks(...)`` output (or its ``ratios`` dict)."""
-    if not benchmarks or metric not in BENCHMARK_KEYS:
-        return None
-    ratios = benchmarks.get("ratios", benchmarks)
-    category, key = BENCHMARK_KEYS[metric]
-    section = ratios.get(category) if isinstance(ratios, Mapping) else None
-    return to_float(section.get(key)) if isinstance(section, Mapping) else None
-
-
 # ---------------------------------------------------------------------------
 # Universe (thin wrappers around industry.universe)
 # ---------------------------------------------------------------------------

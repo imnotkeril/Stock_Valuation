@@ -8,14 +8,12 @@ DCF, excess-return model for financials, cycle-normalised energy DCF, ...)
 reused by the sector models.
 """
 
-import logging
 import math
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, Optional
 
 import numpy as np
 import pandas as pd
 
-from StockAnalysisSystem.src.config import normalize_sector
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import get_latest, get_series, safe_divide
 from StockAnalysisSystem.src.valuation.base_valuation import (
@@ -25,8 +23,6 @@ from StockAnalysisSystem.src.valuation.base_valuation import (
     growth_path,
 )
 from StockAnalysisSystem.src.valuation.timing import flow_timing, terminal_time
-
-logger = logging.getLogger(__name__)
 
 #: Scenario definitions: probability and shifts applied to the base case.
 SCENARIOS: Dict[str, Dict[str, float]] = {
@@ -412,28 +408,6 @@ class SectorSpecificDCF(AdvancedDCFValuation):
     def __init__(self, data_loader: Optional[DataLoader] = None):
         super().__init__(data_loader)
 
-    def get_sector_dcf_model(self, sector: str) -> str:
-        """Name of the DCF variant used for ``sector`` (any spelling)."""
-        return self.SECTOR_DCF_MODELS.get(normalize_sector(sector), "multi_stage_dcf")
-
-    def apply_sector_dcf(self, ticker: str, financial_data: Dict[str, Any] = None,
-                         sector: str = None, **kwargs) -> Dict[str, Any]:
-        """Run the DCF variant appropriate for the company's sector."""
-        if financial_data is None:
-            financial_data = self._load_financial_data(ticker)
-        sector = sector or self._company_info(financial_data).get('sector')
-        model = self.get_sector_dcf_model(sector)
-        if model in ("tech_sector_dcf", "financial_sector_dcf", "energy_sector_dcf", "real_estate_dcf"):
-            return getattr(self, model)(ticker, financial_data, **kwargs)
-        if model == "dividend_discount":
-            result = self.dividend_discount_valuation(ticker, financial_data, sector, **kwargs)
-            if result.get('value_per_share') is None:  # non-payers: fall back to cash flows
-                return self.multi_stage_dcf_valuation(ticker, financial_data, sector, **kwargs)
-            return result
-        method = {"forecast_driven_dcf": self.forecast_driven_dcf,
-                  "scenario_analysis_dcf": self.scenario_analysis_dcf}.get(model, self.multi_stage_dcf_valuation)
-        return method(ticker, financial_data, sector, **kwargs)
-
     # ------------------------------------------------------------------
     # Financials: excess return (residual income) model
     # ------------------------------------------------------------------
@@ -571,23 +545,3 @@ class SectorSpecificDCF(AdvancedDCFValuation):
             result['value_per_share'] = values[1]
         result['blended_value_per_share'] = result.get('value_per_share')
         return result
-
-    @staticmethod
-    def _sum_present_values(cash_flows: Sequence[float], rate: float, start_year: int = 1) -> List[float]:
-        """Present values of year-end ``cash_flows`` starting at ``start_year``."""
-        return [cf * (1 + rate) ** -(start_year + i) for i, cf in enumerate(cash_flows)]
-
-    @staticmethod
-    def _black_scholes_call(spot: float, strike: float, years: float, rate: float, volatility: float) -> float:
-        """Black-Scholes value of a European call (used for real options)."""
-        if spot <= 0:
-            return 0.0
-        if strike <= 0 or years <= 0 or volatility <= 0:
-            return max(spot - strike * math.exp(-rate * max(years, 0.0)), 0.0)
-        d1 = (math.log(spot / strike) + (rate + 0.5 * volatility ** 2) * years) / (volatility * math.sqrt(years))
-        d2 = d1 - volatility * math.sqrt(years)
-
-        def cdf(x):
-            return 0.5 * (1 + math.erf(x / math.sqrt(2)))
-
-        return spot * cdf(d1) - strike * math.exp(-rate * years) * cdf(d2)

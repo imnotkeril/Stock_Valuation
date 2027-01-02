@@ -8,7 +8,7 @@ that returns the standardised result documented in
 """
 
 import logging
-from typing import Any, Dict, List, Optional, Type
+from typing import Any, Dict, Optional, Type
 
 from StockAnalysisSystem.src.config import normalize_sector
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
@@ -25,13 +25,6 @@ from StockAnalysisSystem.src.valuation.sector_specific.tech_sector import Techno
 from StockAnalysisSystem.src.valuation.sector_specific.utilities import UtilitiesValuation
 
 logger = logging.getLogger('sector_factory')
-
-# Backward-compatible aliases for the names used by older code.
-FinancialValuation = FinancialSectorValuation
-TechValuation = TechnologySectorValuation
-EnergyValuation = EnergySectorValuation
-RetailValuation = RetailSectorValuation
-ManufacturingValuation = ManufacturingSectorValuation
 
 #: Model registry: key -> class
 MODEL_CLASSES: Dict[str, Type[BaseValuation]] = {
@@ -91,11 +84,6 @@ class ValuationFactory:
     # ------------------------------------------------------------------
     # Model lookup
     # ------------------------------------------------------------------
-    @property
-    def valuation_models(self) -> Dict[str, BaseValuation]:
-        """All model instances keyed by model key (instantiates them)."""
-        return {key: self._get_instance(key) for key in MODEL_CLASSES}
-
     def _get_instance(self, model_key: str) -> BaseValuation:
         if model_key not in self._instances:
             self._instances[model_key] = MODEL_CLASSES[model_key](self.data_loader)
@@ -168,10 +156,6 @@ class ValuationFactory:
         result.setdefault('model', model.__class__.__name__)
         return result
 
-    def _normalize_sector(self, sector: Optional[str]) -> str:
-        """Backward-compatible wrapper around config.normalize_sector."""
-        return normalize_sector(sector)
-
     def _determine_company_sector(self, ticker: str) -> str:
         """Determine company sector from the data loader (``Unknown`` on failure)."""
         try:
@@ -180,24 +164,3 @@ class ValuationFactory:
         except Exception as e:
             logger.exception(f"Error determining sector for {ticker}: {e}")
             return "Unknown"
-
-    def get_comparable_companies(self, ticker: str, sector: Optional[str] = None,
-                                 count: int = 5) -> Dict[str, Any]:
-        """
-        Find comparable companies in the same sector.
-
-        Returns:
-            Dict with ``company``, ``sector`` and ``comparable_companies`` (list of
-            records with ``symbol``, ``name``, ``sector``, ``subsector``).
-        """
-        try:
-            from StockAnalysisSystem.src.industry.sector_mapping import get_sector_peers
-
-            if sector is None:
-                sector = self._determine_company_sector(ticker)
-            peers: List[Dict[str, str]] = get_sector_peers(ticker, sector, limit=count)
-            return {"company": ticker, "sector": normalize_sector(sector), "comparable_companies": peers}
-        except Exception as e:
-            logger.exception(f"Error finding comparable companies for {ticker}: {e}")
-            return {"company": ticker, "sector": normalize_sector(sector), "comparable_companies": [],
-                    "error": str(e)}

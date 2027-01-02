@@ -4,7 +4,6 @@ from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from statsmodels.tsa.statespace.sarimax import SARIMAX
@@ -181,72 +180,6 @@ class TimeSeriesForecaster(ForecastEngineMixin):
             return forecast_results
         except Exception as e:
             logger.exception(f"Error forecasting financials for {ticker}: {e}")
-            return {'error': str(e)}
-
-    def analyze_seasonality(self, ticker: str, metric: str = 'price',
-                            period: str = '5y') -> Dict[str, Any]:
-        """
-        Analyze seasonality patterns in financial data
-
-        Args:
-            ticker: Company ticker symbol
-            metric: Metric to analyze ('price', 'volume', 'revenue', etc.)
-            period: Historical period to analyze
-
-        Returns:
-            Dictionary with seasonality analysis results
-        """
-        try:
-            # Load appropriate data based on metric
-            if metric == 'price':
-                data = self.data_loader.get_stock_price(ticker, period=period)
-                if data.empty:
-                    return {'error': 'No price data available'}
-
-                time_series = data['Close']
-            elif metric == 'volume':
-                data = self.data_loader.get_stock_price(ticker, period=period)
-                if data.empty:
-                    return {'error': 'No volume data available'}
-
-                time_series = data['Volume']
-            elif metric in ['revenue', 'net_income', 'operating_income']:
-                # Convert to snake_case to camel case for financial statements
-                metric_map = {
-                    'revenue': 'Revenue',
-                    'net_income': 'Net Income',
-                    'operating_income': 'Operating Income'
-                }
-
-                statement_data = self.data_loader.get_income_statement(ticker, period='quarterly')
-                if statement_data.empty or metric_map[metric] not in statement_data.index:
-                    return {'error': f'No {metric} data available'}
-
-                time_series = statement_data.loc[metric_map[metric]]
-
-                # Convert index to datetime if needed
-                if not isinstance(time_series.index, pd.DatetimeIndex):
-                    try:
-                        time_series.index = pd.to_datetime(time_series.index)
-                    except (TypeError, ValueError) as e:
-                        logger.warning(f"Could not convert index to datetime: {e}")
-                        return {'error': 'Invalid date format in data'}
-            else:
-                return {'error': f'Unsupported metric: {metric}'}
-
-            # Sort by date
-            time_series = time_series.sort_index()
-
-            # Analyze seasonality
-            seasonality_result = self._analyze_time_series_seasonality(time_series)
-
-            return {
-                'ticker': ticker,
-                'metric': metric,
-                'seasonality': seasonality_result
-            }
-        except Exception as e:
-            logger.exception(f"Error analyzing seasonality for {ticker}: {e}")
             return {'error': str(e)}
 
     def _forecast_arima(self, time_series: pd.Series, periods_ahead: int,
@@ -563,84 +496,3 @@ class TimeSeriesForecaster(ForecastEngineMixin):
         q = min(q, 5)
 
         return (p, d, q)
-
-    def _analyze_time_series_seasonality(self, time_series: pd.Series) -> Dict[str, Any]:
-        """
-        Analyze seasonality patterns in a time series
-
-        Args:
-            time_series: Time series data
-
-        Returns:
-            Dictionary with seasonality analysis results
-        """
-        # Make sure the series has a datetime index
-        if not isinstance(time_series.index, pd.DatetimeIndex):
-            try:
-                time_series.index = pd.to_datetime(time_series.index)
-            except (TypeError, ValueError):
-                return {'error': 'Series does not have a valid datetime index'}
-
-        # Extract common seasonal components
-        try:
-            # Add year, month, day of week, etc. to the series
-            ts_df = pd.DataFrame(time_series)
-            ts_df.columns = ['value']
-
-            ts_df['year'] = ts_df.index.year
-            ts_df['month'] = ts_df.index.month
-            ts_df['quarter'] = ts_df.index.quarter
-            ts_df['day_of_week'] = ts_df.index.dayofweek
-
-            # Analysis by month
-            monthly_avg = ts_df.groupby('month')['value'].mean()
-
-            # Analysis by quarter
-            quarterly_avg = ts_df.groupby('quarter')['value'].mean()
-
-            # Analysis by day of week (if applicable)
-            day_of_week_avg = ts_df.groupby('day_of_week')['value'].mean()
-
-            # Seasonal strength calculation
-            if len(ts_df) >= 24:  # At least 2 years of data for decomposition
-                try:
-                    # Decompose the time series
-                    decomposition = sm.tsa.seasonal_decompose(time_series, model='additive')
-
-                    # Calculate seasonal strength
-                    seasonal_variance = np.var(decomposition.seasonal)
-                    residual_variance = np.var(decomposition.resid.dropna())
-
-                    if (seasonal_variance + residual_variance) > 0:
-                        seasonal_strength = seasonal_variance / (seasonal_variance + residual_variance)
-                    else:
-                        seasonal_strength = 0
-                except (ValueError, TypeError, IndexError, np.linalg.LinAlgError):
-                    seasonal_strength = None
-            else:
-                seasonal_strength = None
-
-            # Create result dictionary
-            result = {
-                'seasonal_strength': seasonal_strength,
-                'monthly_pattern': monthly_avg.to_dict(),
-                'quarterly_pattern': quarterly_avg.to_dict(),
-                'day_of_week_pattern': day_of_week_avg.to_dict(),
-                'max_month': monthly_avg.idxmax(),
-                'min_month': monthly_avg.idxmin(),
-                'max_quarter': quarterly_avg.idxmax(),
-                'min_quarter': quarterly_avg.idxmin(),
-            }
-
-            # Determine if there's significant seasonality
-            if seasonal_strength is not None:
-                result['has_seasonality'] = seasonal_strength > 0.3  # Arbitrary threshold
-            else:
-                # Alternative check based on month-to-month variation
-                max_min_ratio = monthly_avg.max() / monthly_avg.min() if monthly_avg.min() > 0 else 1
-                result['has_seasonality'] = max_min_ratio > 1.2  # Arbitrary threshold
-
-            return result
-        except Exception as e:
-            logger.exception(f"Error analyzing seasonality: {e}")
-            return {'error': str(e)}

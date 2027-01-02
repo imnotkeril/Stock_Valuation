@@ -761,12 +761,6 @@ class BaseValuation:
             cash = get_latest(balance_sheet, 'cash')
         return max(float(cash or 0.0), 0.0)
 
-    def _calculate_net_debt(self, balance_sheet: pd.DataFrame) -> float:
-        """Net debt = total debt - cash and short-term investments."""
-        if is_empty(balance_sheet):
-            return 0.0
-        return self._total_debt(balance_sheet) - self._cash(balance_sheet)
-
     def _equity_bridge(self, enterprise_value: float, financial_data: Optional[Dict[str, Any]],
                        investments: float = 0.0) -> Dict[str, Any]:
         """
@@ -814,12 +808,6 @@ class BaseValuation:
         income, _, cash_flow = self._statements(financial_data)
         return abs(get_latest(cash_flow, 'cash_flow_depreciation') or get_latest(income, 'depreciation') or 0.0)
 
-    def _capex(self, financial_data: Optional[Dict[str, Any]], years: int = 1) -> float:
-        """Average absolute capital expenditure over the latest ``years`` periods."""
-        _, _, cash_flow = self._statements(financial_data)
-        series = get_series(cash_flow, 'capital_expenditure').abs().head(max(years, 1))
-        return float(series.mean()) if not series.empty else 0.0
-
     def _effective_tax_rate(self, financial_data: Optional[Dict[str, Any]]) -> float:
         """Effective tax rate: the single rule of capital.effective_tax_rate (ADR-007), as in the WACC."""
         income, _, _ = self._statements(financial_data)
@@ -843,15 +831,6 @@ class BaseValuation:
     def risk_free(self) -> RiskFreeRate:
         """Current risk-free rate (utils.rates): override -> FRED DGS10 -> fallback constant."""
         return risk_free_rate(self.data_loader)
-
-    def _calculate_discount_rate(self, ticker: str, financial_data: Dict[str, Any],
-                                 sector: Optional[str] = None) -> Optional[float]:
-        """WACC (CAPM cost of equity, after-tax cost of debt, market-value weights)."""
-        try:
-            return self._wacc_components(financial_data, sector)['wacc']
-        except Exception as e:  # noqa: BLE001 - best effort: logged, falls back to a default
-            logger.warning(f"WACC calculation failed for {ticker}: {e}")
-            return self._get_dcf_parameters(sector)['default_discount_rate']
 
     def _cost_of_equity(self, financial_data: Optional[Dict[str, Any]],
                         discount_rate: Optional[float] = None) -> float:
@@ -922,17 +901,6 @@ class BaseValuation:
             raise ValueError("Free cash flow is negative; a cash flow based valuation is not meaningful")
         return base
 
-    def _estimate_growth_rate(self, historical_fcf: pd.Series) -> float:
-        """Growth implied by a cash flow history (CAGR, else weighted YoY), bounded to [-5 %, 20 %]."""
-        series = _chronological(historical_fcf).tail(5)
-        growth = cagr(series)
-        if growth is None and len(series) >= 2:
-            changes = [(b / a) - 1 for a, b in zip(series.iloc[:-1], series.iloc[1:]) if a > 0 and b > 0]
-            if changes:
-                weights = np.arange(1, len(changes) + 1)
-                growth = float(np.average(changes, weights=weights))
-        return clamp(growth, -0.05, 0.20) if growth is not None else 0.03
-
     def _estimate_company_growth(self, financial_data: Optional[Dict[str, Any]],
                                  fcf_series: Optional[pd.Series] = None) -> float:
         """
@@ -949,15 +917,6 @@ class BaseValuation:
         else:
             growth = revenue_growth if revenue_growth is not None else fcf_growth
         return clamp(growth, *GROWTH_BOUNDS) if growth is not None else 0.03
-
-    def _forecast_fcf(self, last_fcf: float, forecast_years: int, growth_rate: float,
-                      terminal_growth: Optional[float] = None) -> List[float]:
-        """Project cash flows at a constant rate, or fading to ``terminal_growth`` when given."""
-        if terminal_growth is None:
-            rates = [growth_rate] * max(int(forecast_years), 1)
-        else:
-            rates = growth_path(growth_rate, terminal_growth, forecast_years)
-        return compound(last_fcf, rates)
 
     def _calculate_terminal_value(self, final_fcf: float, terminal_growth: float, discount_rate: float) -> float:
         """Gordon growth terminal value; raises ValueError unless discount rate > growth."""
@@ -1065,34 +1024,6 @@ class BaseValuation:
     # ------------------------------------------------------------------
     # Generic valuation methods
     # ------------------------------------------------------------------
-    def calculate_intrinsic_value(self, ticker: str, financial_data: Dict[str, Any] = None,
-                                  sector: str = None, method: str = 'dcf') -> Dict[str, Any]:
-        """
-        Value a company with a single method.
-
-        Args:
-            method: 'dcf', 'relative', 'asset-based'/'asset_based' or
-                'dividend'/'dividend_discount'.
-        """
-        try:
-            if financial_data is None:
-                financial_data = self._load_financial_data(ticker)
-            dispatch = {
-                'dcf': self.discounted_cash_flow_valuation,
-                'relative': self.relative_valuation,
-                'asset-based': self.asset_based_valuation,
-                'asset_based': self.asset_based_valuation,
-                'dividend': self.dividend_discount_valuation,
-                'dividend_discount': self.dividend_discount_valuation,
-            }
-            if method not in dispatch:
-                raise ValueError(f"Unsupported valuation method: {method}")
-            return dispatch[method](ticker, financial_data, sector)
-        except Exception as e:
-            logger.exception(f"Error calculating intrinsic value for {ticker}: {e}")
-            return {'company': ticker, 'method': method, 'value_per_share': None, 'total_value': None,
-                    'error': str(e)}
-
     def discounted_cash_flow_valuation(self, ticker: str, financial_data: Dict[str, Any],
                                        sector: str = None, discount_rate: Optional[float] = None,
                                        terminal_growth: Optional[float] = None,

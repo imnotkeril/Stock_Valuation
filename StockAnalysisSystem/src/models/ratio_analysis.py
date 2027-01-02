@@ -14,12 +14,12 @@ NaN/inf.
 """
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 import pandas as pd
 
 from StockAnalysisSystem.src.config import RATIO_CATEGORIES, SECTOR_SPECIFIC_RATIOS
-from StockAnalysisSystem.src.industry.benchmarks import LOWER_IS_BETTER, IndustryBenchmarks
+from StockAnalysisSystem.src.industry.benchmarks import IndustryBenchmarks
 from StockAnalysisSystem.src.industry.sector_mapping import normalize_sector_name
 from StockAnalysisSystem.src.utils import financial_data as fd
 
@@ -28,8 +28,6 @@ logger = logging.getLogger(__name__)
 CATEGORIES = ("valuation", "profitability", "liquidity", "leverage", "efficiency", "growth")
 DEFAULT_TAX_RATE = 0.21
 DAYS_PER_YEAR = 365
-
-ASSESSMENT_COLORS = {"positive": "#74f174", "neutral": "#fff59d", "negative": "#faa1a4"}
 
 #: Display name (config.SECTOR_SPECIFIC_RATIOS / RATIO_CATEGORIES) -> (category, key in calculate_ratios)
 RATIO_KEYS: Dict[str, tuple] = {
@@ -423,47 +421,6 @@ class FinancialRatioAnalyzer:
             or missing sectors get generic market benchmarks.
         """
         return self.benchmarks.get_sector_benchmarks(sector)
-
-    def analyze_ratios(self, company_ratios: Dict[str, Dict[str, float]],
-                       sector: Optional[str]) -> Dict[str, Dict[str, Dict[str, Any]]]:
-        """
-        Compare company ratios with sector benchmarks.
-
-        Returns:
-            ``{category: {ratio_key: {"value", "benchmark", "percent_diff",
-            "assessment", "color", "higher_is_better"}}}`` where ``assessment``
-            is ``"positive"`` / ``"neutral"`` / ``"negative"`` (a ±10 % band around
-            the benchmark, oriented by whether higher values are better) and
-            ``percent_diff`` is ``(value - benchmark) / |benchmark| * 100``.
-            ``benchmark`` / ``percent_diff`` are None without a benchmark.
-        """
-        benchmarks = self.get_sector_benchmarks(sector)
-        analysis: Dict[str, Dict[str, Dict[str, Any]]] = {}
-        for category, values in (company_ratios or {}).items():
-            if not isinstance(values, dict):
-                continue
-            analysis[category] = {}
-            for name, raw in values.items():
-                value = fd.to_float(raw.get("value") if isinstance(raw, dict) else raw)
-                if value is None:
-                    continue
-                higher_is_better = name not in LOWER_IS_BETTER
-                benchmark = fd.to_float(benchmarks.get(category, {}).get(name))
-                percent_diff = None
-                assessment = "neutral"
-                if benchmark is not None and benchmark != 0:
-                    percent_diff = (value - benchmark) / abs(benchmark) * 100
-                    better = percent_diff if higher_is_better else -percent_diff
-                    assessment = "positive" if better > 10 else "negative" if better < -10 else "neutral"
-                analysis[category][name] = {
-                    "value": value,
-                    "benchmark": benchmark,
-                    "percent_diff": percent_diff,
-                    "assessment": assessment,
-                    "color": ASSESSMENT_COLORS[assessment],
-                    "higher_is_better": higher_is_better,
-                }
-        return analysis
 
     def get_key_ratios_for_sector(self, sector: Optional[str]) -> List[Dict[str, Optional[str]]]:
         """

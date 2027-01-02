@@ -1,0 +1,4 @@
+/* Pictures of the app are 1920 pixels wide: give them more room on a large screen. */
+.md-grid {
+  max-width: 80rem;
+}

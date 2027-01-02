@@ -29,6 +29,19 @@ On Windows PowerShell, set the variable with `$env:STOCK_ANALYSIS_OFFLINE = "1"`
 
 The test suite is offline and must stay that way: it uses recorded fixtures and synthetic data, never the network.
 
+## Documentation site
+
+The pages are Markdown files in [docs/site](../docs/site/index.md), and the menu is in `docs/zensical.toml`. Build them with [Zensical](https://zensical.org), which is not among the packages of the app:
+
+```bash
+uvx zensical@0.1.9 serve -f docs/zensical.toml      # http://localhost:8000, follows your edits
+uvx zensical@0.1.9 build -s -f docs/zensical.toml   # writes docs/site_build, fails on a broken link
+```
+
+Without uv: `pip install zensical==0.1.9`, then the same commands with `zensical` in place of `uvx zensical@0.1.9`. Run them in the root of the repository.
+
+A new page or section of the app needs its three sentences in `src/data/reference/learning.json` and the same text on a page of the site; `docs_check.py` compares them.
+
 ## Pull requests
 
 - Branch from `master`; one topic per pull request.

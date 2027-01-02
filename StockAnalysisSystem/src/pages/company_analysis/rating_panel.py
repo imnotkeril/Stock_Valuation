@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
@@ -24,8 +23,6 @@ from StockAnalysisSystem.src.scoring.scorecard import (
 from StockAnalysisSystem.src.universe.store import UniverseStore
 from StockAnalysisSystem.src.utils.data_loader import provider_symbol
 from StockAnalysisSystem.src.utils.financial_data import to_float
-
-logger = logging.getLogger(__name__)
 
 KEY = "ov_rating_"
 

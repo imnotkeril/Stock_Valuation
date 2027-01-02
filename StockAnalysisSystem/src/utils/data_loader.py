@@ -40,7 +40,6 @@ from StockAnalysisSystem.src.utils.financial_data import normalize_dividend_yiel
 logger = logging.getLogger('data_loader')
 
 PRICE_COLUMNS = ['Open', 'High', 'Low', 'Close', 'Adj Close', 'Volume']
-STATEMENT_TYPES = ('income', 'balance', 'cash')
 STATEMENT_ATTRIBUTES = {
     ('income', 'annual'): 'income_stmt',
     ('income', 'quarterly'): 'quarterly_income_stmt',
@@ -774,13 +773,6 @@ class DataLoader:
         s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)
         return re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1).lower()
 
-    @staticmethod
-    def _safe_convert(value: Any, convert_type) -> Optional[Any]:
-        try:
-            return None if value is None else convert_type(value)
-        except (ValueError, TypeError):
-            return None
-
     def clear_cache(self, tickers: Optional[List[str]] = None) -> int:
         """Delete cache files (all, or only those of ``tickers``). Returns the number removed."""
         patterns = ['*.*'] if tickers is None else [f"{t.strip().upper()}_*.*" for t in tickers]
@@ -807,4 +799,3 @@ def parse_fred_csv(text: str, code: str) -> pd.DataFrame:
     values = pd.to_numeric(raw.iloc[:, 1], errors="coerce")
     frame = pd.DataFrame({code: values.to_numpy()}, index=pd.DatetimeIndex(dates, name="DATE"))
     return frame[frame.index.notna()].dropna()
-

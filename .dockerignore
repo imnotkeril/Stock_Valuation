@@ -8,6 +8,7 @@ venv
 .pytest_cache
 .ruff_cache
 .env
+StockAnalysisSystem/src/data/user
 StockAnalysisSystem/src/data/cache/*
 StockAnalysisSystem/src/data/sector_data/*
 StockAnalysisSystem/tests

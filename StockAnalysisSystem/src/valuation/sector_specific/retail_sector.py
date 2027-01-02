@@ -10,8 +10,7 @@ Methods (keys of ``RetailSectorValuation.METHODS``):
 * ``dividend_discount`` - two-stage DDM (staples and grocers).
 """
 
-import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from StockAnalysisSystem.src.config import normalize_sector
 from StockAnalysisSystem.src.utils.financial_data import safe_divide, to_float
@@ -25,19 +24,15 @@ from StockAnalysisSystem.src.valuation.sector_specific.common import (
     equity_bridge,
     fcff_dcf,
     latest_metric,
-    legacy_summary,
     merge_defaults,
     multiple_parameters,
     not_applicable,
     number_param,
-    operating_ratios,
     percent_param,
     standard_multiples,
     subsector_multiple_defaults,
     sum_of_parts,
 )
-
-logger = logging.getLogger(__name__)
 
 _STORE_BASED = ["general_retail", "specialty_retail", "apparel", "restaurants", "automotive_dealers", "grocery"]
 _DIVIDEND_PAYERS = ["consumer_staples", "grocery"]
@@ -247,66 +242,3 @@ class RetailSectorValuation(SectorValuationMixin, AdvancedDCFValuation):
             return not_applicable("Provide segments=[{'name', 'ebitda', 'ev_ebitda'} | {'name', 'revenue', "
                                   "'ev_sales'} | {'name', 'value'}] for a sum-of-the-parts valuation.")
         return sum_of_parts(ctx, segments, ctx.inputs.get("corporate_costs"))
-
-    # ------------------------------------------------------------------
-    # Backward-compatible entry points
-    # ------------------------------------------------------------------
-    def detect_retail_subsector(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None) -> str:
-        """Subsector key for ``ticker`` (alias of :meth:`detect_subsector`)."""
-        return self.detect_subsector(ticker, financial_data)
-
-    def retail_dcf_valuation(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None,
-                             subsector: Optional[str] = None, **kwargs) -> Dict[str, Any]:
-        """Retail FCFF DCF (method ``dcf``)."""
-        return self.run_method("dcf", ticker, financial_data, subsector, **kwargs)
-
-    def retail_relative_valuation(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None,
-                                  subsector: Optional[str] = None, **kwargs) -> Dict[str, Any]:
-        """Multiples valuation (method ``relative``)."""
-        return self.run_method("relative", ticker, financial_data, subsector, **kwargs)
-
-    def store_based_valuation(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None,
-                              store_count: Optional[int] = None, avg_store_value: Optional[float] = None,
-                              **kwargs) -> Dict[str, Any]:
-        """Store / unit economics (method ``unit_economics``)."""
-        return self.run_method("unit_economics", ticker, financial_data, kwargs.pop("subsector", None),
-                               store_count=store_count, avg_store_value=avg_store_value, **kwargs)
-
-    def retail_sum_of_parts(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None,
-                            segments: Any = None, **kwargs) -> Dict[str, Any]:
-        """Sum of the parts from segment data (method ``sum_of_parts``)."""
-        return self.run_method("sum_of_parts", ticker, financial_data, kwargs.pop("subsector", None),
-                               segments=segments, **kwargs)
-
-    def apply_retail_valuation(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None,
-                               subsector: Optional[str] = None, **kwargs) -> Dict[str, Any]:
-        """Full valuation (``get_valuation``) with the legacy summary keys added."""
-        result = self.get_valuation(ticker, financial_data, subsector=subsector, **kwargs)
-        return legacy_summary(result, "comprehensive_retail_valuation")
-
-    def get_retail_specific_ratios(self, ticker: str, financial_data: Optional[Dict[str, Any]] = None,
-                                   subsector: Optional[str] = None, **kwargs) -> Dict[str, Any]:
-        """Retail operating ratios plus subsector benchmark multiples."""
-        groups = ("general", "efficiency", "profitability", "growth", "operational", "valuation")
-        try:
-            ctx = self._make_context(ticker, financial_data, subsector, kwargs.get("sector"), kwargs)
-            ratios = operating_ratios(ctx)
-            stores = ctx.params.get("store_count")
-            revenue = latest_metric(ctx, "revenue")
-            return {
-                "general": {"subsector": ctx.subsector, "sector": ctx.sector, "revenue": revenue},
-                "efficiency": ratios["efficiency"],
-                "profitability": ratios["profitability"],
-                "growth": ratios["growth"],
-                "operational": {"store_count": stores, "revenue_per_store": safe_divide(revenue, stores)}
-                if stores else {},
-                "valuation": ratios["valuation"],
-                "liquidity": ratios["liquidity"],
-                "leverage": ratios["leverage"],
-                "investment": ratios["investment"],
-                "benchmarks": {k: ctx.params.get(k) for k in ("ev_ebitda_multiple", "pe_multiple",
-                                                              "ev_sales_multiple")},
-            }
-        except Exception as exc:  # noqa: BLE001 - best effort: logged, falls back to a default
-            logger.warning(f"Retail ratios failed for {ticker}: {exc}")
-            return {**{group: {} for group in groups}, "error": str(exc)}

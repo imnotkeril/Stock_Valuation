@@ -9,7 +9,6 @@ without a current/non-current split or companies with negative earnings.
 
 from __future__ import annotations
 
-import logging
 from functools import partial
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -72,8 +71,6 @@ from StockAnalysisSystem.src.utils import report_facts, sec_edgar
 from StockAnalysisSystem.src.utils.data_loader import DataLoader
 from StockAnalysisSystem.src.utils.financial_data import get_series, latest_period, safe_divide, to_float
 from StockAnalysisSystem.src.utils.point_in_time import split_series
-
-logger = logging.getLogger("company_financials")
 
 KEY = "fin_"
 EPS = "Diluted EPS"

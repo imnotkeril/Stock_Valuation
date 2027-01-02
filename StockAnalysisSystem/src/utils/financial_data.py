@@ -197,11 +197,6 @@ def find_row(df: Optional[pd.DataFrame], item: ItemSpec) -> Optional[Any]:
     return None
 
 
-def has_item(df: Optional[pd.DataFrame], item: ItemSpec) -> bool:
-    """Return True if ``df`` contains a non-empty row for ``item``."""
-    return find_row(df, item) is not None
-
-
 def _sorted_columns(df: pd.DataFrame, ascending: bool) -> List[Any]:
     columns = list(df.columns)
     try:

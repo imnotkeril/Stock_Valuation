@@ -93,7 +93,7 @@ def test_price_models_are_the_last_tab_and_say_how_they_did(monkeypatch, factor,
 
 def test_no_other_part_of_the_app_uses_price_forecasts():
     """AC74.2: not in the passport, the valuation or the reports."""
-    own = {"forecasting.py", "forecast_charts.py", "forecast_engine.py", "time_series.py", "ml_models.py", "__init__.py"}
+    own = {"forecasting.py", "forecast_charts.py", "forecast_engine.py", "time_series.py", "__init__.py"}
     names = ("forecast_price", "forecast_stock_price", "models.forecasting", "run_price_forecast", "pages.forecasting import")
     users = [path.name for path in SRC.rglob("*.py") if path.name not in own
              and any(name in path.read_text(encoding="utf-8") for name in names)]
