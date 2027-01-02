@@ -6,7 +6,7 @@ It is for research and education only. Its output is not investment advice.
 For how each number is computed (inputs, defaults, bounds, known biases) read
 [METHODOLOGY.md](METHODOLOGY.md). This guide covers what you do in the app.
 
-![Home](screenshots/01-home.jpg)
+![Home](site/img/01-home.jpg)
 
 ## 1. Start
 
@@ -19,7 +19,7 @@ Without uv: `python -m venv .venv`, activate it, `pip install -r StockAnalysisSy
 
 Open http://localhost:8501. The app only listens on this computer. Docker:
 `docker build -f StockAnalysisSystem/Dockerfile -t stock-analysis .` then
-`docker run -p 8501:8501 --env-file .env stock-analysis`.
+`docker run -p 127.0.0.1:8501:8501 --env-file .env stock-analysis`.
 
 ## 2. Optional keys (`.env`)
 

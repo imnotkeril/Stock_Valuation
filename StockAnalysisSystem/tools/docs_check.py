@@ -5,7 +5,7 @@ Run from anywhere:  python StockAnalysisSystem/tools/docs_check.py
 Exit 0 = every check passed, 1 = at least one failed (each failure is printed).
 
 Checks:
-  1. README links every docs/screenshots/*.jpg that exists and links docs/METHODOLOGY.md.
+  1. Every picture README shows exists, and README links docs/METHODOLOGY.md.
   2. docs/METHODOLOGY.md exists and mentions WACC, liquidation, Sortino and Zmijewski.
   3. The phrase "not investment advice" appears in README, USER_GUIDE and METHODOLOGY.
   4. Every relative markdown link in README, USER_GUIDE and METHODOLOGY resolves to an existing file.
@@ -22,10 +22,10 @@ ROOT = Path(__file__).resolve().parents[2]
 README = ROOT / "README.md"
 USER_GUIDE = ROOT / "docs" / "USER_GUIDE.md"
 METHODOLOGY = ROOT / "docs" / "METHODOLOGY.md"
-SCREENSHOTS = ROOT / "docs" / "screenshots"
 
 DISCLAIMER = "not investment advice"
 METHODOLOGY_TERMS = ("WACC", "liquidation", "Sortino", "Zmijewski")
+IMAGE = re.compile(r"<img src=\"([^\"]+)\"")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "#")
 
@@ -37,10 +37,9 @@ def _read(path: Path) -> str:
 def check_readme_links() -> List[str]:
     failures = []
     text = _read(README)
-    for shot in sorted(SCREENSHOTS.glob("*.jpg")):
-        target = f"docs/screenshots/{shot.name}"
-        if target not in text:
-            failures.append(f"README does not link {target}")
+    for target in IMAGE.findall(text):
+        if not target.startswith("http") and not (ROOT / target).is_file():
+            failures.append(f"README shows a picture that does not exist: {target}")
     if "docs/METHODOLOGY.md" not in text:
         failures.append("README does not link docs/METHODOLOGY.md")
     return failures
@@ -83,7 +82,7 @@ def main() -> int:
         print("FAIL README.md does not exist")
         return 1
     checks = {
-        "readme links (screenshots, METHODOLOGY)": check_readme_links(),
+        "readme pictures and METHODOLOGY link": check_readme_links(),
         "METHODOLOGY content": check_methodology(),
         "disclaimer phrase": check_disclaimer(),
         "relative links resolve": check_relative_links(),

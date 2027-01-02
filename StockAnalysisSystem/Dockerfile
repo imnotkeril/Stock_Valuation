@@ -1,6 +1,6 @@
 # Build from the repository root:
 #   docker build -f StockAnalysisSystem/Dockerfile -t stock-analysis .
-#   docker run -p 8501:8501 --env-file .env stock-analysis
+#   docker run -p 127.0.0.1:8501:8501 --env-file .env stock-analysis
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

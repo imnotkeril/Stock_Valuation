@@ -2,6 +2,12 @@
 
 All notable changes to Stock Analysis System. Format: [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/). Dates are commit dates.
 
+## Repository and documentation (2027-01-02)
+- About 80 functions and constants that nothing used, and two modules nobody imported, are removed. Fair values, ratings and labels do not change.
+- README, SECURITY and ARCHITECTURE describe the application as it is now: passport, red flags, journal, language models, reports, and what leaves your computer.
+- New screenshots of the sections of a company and of the pages. They were taken with an empty user folder.
+- Docker: the documented command publishes the port on your own computer only, and your own data (`src/data/user`) is no longer copied into the image.
+
 ## AI texts and the shareholder meeting (2027-01-02)
 - **Journal**: **Explain the last report with AI** under an idea. Code lists how your conditions changed; a language model looks in the quarterly or annual
   report for the reasons the company gives, each with its quote. One comment is kept for each report. No condition changes.
